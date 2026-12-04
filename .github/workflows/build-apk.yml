@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 10
-                  versionName "4.0"
+                  versionCode 11
+                  versionName "4.1"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -105,6 +105,7 @@ jobs:
                       android:name=".MainActivity"
                       android:label="@string/app_name"
                       android:exported="true"
+                      android:windowSoftInputMode="adjustResize"
                       android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -389,7 +390,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v4.0
+      - name: Generar motor nativo de YouTube v4.1
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -465,7 +466,6 @@ jobs:
 
               private final Handler mainHandler = new Handler(Looper.getMainLooper());
               private Runnable pendingPlayStateTask;
-              private Runnable pendingResizeTask;
               private Runnable autoVisualizerTask;
               private Runnable styleRotateTask;
 
@@ -482,13 +482,13 @@ jobs:
               private boolean visualizerManualOff = false;
 
               private int loadGeneration = 0;
-              private int lastRootW = 0;
-              private int lastRootH = 0;
+              private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  lastOrientation = getResources().getConfiguration().orientation;
 
                   rootLayout = new FrameLayout(this);
                   rootLayout.setBackgroundColor(Color.parseColor("#07090e"));
@@ -722,6 +722,8 @@ jobs:
                       }
                   });
 
+                  // Jerarquía de capas fija (Child 0: reproductor, Child 1: interfaz, Child 2: botón salir FS)
+                  // Así jamás se reordena ni se destruye la superficie de video de YouTube
                   FrameLayout.LayoutParams pInitLp = new FrameLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT, getNormalPlayerHeight());
                   pInitLp.gravity = Gravity.TOP;
@@ -755,21 +757,6 @@ jobs:
                   fsLp.setMargins(20, 26, 22, 0);
                   rootLayout.addView(exitFsBtn, fsLp);
 
-                  rootLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                      int w = right - left;
-                      int h = bottom - top;
-                      if (w > 0 && h > 0 && (w != lastRootW || h != lastRootH)) {
-                          lastRootW = w;
-                          lastRootH = h;
-                          if (pendingResizeTask != null) mainHandler.removeCallbacks(pendingResizeTask);
-                          pendingResizeTask = () -> {
-                              applyPlayerLayout();
-                              notifyYouTubeResize();
-                          };
-                          mainHandler.postDelayed(pendingResizeTask, 80);
-                      }
-                  });
-
                   setContentView(rootLayout);
 
                   applyPlayerLayout();
@@ -779,7 +766,6 @@ jobs:
               private void setVisualizerVisible(boolean visible, boolean notifyJs) {
                   if (visible) {
                       djOverlay.setVisibility(View.VISIBLE);
-                      djOverlay.bringToFront();
                       smartVisualizerView.setAnimating(true);
                       startStyleAutoRotation();
                   } else {
@@ -870,26 +856,19 @@ jobs:
                   super.onDestroy();
               }
 
+              // Calcula altura solo desde DisplayMetrics físicos (nunca se achica al abrir el teclado)
               private int getNormalPlayerHeight() {
-                  int rootW = rootLayout != null ? rootLayout.getWidth() : 0;
-                  int rootH = rootLayout != null ? rootLayout.getHeight() : 0;
-                  if (rootW <= 0 || rootH <= 0) {
-                      DisplayMetrics dm = getResources().getDisplayMetrics();
-                      rootW = dm.widthPixels;
-                      rootH = dm.heightPixels;
-                  }
-                  int ideal169 = (int) (rootW * 9f / 16f);
-                  int maxH = (int) (rootH * (rootW > rootH ? 0.45f : 0.38f));
+                  DisplayMetrics dm = getResources().getDisplayMetrics();
+                  int screenW = dm.widthPixels;
+                  int screenH = dm.heightPixels;
+                  int ideal169 = (int) (screenW * 9f / 16f);
+                  int maxH = (int) (screenH * (screenW > screenH ? 0.44f : 0.36f));
                   return Math.max(180, Math.min(ideal169, maxH));
               }
 
               private void notifyYouTubeResize() {
                   ytWebView.evaluateJavascript(
-                      "(function(){"
-                      + "try{window.dispatchEvent(new Event('resize'));}catch(e){}"
-                      + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                      + "if(v){ v.style.width='100vw';v.style.height='100vh';v.style.top='0px';v.style.left='0px'; }"
-                      + "})();", null);
+                      "(function(){ try{window.dispatchEvent(new Event('resize'));}catch(e){} })();", null);
               }
 
               private void exitAllFullscreenModes() {
@@ -921,12 +900,16 @@ jobs:
               @Override
               public void onConfigurationChanged(Configuration newConfig) {
                   super.onConfigurationChanged(newConfig);
-                  mainHandler.postDelayed(() -> {
-                      applyPlayerLayout();
-                      notifyYouTubeResize();
-                  }, 180);
+                  if (newConfig.orientation != lastOrientation) {
+                      lastOrientation = newConfig.orientation;
+                      mainHandler.postDelayed(() -> {
+                          applyPlayerLayout();
+                          notifyYouTubeResize();
+                      }, 220);
+                  }
               }
 
+              // Jamás llama bringToFront() sobre WebViews ni modifica playerContainer al abrir modales o teclado
               private void applyPlayerLayout() {
                   int normalH = getNormalPlayerHeight();
                   FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
@@ -937,34 +920,26 @@ jobs:
                           pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
                           playerContainer.setLayoutParams(pLp);
                       }
-                      playerContainer.setAlpha(1f);
-                      playerContainer.bringToFront();
+                      if (uiWebView.getVisibility() != View.GONE) {
+                          uiWebView.setVisibility(View.GONE);
+                      }
                       exitFsBtn.setVisibility(View.VISIBLE);
-                      exitFsBtn.bringToFront();
-                  } else if (playerCollapsed) {
-                      if (pLp.height != normalH) {
-                          pLp.height = normalH;
-                          playerContainer.setLayoutParams(pLp);
-                      }
-                      playerContainer.setAlpha(1f);
-                      if (uLp.topMargin != 0) {
-                          uLp.topMargin = 0;
-                          uiWebView.setLayoutParams(uLp);
-                      }
-                      uiWebView.bringToFront();
-                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
                   } else {
+                      if (uiWebView.getVisibility() != View.VISIBLE) {
+                          uiWebView.setVisibility(View.VISIBLE);
+                      }
                       if (pLp.height != normalH) {
                           pLp.height = normalH;
                           playerContainer.setLayoutParams(pLp);
                       }
-                      playerContainer.setAlpha(1f);
-                      if (uLp.topMargin != normalH) {
-                          uLp.topMargin = normalH;
+                      int targetTop = playerCollapsed ? 0 : normalH;
+                      if (uLp.topMargin != targetTop) {
+                          uLp.topMargin = targetTop;
                           uiWebView.setLayoutParams(uLp);
                       }
-                      playerContainer.bringToFront();
-                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
+                      if (customView == null) {
+                          exitFsBtn.setVisibility(View.GONE);
+                      }
                   }
               }
 
@@ -973,7 +948,7 @@ jobs:
                   playerFullscreen = fs;
                   if (fs) playerCollapsed = false;
                   applyPlayerLayout();
-                  mainHandler.postDelayed(this::notifyYouTubeResize, 120);
+                  mainHandler.postDelayed(this::notifyYouTubeResize, 150);
                   if (!fs) {
                       forceAudioResume();
                   }
@@ -1015,6 +990,21 @@ jobs:
               private void injectYouTubeCleaner() {
                   String js = "(function(){"
                       + "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
+                      + "if(!window.__keilerVisPatched){"
+                      + "  window.__keilerVisPatched = true;"
+                      + "  try{"
+                      + "    Object.defineProperty(document, 'hidden', { get: function(){ return false; }, configurable: true });"
+                      + "    Object.defineProperty(document, 'visibilityState', { get: function(){ return 'visible'; }, configurable: true });"
+                      + "    var stopEv = function(e){ e.stopImmediatePropagation(); };"
+                      + "    document.addEventListener('visibilitychange', stopEv, true);"
+                      + "    document.addEventListener('webkitvisibilitychange', stopEv, true);"
+                      + "    window.addEventListener('pagehide', stopEv, true);"
+                      + "    window.addEventListener('blur', stopEv, true);"
+                      + "    document.addEventListener('touchstart', function(){"
+                      + "      if(Date.now() - (window.__keilerSyntheticTap || 0) > 400){ window.__keilerLastVideoTouch = Date.now(); }"
+                      + "    }, { capture: true, passive: true });"
+                      + "  }catch(e){}"
+                      + "}"
                       + "if(!window.__keilerFsPatched){"
                       + "  window.__keilerFsPatched = true;"
                       + "  try{"
@@ -1045,6 +1035,7 @@ jobs:
                       + "  window.__keilerNativeTapCount = 0;"
                       + "  window.__keilerLastTapTime = 0;"
                       + "  window.__keilerLastPlayKick = 0;"
+                      + "  window.__keilerLastAutoResume = 0;"
                       + "}"
                       + "function findUnmuteBtn(){"
                       + "  var sel = '.ytp-unmute,button.ytp-unmute,.ytm-unmute-button,button[aria-label*=\"Activar sonido\" i],button[aria-label*=\"activar el sonido\" i],button[aria-label*=\"Unmute\" i]';"
@@ -1075,10 +1066,33 @@ jobs:
                       + "    }"
                       + "  }, 50);"
                       + "}"
+                      + "function attachPauseGuard(v){"
+                      + "  if(!v || v.__keilerPauseGuard) return;"
+                      + "  v.__keilerPauseGuard = true;"
+                      + "  v.addEventListener('play', function(){ window.__keilerUserPaused = false; });"
+                      + "  v.addEventListener('pause', function(){"
+                      + "    var mpNow = document.getElementById('movie_player');"
+                      + "    var isAdNow = mpNow && (mpNow.classList.contains('ad-showing') || mpNow.classList.contains('ad-interrupting'));"
+                      + "    if(isAdNow || v.ended || window.__keilerEndedSent || window.__keilerFading === 'out') return;"
+                      + "    if(window.__keilerUserPaused) return;"
+                      + "    var sinceTouch = Date.now() - (window.__keilerLastVideoTouch || 0);"
+                      + "    if(sinceTouch < 1100){ window.__keilerUserPaused = true; return; }"
+                      + "    var nowP = Date.now();"
+                      + "    if(nowP - window.__keilerLastAutoResume > 700){"
+                      + "      window.__keilerLastAutoResume = nowP;"
+                      + "      setTimeout(function(){"
+                      + "        if(!window.__keilerUserPaused && !v.ended && v.paused){"
+                      + "          try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){}"
+                      + "        }"
+                      + "      }, 120);"
+                      + "    }"
+                      + "  });"
+                      + "}"
                       + "function checkAudioAndState(){"
                       + "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
                       + "  var mp = document.getElementById('movie_player');"
                       + "  if(!v) return;"
+                      + "  attachPauseGuard(v);"
                       + "  var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
                       + "  if(isAd){"
                       + "    var sb = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');"
@@ -1100,6 +1114,7 @@ jobs:
                       + "        var rect = btn.getBoundingClientRect();"
                       + "        if(rect.width > 10 && rect.height > 10 && window.innerWidth > 0 && window.innerHeight > 0){"
                       + "          window.__keilerLastTapTime = now;"
+                      + "          window.__keilerSyntheticTap = now;"
                       + "          window.__keilerNativeTapCount++;"
                       + "          var rx = (rect.left + rect.width / 2) / window.innerWidth;"
                       + "          var ry = (rect.top + rect.height / 2) / window.innerHeight;"
