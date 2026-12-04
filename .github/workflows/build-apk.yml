@@ -21,7 +21,7 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Crear proyecto Android completo
+      - name: Crear proyecto Android Pro
         run: |
           mkdir -p app/src/main/java/com/keiler/player
           cat << 'EOF' > settings.gradle
@@ -64,8 +64,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "2.0"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -132,14 +132,17 @@ jobs:
               private FrameLayout rootLayout;
               private LinearLayout cortinilla;
               private LinearLayout topBar;
-              private LinearLayout genreBar;
+              private HorizontalScrollView scrollGeneros;
               private View customView;
               private WebChromeClient.CustomViewCallback customViewCallback;
               private boolean modoEvento = false;
               private Button btnModoEvento;
               private SharedPreferences prefs;
 
+              private static final String CONSOLA_WEB_URL = "https://diversioneskeileralquiler.github.io/YouTube/";
+
               private final String[][] GENEROS = {
+                  {"🎛️ Mi Consola", CONSOLA_WEB_URL},
                   {"🇵🇦 Top Panamá", "https://m.youtube.com/results?search_query=la+tanda+del+bus+plena+panama+mix"},
                   {"🪗 Típico", "https://m.youtube.com/results?search_query=samy+y+sandra+sandoval+mix+tipico+panama"},
                   {"💃 Merengue", "https://m.youtube.com/results?search_query=mix+merengue+clasico+bailable+panama"},
@@ -155,16 +158,20 @@ jobs:
                   prefs = getSharedPreferences("KeilerPlayerPrefs", MODE_PRIVATE);
 
                   rootLayout = new FrameLayout(this);
-                  rootLayout.setBackgroundColor(Color.parseColor("#0B0F19"));
+                  rootLayout.setBackgroundColor(Color.parseColor("#060913"));
 
                   LinearLayout mainColumn = new LinearLayout(this);
                   mainColumn.setOrientation(LinearLayout.VERTICAL);
 
-                  // Barra superior con logo animado
+                  // Barra superior estilo Dark Stage Neon
                   topBar = new LinearLayout(this);
                   topBar.setOrientation(LinearLayout.HORIZONTAL);
-                  topBar.setBackgroundColor(Color.parseColor("#0F172A"));
-                  topBar.setPadding(18, 12, 18, 12);
+                  GradientDrawable topBg = new GradientDrawable(
+                      GradientDrawable.Orientation.LEFT_RIGHT,
+                      new int[]{Color.parseColor("#0B1120"), Color.parseColor("#111827")}
+                  );
+                  topBar.setBackground(topBg);
+                  topBar.setPadding(18, 14, 18, 14);
                   topBar.setGravity(Gravity.CENTER_VERTICAL);
 
                   topBar.addView(crearEcualizadorAnimado(18, 34));
@@ -181,37 +188,41 @@ jobs:
                   brand.setTypeface(null, Typeface.BOLD);
 
                   TextView sub = new TextView(this);
-                  sub.setText("EVENT PLAYER PRO");
+                  sub.setText("PRO AUDIO • EVENT PLAYER");
                   sub.setTextColor(Color.parseColor("#94A3B8"));
-                  sub.setTextSize(10);
+                  sub.setTextSize(9);
 
                   brandBox.addView(brand);
                   brandBox.addView(sub);
                   topBar.addView(brandBox);
 
-                  topBar.addView(crearBoton("🏠", "#1E293B", v -> webView.loadUrl("https://m.youtube.com")));
-                  topBar.addView(crearBoton("⭐ Guardar", "#0284C7", v -> guardarCancionActual()));
-                  topBar.addView(crearBoton("📋 Listas", "#1E293B", v -> mostrarListasGuardadas()));
-                  topBar.addView(crearBoton("🎬 Logo", "#7C3AED", v -> cortinilla.setVisibility(View.VISIBLE)));
-                  btnModoEvento = crearBoton("🔓", "#0F766E", v -> alternarModoEvento());
+                  topBar.addView(crearBotonPro("🏠", "#1E293B", "#334155", v -> webView.loadUrl("https://m.youtube.com")));
+                  topBar.addView(crearBotonPro("⭐", "#0284C7", "#0369A1", v -> guardarCancionActual()));
+                  topBar.addView(crearBotonPro("📋", "#1E293B", "#334155", v -> mostrarListasGuardadas()));
+                  topBar.addView(crearBotonPro("🎬 Logo", "#7C3AED", "#5B21B6", v -> cortinilla.setVisibility(View.VISIBLE)));
+                  btnModoEvento = crearBotonPro("🔓", "#0D9488", "#0F766E", v -> alternarModoEvento());
                   topBar.addView(btnModoEvento);
 
-                  // Barra deslizable de géneros de Panamá y eventos
-                  HorizontalScrollView scrollGeneros = new HorizontalScrollView(this);
+                  // Barra de géneros con estilo cápsula neón
+                  scrollGeneros = new HorizontalScrollView(this);
                   scrollGeneros.setHorizontalScrollBarEnabled(false);
-                  scrollGeneros.setBackgroundColor(Color.parseColor("#111827"));
+                  scrollGeneros.setBackgroundColor(Color.parseColor("#090E1A"));
 
-                  genreBar = new LinearLayout(this);
+                  LinearLayout genreBar = new LinearLayout(this);
                   genreBar.setOrientation(LinearLayout.HORIZONTAL);
-                  genreBar.setPadding(12, 8, 12, 8);
-                  for (String[] g : GENEROS) {
-                      Button gb = crearBoton(g[0], "#1F2937", v -> webView.loadUrl(g[1]));
+                  genreBar.setPadding(12, 10, 12, 10);
+                  for (int i = 0; i < GENEROS.length; i++) {
+                      String[] g = GENEROS[i];
+                      String c1 = (i == 0) ? "#06B6D4" : "#1E293B";
+                      String c2 = (i == 0) ? "#0284C7" : "#0F172A";
+                      Button gb = crearBotonPro(g[0], c1, c2, v -> webView.loadUrl(g[1]));
                       genreBar.addView(gb);
                   }
                   scrollGeneros.addView(genreBar);
 
-                  // WebView nativo de YouTube
+                  // WebView nativo con auto-sonido y limpieza visual
                   webView = new WebView(this);
+                  webView.setBackgroundColor(Color.parseColor("#060913"));
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
@@ -219,7 +230,32 @@ jobs:
                   s.setMediaPlaybackRequiresUserGesture(false);
                   s.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
 
-                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          if (url != null && url.contains("youtube.com")) {
+                              String js = "(function(){"
+                                  + "if(window.__keilerAudioFix) return;"
+                                  + "window.__keilerAudioFix = true;"
+                                  + "var st = document.createElement('style');"
+                                  + "st.innerHTML = '.ytp-unmute, .ytp-unmute-inner, ytm-app-banner, .open-in-app-button { display:none !important; opacity:0 !important; pointer-events:none !important; }';"
+                                  + "document.head.appendChild(st);"
+                                  + "setInterval(function(){"
+                                  + "  var vids = document.querySelectorAll('video');"
+                                  + "  for(var i=0; i<vids.length; i++){"
+                                  + "    if(vids[i].muted){ vids[i].muted = false; }"
+                                  + "    if(vids[i].volume < 1){ vids[i].volume = 1.0; }"
+                                  + "  }"
+                                  + "  var btns = document.querySelectorAll('.ytp-unmute, button[aria-label*=\"Activar sonido\"], button[aria-label*=\"Unmute\"]');"
+                                  + "  for(var j=0; j<btns.length; j++){ btns[j].click(); }"
+                                  + "}, 350);"
+                                  + "})();";
+                              view.evaluateJavascript(js, null);
+                          }
+                      }
+                  });
+
                   webView.setWebChromeClient(new WebChromeClient() {
                       @Override
                       public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -242,14 +278,14 @@ jobs:
                   mainColumn.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1f));
                   rootLayout.addView(mainColumn, new FrameLayout.LayoutParams(-1, -1));
 
-                  // Cortinilla de Escenario con logo animado grande
+                  // Cortinilla de Escenario con logo animado
                   cortinilla = new LinearLayout(this);
                   cortinilla.setOrientation(LinearLayout.VERTICAL);
                   cortinilla.setGravity(Gravity.CENTER);
-                  cortinilla.setBackgroundColor(Color.parseColor("#070B14"));
+                  cortinilla.setBackgroundColor(Color.parseColor("#050811"));
                   cortinilla.setVisibility(View.GONE);
 
-                  LinearLayout bigEq = crearEcualizadorAnimado(40, 110);
+                  LinearLayout bigEq = crearEcualizadorAnimado(44, 120);
                   LinearLayout.LayoutParams eqLp = new LinearLayout.LayoutParams(
                       ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   eqLp.setMargins(0, 0, 0, 32);
@@ -269,7 +305,7 @@ jobs:
                   pulse.start();
 
                   TextView logoSub = new TextView(this);
-                  logoSub.setText("SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS\n\n(Toca la pantalla para volver al reproductor)");
+                  logoSub.setText("SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS\n\n(Toca la pantalla para volver)");
                   logoSub.setTextColor(Color.parseColor("#94A3B8"));
                   logoSub.setTextSize(15);
                   logoSub.setGravity(Gravity.CENTER);
@@ -296,7 +332,7 @@ jobs:
                       View bar = new View(this);
                       GradientDrawable gd = new GradientDrawable();
                       gd.setColor(Color.parseColor(colores[i]));
-                      gd.setCornerRadius(6);
+                      gd.setCornerRadius(8);
                       bar.setBackground(gd);
 
                       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(anchoBarra / 2, altoMax);
@@ -315,17 +351,23 @@ jobs:
                   return eq;
               }
 
-              private Button crearBoton(String texto, String colorHex, View.OnClickListener accion) {
+              private Button crearBotonPro(String texto, String color1, String color2, View.OnClickListener accion) {
                   Button b = new Button(this);
                   b.setText(texto);
                   b.setTextSize(11);
                   b.setAllCaps(false);
                   b.setTextColor(Color.WHITE);
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(Color.parseColor(colorHex));
-                  bg.setCornerRadius(16);
+                  b.setTypeface(null, Typeface.BOLD);
+                  GradientDrawable bg = new GradientDrawable(
+                      GradientDrawable.Orientation.TOP_BOTTOM,
+                      new int[]{Color.parseColor(color1), Color.parseColor(color2)}
+                  );
+                  bg.setCornerRadius(24);
+                  bg.setStroke(2, Color.parseColor("#334155"));
                   b.setBackground(bg);
-                  b.setPadding(18, 6, 18, 6);
+                  b.setPadding(22, 8, 22, 8);
+                  b.setMinimumHeight(0);
+                  b.setMinHeight(0);
                   LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                       ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   lp.setMargins(8, 0, 0, 0);
@@ -361,7 +403,7 @@ jobs:
                   try {
                       JSONArray arr = new JSONArray(prefs.getString("saved_list", "[]"));
                       if (arr.length() == 0) {
-                          Toast.makeText(this, "Aún no tienes canciones guardadas. Toca ⭐ Guardar en cualquier video.", Toast.LENGTH_LONG).show();
+                          Toast.makeText(this, "Toca ⭐ en cualquier video para guardarlo aquí.", Toast.LENGTH_LONG).show();
                           return;
                       }
                       String[] nombres = new String[arr.length()];
@@ -387,9 +429,9 @@ jobs:
               private void alternarModoEvento() {
                   if (!modoEvento) {
                       modoEvento = true;
-                      genreBar.setVisibility(View.GONE);
+                      scrollGeneros.setVisibility(View.GONE);
                       btnModoEvento.setText("🔒");
-                      Toast.makeText(this, "Modo Evento activado (PIN: 1234 para desbloquear)", Toast.LENGTH_SHORT).show();
+                      Toast.makeText(this, "Modo Evento activado (PIN: 1234)", Toast.LENGTH_SHORT).show();
                   } else {
                       EditText input = new EditText(this);
                       input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -400,7 +442,7 @@ jobs:
                           .setPositiveButton("Entrar", (d, w) -> {
                               if ("1234".equals(input.getText().toString().trim())) {
                                   modoEvento = false;
-                                  genreBar.setVisibility(View.VISIBLE);
+                                  scrollGeneros.setVisibility(View.VISIBLE);
                                   btnModoEvento.setText("🔓");
                                   Toast.makeText(this, "Modo Evento desactivado", Toast.LENGTH_SHORT).show();
                               } else {
