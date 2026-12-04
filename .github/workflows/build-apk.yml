@@ -1,0 +1,752 @@
+name: Compilar APK - Diversiones Keiler
+​on:
+push:
+branches: [ main, master ]
+workflow_dispatch:
+​jobs:
+build-apk:
+runs-on: ubuntu-latest
+​steps:
+- name: Configurar Java 17
+uses: actions/setup-java@v4
+with:
+distribution: 'temurin'
+java-version: '17'
+​- name: Configurar Gradle
+uses: gradle/actions/setup-gradle@v4
+with:
+gradle-version: '8.7'
+​- name: Generar Proyecto Android Nativo (Diversiones Keiler)
+run: |
+mkdir -p app/src/main/java/com/diversioneskeiler/player
+mkdir -p app/src/main/res/drawable
+​cat << 'EOF' > settings.gradle
+pluginManagement {
+repositories {
+google()
+mavenCentral()
+gradlePluginPortal()
+}
+}
+dependencyResolutionManagement {
+repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+repositories {
+google()
+mavenCentral()
+}
+}
+rootProject.name = "DiversionesKeilerPlayer"
+include ':app'
+EOF
+​cat << 'EOF' > build.gradle
+plugins {
+id 'com.android.application' version '8.5.2' apply false
+}
+EOF
+​cat << 'EOF' > app/build.gradle
+plugins {
+id 'com.android.application'
+}
+​android {
+namespace 'com.diversioneskeiler.player'
+compileSdk 34
+​defaultConfig {
+applicationId "com.diversioneskeiler.player"
+minSdk 24
+targetSdk 34
+versionCode 1
+versionName "1.0"
+}
+​buildTypes {
+debug {
+minifyEnabled false
+}
+}
+​compileOptions {
+sourceCompatibility JavaVersion.VERSION_17
+targetCompatibility JavaVersion.VERSION_17
+}
+}
+EOF
+​cat << 'EOF' > app/src/main/res/drawable/ic_launcher_keiler.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<path
+android:fillColor="#0B1120"
+android:pathData="M0,0h108v108h-108z" />
+<path
+android:fillColor="#06B6D4"
+android:pathData="M24,42 L34,42 L34,76 L24,76 Z" />
+<path
+android:fillColor="#A855F7"
+android:pathData="M42,28 L52,28 L52,76 L42,76 Z" />
+<path
+android:fillColor="#EC4899"
+android:pathData="M60,50 L70,50 L70,76 L60,76 Z" />
+<path
+android:fillColor="#F59E0B"
+android:pathData="M78,34 L88,34 L88,76 L78,76 Z" />
+</vector>
+EOF
+​cat << 'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+​<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+​<application
+android:allowBackup="true"
+android:hardwareAccelerated="true"
+android:icon="@drawable/ic_launcher_keiler"
+android:label="Diversiones Keiler"
+android:supportsRtl="true"
+android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+android:usesCleartextTraffic="true">
+​<activity
+android:name=".MainActivity"
+android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+android:exported="true"
+android:hardwareAccelerated="true"
+android:launchMode="singleTop">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+</activity>
+</application>
+</manifest>
+EOF
+​cat << 'EOF' > app/src/main/java/com/diversioneskeiler/player/MainActivity.java
+package com.diversioneskeiler.player;
+​import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+​import org.json.JSONArray;
+import org.json.JSONObject;
+​/
+* MainActivity - Diversiones Keiler Event Player (APK Nativo)
+* Integra YouTube directamente en WebView nativo sin Error 150/153,
+* con logo animado, cortinilla de escenario, géneros de Panamá,
+* listas guardadas y Modo Evento protegido por PIN.
+*/
+public class MainActivity extends Activity {
+​private static final String PREFS_NAME = "KeilerEventPrefs";
+private static final String KEY_BRAND_NAME = "brand_name";
+private static final String KEY_BRAND_SLOGAN = "brand_slogan";
+private static final String KEY_PIN = "event_pin";
+private static final String KEY_SAVED_LISTS = "saved_lists";
+​private FrameLayout rootContainer;
+private LinearLayout mainLayout;
+private LinearLayout topBar;
+private WebView webView;
+private FrameLayout fullscreenContainer;
+private FrameLayout cortinillaOverlay;
+private LinearLayout watermarkBadge;
+​private TextView topBrandTitle;
+private TextView watermarkText;
+private TextView cortinillaTitle;
+private TextView cortinillaSlogan;
+​private View customView;
+private WebChromeClient.CustomViewCallback customViewCallback;
+​private SharedPreferences prefs;
+private boolean isEventMode = false;
+​@Override
+protected void onCreate(Bundle savedInstanceState) {
+super.onCreate(savedInstanceState);
+​// Mantener pantalla encendida durante todo el evento
+getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+getWindow().setStatusBarColor(Color.parseColor("#070B14"));
+getWindow().setNavigationBarColor(Color.parseColor("#070B14"));
+​prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+​buildUI();
+configureWebView();
+showSplashOverlay();
+​// Cargar YouTube móvil directamente dentro de la app
+webView.loadUrl("https://m.youtube.com");
+}
+​private void buildUI() {
+rootContainer = new FrameLayout(this);
+rootContainer.setBackgroundColor(Color.parseColor("#070B14"));
+​// Contenedor principal vertical: Barra de marca + WebView de YouTube
+mainLayout = new LinearLayout(this);
+mainLayout.setOrientation(LinearLayout.VERTICAL);
+mainLayout.setLayoutParams(new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT
+));
+​// 1. Barra Superior de Marca y Controles
+topBar = createTopBar();
+mainLayout.addView(topBar);
+​// 2. WebView de YouTube
+webView = new WebView(this);
+LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
+);
+webView.setLayoutParams(webParams);
+webView.setBackgroundColor(Color.parseColor("#070B14"));
+mainLayout.addView(webView);
+​rootContainer.addView(mainLayout);
+​// 3. Contenedor para video en Pantalla Completa
+fullscreenContainer = new FrameLayout(this);
+fullscreenContainer.setBackgroundColor(Color.BLACK);
+fullscreenContainer.setVisibility(View.GONE);
+rootContainer.addView(fullscreenContainer, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT
+));
+​// 4. Marca de agua flotante con logo animado
+watermarkBadge = createWatermarkBadge();
+FrameLayout.LayoutParams wmParams = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT,
+ViewGroup.LayoutParams.WRAP_CONTENT,
+Gravity.TOP | Gravity.END
+);
+wmParams.setMargins(dp(12), dp(64), dp(12), dp(12));
+rootContainer.addView(watermarkBadge, wmParams);
+​// 5. Cortinilla de Escenario a pantalla completa
+cortinillaOverlay = createCortinillaOverlay();
+cortinillaOverlay.setVisibility(View.GONE);
+rootContainer.addView(cortinillaOverlay, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT
+));
+​setContentView(rootContainer);
+refreshBrandTexts();
+}
+​private LinearLayout createTopBar() {
+LinearLayout bar = new LinearLayout(this);
+bar.setOrientation(LinearLayout.VERTICAL);
+bar.setBackgroundColor(Color.parseColor("#0B1120"));
+bar.setPadding(dp(10), dp(8), dp(10), dp(8));
+​// Fila 1: Logo + Nombre + Botón Ajustes
+LinearLayout rowBrand = new LinearLayout(this);
+rowBrand.setOrientation(LinearLayout.HORIZONTAL);
+rowBrand.setGravity(Gravity.CENTER_VERTICAL);
+​LinearLayout miniLogo = createAnimatedEqualizer(4, 20);
+miniLogo.setPadding(dp(6), dp(4), dp(6), dp(4));
+GradientDrawable logoBg = new GradientDrawable();
+logoBg.setColor(Color.parseColor("#111827"));
+logoBg.setCornerRadius(dp(8));
+logoBg.setStroke(dp(1), Color.parseColor("#06B6D4"));
+miniLogo.setBackground(logoBg);
+rowBrand.addView(miniLogo);
+​topBrandTitle = new TextView(this);
+topBrandTitle.setTextColor(Color.WHITE);
+topBrandTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+topBrandTitle.setTypeface(Typeface.DEFAULT_BOLD);
+LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
+);
+titleParams.setMargins(dp(8), 0, dp(8), 0);
+topBrandTitle.setLayoutParams(titleParams);
+topBrandTitle.setOnClickListener(v -> showBrandSettingsDialog());
+rowBrand.addView(topBrandTitle);
+​TextView btnHome = createPillButton("Inicio", "#1E293B", "#E2E8F0");
+btnHome.setOnClickListener(v -> webView.loadUrl("https://m.youtube.com"));
+rowBrand.addView(btnHome);
+​TextView btnBrand = createPillButton("Marca", "#1E293B", "#38BDF8");
+btnBrand.setOnClickListener(v -> showBrandSettingsDialog());
+rowBrand.addView(btnBrand);
+​bar.addView(rowBrand);
+​// Fila 2: Botones rápidos con scroll horizontal
+HorizontalScrollView scroll = new HorizontalScrollView(this);
+scroll.setHorizontalScrollBarEnabled(false);
+LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+scrollParams.topMargin = dp(8);
+scroll.setLayoutParams(scrollParams);
+​LinearLayout btnRow = new LinearLayout(this);
+btnRow.setOrientation(LinearLayout.HORIZONTAL);
+​TextView btnGenres = createPillButton("🎵 Géneros Panamá", "#0E7490", "#FFFFFF");
+btnGenres.setOnClickListener(v -> showGenresDialog());
+btnRow.addView(btnGenres);
+​TextView btnLists = createPillButton("⭐ Mis Listas", "#6D28D9", "#FFFFFF");
+btnLists.setOnClickListener(v -> showSavedListsDialog());
+btnRow.addView(btnLists);
+​TextView btnSaveCurrent = createPillButton("+ Guardar Actual", "#1E293B", "#FBBF24");
+btnSaveCurrent.setOnClickListener(v -> showSaveCurrentDialog());
+btnRow.addView(btnSaveCurrent);
+​TextView btnCortinilla = createPillButton("✨ Cortinilla Logo", "#BE185D", "#FFFFFF");
+btnCortinilla.setOnClickListener(v -> toggleCortinilla(true));
+btnRow.addView(btnCortinilla);
+​TextView btnEventMode = createPillButton("🔒 Modo Evento", "#06B6D4", "#070B14");
+btnEventMode.setOnClickListener(v -> enableEventMode());
+btnRow.addView(btnEventMode);
+​scroll.addView(btnRow);
+bar.addView(scroll);
+​return bar;
+}
+​private TextView createPillButton(String text, String bgHex, String textHex) {
+TextView btn = new TextView(this);
+btn.setText(text);
+btn.setTextColor(Color.parseColor(textHex));
+btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+btn.setTypeface(Typeface.DEFAULT_BOLD);
+btn.setPadding(dp(12), dp(6), dp(12), dp(6));
+​GradientDrawable bg = new GradientDrawable();
+bg.setColor(Color.parseColor(bgHex));
+bg.setCornerRadius(dp(16));
+btn.setBackground(bg);
+​LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+params.rightMargin = dp(6);
+btn.setLayoutParams(params);
+return btn;
+}
+​private LinearLayout createWatermarkBadge() {
+LinearLayout badge = new LinearLayout(this);
+badge.setOrientation(LinearLayout.HORIZONTAL);
+badge.setGravity(Gravity.CENTER_VERTICAL);
+badge.setPadding(dp(8), dp(4), dp(10), dp(4));
+​GradientDrawable bg = new GradientDrawable();
+bg.setColor(Color.parseColor("#AA070B14"));
+bg.setCornerRadius(dp(14));
+bg.setStroke(dp(1), Color.parseColor("#6606B6D4"));
+badge.setBackground(bg);
+​badge.addView(createAnimatedEqualizer(3, 14));
+​watermarkText = new TextView(this);
+watermarkText.setTextColor(Color.parseColor("#CCFFFFFF"));
+watermarkText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+watermarkText.setTypeface(Typeface.DEFAULT_BOLD);
+LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+tp.leftMargin = dp(6);
+watermarkText.setLayoutParams(tp);
+badge.addView(watermarkText);
+​// Mantener presionado para salir del Modo Evento
+badge.setOnLongClickListener(v -> {
+if (isEventMode) {
+promptUnlockEventMode();
+} else {
+toggleCortinilla(true);
+}
+return true;
+});
+​return badge;
+}
+​private FrameLayout createCortinillaOverlay() {
+FrameLayout overlay = new FrameLayout(this);
+overlay.setBackgroundColor(Color.parseColor("#050811"));
+​LinearLayout centerBox = new LinearLayout(this);
+centerBox.setOrientation(LinearLayout.VERTICAL);
+centerBox.setGravity(Gravity.CENTER);
+centerBox.setPadding(dp(24), dp(24), dp(24), dp(24));
+​LinearLayout bigEq = createAnimatedEqualizer(14, 72);
+centerBox.addView(bigEq);
+​cortinillaTitle = new TextView(this);
+cortinillaTitle.setTextColor(Color.WHITE);
+cortinillaTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+cortinillaTitle.setTypeface(Typeface.DEFAULT_BOLD);
+cortinillaTitle.setGravity(Gravity.CENTER);
+LinearLayout.LayoutParams tParams = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+tParams.topMargin = dp(20);
+cortinillaTitle.setLayoutParams(tParams);
+centerBox.addView(cortinillaTitle);
+​cortinillaSlogan = new TextView(this);
+cortinillaSlogan.setTextColor(Color.parseColor("#38BDF8"));
+cortinillaSlogan.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+cortinillaSlogan.setLetterSpacing(0.18f);
+cortinillaSlogan.setGravity(Gravity.CENTER);
+LinearLayout.LayoutParams sParams = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+sParams.topMargin = dp(8);
+cortinillaSlogan.setLayoutParams(sParams);
+centerBox.addView(cortinillaSlogan);
+​TextView hint = new TextView(this);
+hint.setText("Toca la pantalla para volver al reproductor");
+hint.setTextColor(Color.parseColor("#64748B"));
+hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+LinearLayout.LayoutParams hParams = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+hParams.topMargin = dp(36);
+hint.setLayoutParams(hParams);
+centerBox.addView(hint);
+​overlay.addView(centerBox, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT,
+Gravity.CENTER
+));
+​overlay.setOnClickListener(v -> toggleCortinilla(false));
+return overlay;
+}
+​private void showSplashOverlay() {
+FrameLayout splash = new FrameLayout(this);
+splash.setBackgroundColor(Color.parseColor("#070B14"));
+​LinearLayout box = new LinearLayout(this);
+box.setOrientation(LinearLayout.VERTICAL);
+box.setGravity(Gravity.CENTER);
+box.addView(createAnimatedEqualizer(12, 60));
+​TextView title = new TextView(this);
+title.setText(getBrandName());
+title.setTextColor(Color.WHITE);
+title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+title.setTypeface(Typeface.DEFAULT_BOLD);
+LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+tp.topMargin = dp(16);
+title.setLayoutParams(tp);
+box.addView(title);
+​TextView sub = new TextView(this);
+sub.setText(getBrandSlogan());
+sub.setTextColor(Color.parseColor("#38BDF8"));
+sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+sub.setLetterSpacing(0.15f);
+LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+);
+sp.topMargin = dp(6);
+sub.setLayoutParams(sp);
+box.addView(sub);
+​splash.addView(box, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT,
+Gravity.CENTER
+));
+rootContainer.addView(splash, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT
+));
+​new Handler(Looper.getMainLooper()).postDelayed(() -> {
+splash.animate().alpha(0f).setDuration(450).withEndAction(() ->
+rootContainer.removeView(splash)
+).start();
+}, 1800);
+}
+​private LinearLayout createAnimatedEqualizer(int barWidthDp, int maxHeightDp) {
+LinearLayout container = new LinearLayout(this);
+container.setOrientation(LinearLayout.HORIZONTAL);
+container.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+​int[] colors = new int[]{
+Color.parseColor("#06B6D4"),
+Color.parseColor("#A855F7"),
+Color.parseColor("#EC4899"),
+Color.parseColor("#F59E0B")
+};
+int[] durations = new int[]{420, 560, 380, 500};
+​for (int i = 0; i < colors.length; i++) {
+View bar = new View(this);
+GradientDrawable bg = new GradientDrawable();
+bg.setColor(colors[i]);
+bg.setCornerRadius(dp(barWidthDp));
+bar.setBackground(bg);
+​LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+dp(barWidthDp), dp(maxHeightDp)
+);
+if (i > 0) params.leftMargin = dp(Math.max(2, barWidthDp / 2));
+bar.setLayoutParams(params);
+bar.setPivotY(dp(maxHeightDp));
+​ObjectAnimator anim = ObjectAnimator.ofFloat(bar, "scaleY", 0.25f, 1.0f);
+anim.setDuration(durations[i]);
+anim.setStartDelay(i * 110L);
+anim.setRepeatCount(ValueAnimator.INFINITE);
+anim.setRepeatMode(ValueAnimator.REVERSE);
+anim.start();
+​container.addView(bar);
+}
+return container;
+}
+​private void configureWebView() {
+WebSettings settings = webView.getSettings();
+settings.setJavaScriptEnabled(true);
+settings.setDomStorageEnabled(true);
+settings.setMediaPlaybackRequiresUserGesture(false);
+settings.setUseWideViewPort(true);
+settings.setLoadWithOverviewMode(true);
+settings.setAllowContentAccess(true);
+settings.setUserAgentString(
+"Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
+"(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+);
+​CookieManager cookieManager = CookieManager.getInstance();
+cookieManager.setAcceptCookie(true);
+cookieManager.setAcceptThirdPartyCookies(webView, true);
+​webView.setWebViewClient(new WebViewClient() {
+@Override
+public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+String url = request.getUrl().toString();
+// Mantener navegación de YouTube y Google dentro de la app
+if (url.startsWith("http://") || url.startsWith("https://")) {
+return false;
+}
+return true;
+}
+});
+​webView.setWebChromeClient(new WebChromeClient() {
+@Override
+public void onShowCustomView(View view, CustomViewCallback callback) {
+if (customView != null) {
+callback.onCustomViewHidden();
+return;
+}
+customView = view;
+customViewCallback = callback;
+fullscreenContainer.addView(view, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT,
+ViewGroup.LayoutParams.MATCH_PARENT
+));
+fullscreenContainer.setVisibility(View.VISIBLE);
+mainLayout.setVisibility(View.GONE);
+}
+​@Override
+public void onHideCustomView() {
+if (customView == null) return;
+fullscreenContainer.removeView(customView);
+fullscreenContainer.setVisibility(View.GONE);
+mainLayout.setVisibility(View.VISIBLE);
+if (customViewCallback != null) {
+customViewCallback.onCustomViewHidden();
+}
+customView = null;
+customViewCallback = null;
+}
+});
+}
+​private void showGenresDialog() {
+final String[] labels = new String[]{
+"🇵🇦 Top Panamá - La Tanda del Bus / Plena Retro",
+"🤠 Típico Panameño (Samy y Sandra, Ulpiano, Nenito)",
+"💃 Merengue Clásico Bailable Mix",
+"🎺 Salsa Dura & Romántica Mix Bailable",
+"🎉 Hora Loca Fiesta Latina Mix",
+"🔥 Reggaetón & Perreo Fiesta Mix",
+"🥂 Cóctel & Lounge Elegante 4K",
+"🎈 Cumpleaños & Fiesta Infantil Mix",
+"🌍 Más Sonadas Mundiales / Pop Hits Mix"
+};
+final String[] queries = new String[]{
+"la tanda del bus plena retro panama mix",
+"mix tipico panameno samy y sandra ulpiano vergara",
+"mix merengue clasico bailable exitos",
+"mega mix salsa bailable fiesta",
+"hora loca fiesta latina mix dj",
+"mix reggaeton fiesta bailable",
+"musica lounge coctel elegante 4k",
+"mix infantil fiestas cumpleanos feliz",
+"top hits pop party mix dj"
+};
+​new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("🎵 Géneros Listos para Evento")
+.setItems(labels, (dialog, which) -> {
+String url = "https://m.youtube.com/results?search_query=" + Uri.encode(queries[which]);
+webView.loadUrl(url);
+Toast.makeText(this, "Cargando: " + labels[which], Toast.LENGTH_SHORT).show();
+})
+.setNegativeButton("Cerrar", null)
+.show();
+}
+​private void showSaveCurrentDialog() {
+final String currentUrl = webView.getUrl();
+if (currentUrl == null || currentUrl.isEmpty()) {
+Toast.makeText(this, "Abre un video o búsqueda primero", Toast.LENGTH_SHORT).show();
+return;
+}
+​final EditText input = new EditText(this);
+input.setHint("Ej: Boda Sábado - Merengue");
+String defaultTitle = webView.getTitle();
+if (defaultTitle != null && !defaultTitle.isEmpty()) {
+input.setText(defaultTitle.replace(" - YouTube", ""));
+}
+​new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("⭐ Guardar en Mis Listas")
+.setMessage("Guarda esta canción, mix o playlist para abrirla con un toque en tu evento:")
+.setView(input)
+.setPositiveButton("Guardar", (d, w) -> {
+String name = input.getText().toString().trim();
+if (name.isEmpty()) name = "Lista Guardada";
+saveListItem(name, currentUrl);
+Toast.makeText(this, "Guardado: " + name, Toast.LENGTH_SHORT).show();
+})
+.setNegativeButton("Cancelar", null)
+.show();
+}
+​private void showSavedListsDialog() {
+JSONArray arr = getSavedListsArray();
+if (arr.length() == 0) {
+Toast.makeText(this, "No tienes listas guardadas aún. Usa '+ Guardar Actual'.", Toast.LENGTH_LONG).show();
+return;
+}
+​final String[] names = new String[arr.length()];
+final String[] urls = new String[arr.length()];
+for (int i = 0; i < arr.length(); i++) {
+JSONObject obj = arr.optJSONObject(i);
+names[i] = obj != null ? "▶ " + obj.optString("name", "Lista") : "Lista";
+urls[i] = obj != null ? obj.optString("url", "https://m.youtube.com") : "https://m.youtube.com";
+}
+​new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("⭐ Mis Listas Guardadas")
+.setItems(names, (dialog, which) -> webView.loadUrl(urls[which]))
+.setNeutralButton("Borrar Todas", (d, w) -> {
+prefs.edit().remove(KEY_SAVED_LISTS).apply();
+Toast.makeText(this, "Listas eliminadas", Toast.LENGTH_SHORT).show();
+})
+.setNegativeButton("Cerrar", null)
+.show();
+}
+​private void saveListItem(String name, String url) {
+try {
+JSONArray arr = getSavedListsArray();
+JSONObject item = new JSONObject();
+item.put("name", name);
+item.put("url", url);
+arr.put(item);
+prefs.edit().putString(KEY_SAVED_LISTS, arr.toString()).apply();
+} catch (Exception ignored) {
+}
+}
+​private JSONArray getSavedListsArray() {
+try {
+String raw = prefs.getString(KEY_SAVED_LISTS, "[]");
+return new JSONArray(raw);
+} catch (Exception e) {
+return new JSONArray();
+}
+}
+​private void showBrandSettingsDialog() {
+LinearLayout layout = new LinearLayout(this);
+layout.setOrientation(LinearLayout.VERTICAL);
+layout.setPadding(dp(20), dp(12), dp(20), dp(4));
+​final EditText etName = new EditText(this);
+etName.setHint("Nombre de la empresa");
+etName.setText(getBrandName());
+layout.addView(etName);
+​final EditText etSlogan = new EditText(this);
+etSlogan.setHint("Eslogan");
+etSlogan.setText(getBrandSlogan());
+layout.addView(etSlogan);
+​final EditText etPin = new EditText(this);
+etPin.setHint("PIN Modo Evento (defecto: 1234)");
+etPin.setInputType(InputType.TYPE_CLASS_NUMBER);
+etPin.setText(prefs.getString(KEY_PIN, "1234"));
+layout.addView(etPin);
+​new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("🎨 Marca & Ajustes")
+.setView(layout)
+.setPositiveButton("Guardar", (d, w) -> {
+String n = etName.getText().toString().trim();
+String s = etSlogan.getText().toString().trim();
+String p = etPin.getText().toString().trim();
+prefs.edit()
+.putString(KEY_BRAND_NAME, n.isEmpty() ? "DIVERSIONES KEILER" : n)
+.putString(KEY_BRAND_SLOGAN, s.isEmpty() ? "SONIDO • ILUMINACIÓN • PANTALLAS" : s)
+.putString(KEY_PIN, p.isEmpty() ? "1234" : p)
+.apply();
+refreshBrandTexts();
+Toast.makeText(this, "Marca actualizada", Toast.LENGTH_SHORT).show();
+})
+.setNegativeButton("Cancelar", null)
+.show();
+}
+​private void enableEventMode() {
+isEventMode = true;
+topBar.setVisibility(View.GONE);
+FrameLayout.LayoutParams wmParams = (FrameLayout.LayoutParams) watermarkBadge.getLayoutParams();
+wmParams.topMargin = dp(12);
+watermarkBadge.setLayoutParams(wmParams);
+Toast.makeText(this, "Modo Evento activado. Mantén presionado el logo flotante para desbloquear.", Toast.LENGTH_LONG).show();
+}
+​private void promptUnlockEventMode() {
+final EditText input = new EditText(this);
+input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+input.setHint("PIN (defecto: 1234)");
+​new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("🔓 Desbloquear Modo Evento")
+.setView(input)
+.setPositiveButton("Desbloquear", (d, w) -> {
+String expected = prefs.getString(KEY_PIN, "1234");
+if (expected.equals(input.getText().toString().trim())) {
+isEventMode = false;
+topBar.setVisibility(View.VISIBLE);
+FrameLayout.LayoutParams wmParams = (FrameLayout.LayoutParams) watermarkBadge.getLayoutParams();
+wmParams.topMargin = dp(64);
+watermarkBadge.setLayoutParams(wmParams);
+Toast.makeText(this, "Controles restaurados", Toast.LENGTH_SHORT).show();
+} else {
+Toast.makeText(this, "PIN incorrecto", Toast.LENGTH_SHORT).show();
+}
+})
+.setNegativeButton("Cancelar", null)
+.show();
+}
+​private void toggleCortinilla(boolean show) {
+cortinillaOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+}
+​private void refreshBrandTexts() {
+String name = getBrandName();
+String slogan = getBrandSlogan();
+topBrandTitle.setText(name);
+watermarkText.setText(name);
+cortinillaTitle.setText(name);
+cortinillaSlogan.setText(slogan);
+}
+​private String getBrandName() {
+return prefs.getString(KEY_BRAND_NAME, "DIVERSIONES KEILER");
+}
+​private String getBrandSlogan() {
+return prefs.getString(KEY_BRAND_SLOGAN, "SONIDO • ILUMINACIÓN • PANTALLAS");
+}
+​private int dp(int value) {
+return (int) TypedValue.applyDimension(
+TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()
+);
+}
+​@SuppressWarnings("deprecation")
+@Override
+public void onBackPressed() {
+if (customView != null) {
+webView.getWebChromeClient().onHideCustomView();
+} else if (cortinillaOverlay.getVisibility() == View.VISIBLE) {
+toggleCortinilla(false);
+} else if (webView.canGoBack()) {
+webView.goBack();
+} else {
+super.onBackPressed();
+}
+}
+}
+EOF
+​- name: Compilar APK con Gradle
+run: gradle assembleDebug --no-daemon
+​- name: Subir APK listo para descargar
+uses: actions/upload-artifact@v4
+with:
+name: Diversiones-Keiler-APK
+path: app/build/outputs/apk/debug/app-debug.apk
