@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/build-apk.yml'
+      - 'logo.png'
+      - 'logo.jpg'
+      - 'logo.jpeg'
+      - 'logo.webp'
   workflow_dispatch:
 
 jobs:
@@ -26,7 +30,7 @@ jobs:
 
       - name: Configurar proyecto Android y Gradle
         run: |
-          mkdir -p app/src/main/java/com/keiler/player app/src/main/assets
+          mkdir -p app/src/main/java/com/keiler/player app/src/main/assets app/src/main/res/mipmap-xxxhdpi app/src/main/res/values
           if [ -f index.html ]; then cp index.html app/src/main/assets/index.html; fi
 
           cat << 'EOF' > settings.gradle
@@ -69,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 5
-                  versionName "3.2"
+                  versionCode 6
+                  versionName "3.3"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -79,17 +83,27 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Diversiones Keiler</string>
+          </resources>
+          EOF
+
           cat << 'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <application
-                  android:label="Diversiones Keiler"
+                  android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true"
                   android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                   <activity
                       android:name=".MainActivity"
+                      android:label="@string/app_name"
                       android:exported="true"
                       android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
@@ -101,7 +115,73 @@ jobs:
           </manifest>
           EOF
 
-      - name: Generar motor nativo de YouTube v3.2
+      - name: Generar icono de la app
+        run: |
+          FOUND_LOGO=$(ls -1 | grep -iE '^logo\.(png|jpg|jpeg|webp)$' | head -n 1 || true)
+          if [ -n "$FOUND_LOGO" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
+          fi
+
+          cat << 'PYEOF' > make_icon.py
+          import os, struct, zlib
+
+          out1 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'
+          out2 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png'
+
+          found = None
+          for fname in os.listdir('.'):
+              if fname.lower() in ('logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp'):
+                  found = fname
+                  break
+
+          if found:
+              from PIL import Image
+              img = Image.open(found).convert('RGBA')
+              side = max(img.size)
+              pad = int(side * 0.12)
+              canvas = Image.new('RGBA', (side + pad * 2, side + pad * 2), (7, 9, 14, 255))
+              canvas.paste(img, (pad + (side - img.width) // 2, pad + (side - img.height) // 2), img)
+              resamp = getattr(Image, 'Resampling', Image).LANCZOS
+              icon = canvas.resize((512, 512), resamp)
+              icon.save(out1, 'PNG')
+              icon.save(out2, 'PNG')
+          else:
+              size = 256
+              raw = bytearray()
+              bars = [
+                  (44, 78, 128, 210, (0, 240, 255, 255)),
+                  (92, 126, 62, 210, (168, 85, 247, 255)),
+                  (140, 174, 96, 210, (0, 240, 255, 255)),
+                  (188, 222, 146, 210, (245, 158, 11, 255)),
+              ]
+              for y in range(size):
+                  raw.append(0)
+                  for x in range(size):
+                      r, g, b, a = 7, 9, 14, 255
+                      if 12 <= x < size - 12 and 12 <= y < size - 12:
+                          if x < 18 or x >= size - 18 or y < 18 or y >= size - 18:
+                              r, g, b = 0, 240, 255
+                      for x0, x1, y0, y1, col in bars:
+                          if x0 <= x <= x1 and y0 <= y <= y1:
+                              r, g, b, a = col
+                              break
+                      raw.extend((r, g, b, a))
+
+              def chunk(tag, data):
+                  return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+
+              ihdr = struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)
+              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + chunk(b'IEND', b'')
+              with open(out1, 'wb') as f:
+                  f.write(png)
+              with open(out2, 'wb') as f:
+                  f.write(png)
+          PYEOF
+
+          python3 make_icon.py
+          rm -f make_icon.py
+
+      - name: Generar motor nativo de YouTube v3.3
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -984,10 +1064,12 @@ jobs:
           sed -i "s|__LIVE_UI_URL__|${LIVE_URL}|g" app/src/main/java/com/keiler/player/MainActivity.java
 
       - name: Compilar APK
-        run: gradle assembleDebug
+        run: |
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk Diversiones-Keiler.apk
 
       - name: Subir APK listo para descargar
         uses: actions/upload-artifact@v4
         with:
           name: Diversiones-Keiler-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Diversiones-Keiler.apk
