@@ -161,7 +161,7 @@ f.write(png)
 PYEOF
 ​python3 make_icon.py
 rm -f make_icon.py
-​- name: Generar visualizador animado nativo (4 estilos)
+​- name: Generar visualizador animado nativo
 run: |
 cat << 'EOF' > app/src/main/java/com/keiler/player/SmartVisualizerView.java
 package com.keiler.player;
@@ -247,8 +247,7 @@ if (w <= 0 || h <= 0) return;
 ​canvas.drawColor(Color.parseColor("#060913"));
 ​float t = (SystemClock.uptimeMillis() - startTimeMs) * 0.001f;
 float beat = (float) (0.65 + 0.35 * Math.sin(t * 6.0) * Math.cos(t * 2.3));
-​// Resplandor ambiental sutil en el centro
-fillPaint.setColor(primaryColor);
+​fillPaint.setColor(primaryColor);
 fillPaint.setAlpha((int) (26 + 18 * beat));
 canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * (0.36f + 0.06f * beat), fillPaint);
 fillPaint.setAlpha(255);
@@ -278,8 +277,7 @@ float right = Math.max(left + 3f, (i + 1) * barW - 3f);
 fillPaint.setAlpha(220);
 barRect.set(left, h - amp, right, h);
 canvas.drawRoundRect(barRect, 8f, 8f, fillPaint);
-​// Tope luminoso
-fillPaint.setColor(Color.WHITE);
+​fillPaint.setColor(Color.WHITE);
 fillPaint.setAlpha(200);
 barRect.set(left, h - amp - 5f, right, h - amp + 2f);
 canvas.drawRoundRect(barRect, 4f, 4f, fillPaint);
@@ -404,8 +402,7 @@ private FrameLayout playerContainer;
 private WebView ytWebView;
 private WebChromeClient ytChromeClient;
 private WebView uiWebView;
-​// Visualizador nativo animado para musica sin video
-private FrameLayout djOverlay;
+​private FrameLayout djOverlay;
 private SmartVisualizerView smartVisualizerView;
 private TextView djBrandTitle;
 private TextView djTrackTitle;
@@ -426,8 +423,7 @@ private boolean allowFullscreen = false;
 private boolean loadedFallbackAsset = false;
 private boolean hasLoadedFirstVideo = false;
 private boolean isCurrentlyPlaying = false;
-​// Configuracion de animaciones inteligentes
-private boolean autoVisualizerEnabled = true;
+​private boolean autoVisualizerEnabled = true;
 private int visualizerIdleSeconds = 8;
 private boolean currentTrackIsAudioOnly = false;
 private boolean visualizerManualOff = false;
@@ -454,8 +450,7 @@ ytS.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.
 ​CookieManager cm = CookieManager.getInstance();
 cm.setAcceptCookie(true);
 cm.setAcceptThirdPartyCookies(ytWebView, true);
-​// Si el usuario toca el reproductor mientras la animacion esta oculta, reinicia el contador de inactividad
-ytWebView.setOnTouchListener((v, event) -> {
+​ytWebView.setOnTouchListener((v, event) -> {
 if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP) {
 if (currentTrackIsAudioOnly && autoVisualizerEnabled && !visualizerManualOff && djOverlay.getVisibility() != View.VISIBLE) {
 scheduleAutoVisualizer(visualizerIdleSeconds * 1000L);
@@ -518,8 +513,7 @@ forceAudioResume();
 };
 ytWebView.setWebChromeClient(ytChromeClient);
 playerContainer.addView(ytWebView, new FrameLayout.LayoutParams(-1, -1));
-​// Marca de agua discreta de la empresa
-LinearLayout watermark = new LinearLayout(this);
+​LinearLayout watermark = new LinearLayout(this);
 watermark.setOrientation(LinearLayout.HORIZONTAL);
 watermark.setGravity(Gravity.CENTER_VERTICAL);
 GradientDrawable wmBg = new GradientDrawable();
@@ -540,14 +534,12 @@ ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 wmLp.gravity = Gravity.TOP | Gravity.START;
 wmLp.setMargins(18, 16, 0, 0);
 playerContainer.addView(watermark, wmLp);
-​// Contenedor del Visualizador Animado Inteligente (sobre el video)
-djOverlay = new FrameLayout(this);
+​djOverlay = new FrameLayout(this);
 djOverlay.setBackgroundColor(Color.parseColor("#060913"));
 djOverlay.setVisibility(View.GONE);
 ​smartVisualizerView = new SmartVisualizerView(this);
 djOverlay.addView(smartVisualizerView, new FrameLayout.LayoutParams(-1, -1));
-​// Info central sobre la animacion
-LinearLayout djCenter = new LinearLayout(this);
+​LinearLayout djCenter = new LinearLayout(this);
 djCenter.setOrientation(LinearLayout.VERTICAL);
 djCenter.setGravity(Gravity.CENTER);
 djCenter.setPadding(28, 16, 28, 16);
@@ -582,8 +574,7 @@ djStyleText.setGravity(Gravity.CENTER);
 djStyleText.setPadding(0, 8, 0, 0);
 djCenter.addView(djStyleText);
 ​djOverlay.addView(djCenter, new FrameLayout.LayoutParams(-1, -1));
-​// Boton rapido para cambiar estilo de animacion sin ocultar el visualizador
-Button btnNextStyle = new Button(this);
+​Button btnNextStyle = new Button(this);
 btnNextStyle.setText("🎨 Cambiar Animación");
 btnNextStyle.setTextSize(10);
 btnNextStyle.setAllCaps(false);
@@ -602,16 +593,14 @@ ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 stBtnLp.gravity = Gravity.BOTTOM | Gravity.END;
 stBtnLp.setMargins(0, 0, 16, 14);
 djOverlay.addView(btnNextStyle, stBtnLp);
-​// Al tocar cualquier parte de la animacion, se oculta y vuelve sola tras X segundos si no tiene video
-djOverlay.setOnClickListener(v -> {
+​djOverlay.setOnClickListener(v -> {
 setVisualizerVisible(false, true);
 if (currentTrackIsAudioOnly && autoVisualizerEnabled && !visualizerManualOff) {
 scheduleAutoVisualizer(visualizerIdleSeconds * 1000L);
 }
 });
 ​playerContainer.addView(djOverlay, new FrameLayout.LayoutParams(-1, -1));
-​// WebView principal de tu interfaz index.html
-uiWebView = new WebView(this);
+​uiWebView = new WebView(this);
 uiWebView.setBackgroundColor(Color.parseColor("#07090e"));
 WebSettings uiS = uiWebView.getSettings();
 uiS.setJavaScriptEnabled(true);
@@ -699,8 +688,7 @@ mainHandler.postDelayed(pendingResizeTask, 80);
 ​applyPlayerLayout();
 uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
 }
-​// Gestion del Visualizador Animado Inteligente
-private void setVisualizerVisible(boolean visible, boolean notifyJs) {
+​private void setVisualizerVisible(boolean visible, boolean notifyJs) {
 if (visible) {
 djOverlay.setVisibility(View.VISIBLE);
 djOverlay.bringToFront();
@@ -836,8 +824,7 @@ applyPlayerLayout();
 notifyYouTubeResize();
 }, 180);
 }
-​// Mantiene playerContainer siempre en su tamaño 16:9 real para evitar pausas al abrir modales
-private void applyPlayerLayout() {
+​private void applyPlayerLayout() {
 int normalH = getNormalPlayerHeight();
 FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
 FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
