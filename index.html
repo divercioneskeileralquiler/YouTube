@@ -13,6 +13,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -122,7 +125,6 @@
             display: none !important;
         }
 
-        /* Dentro del APK el video se reproduce en el motor nativo superior sin Error 150 */
         body.apk-mode #player-stage {
             display: none !important;
         }
@@ -179,7 +181,7 @@
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
 
             <!-- Logo y Nombre de Marca -->
-            <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[56%] sm:max-w-none">
+            <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[52%] sm:max-w-none">
                 <div id="header-logo-box" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-stage-card border brand-border/60 brand-shadow-sm flex items-center justify-center overflow-hidden logo-animated shrink-0 p-1.5"></div>
                 <div class="min-w-0">
                     <span id="header-brand-name" class="block font-display text-sm sm:text-lg font-extrabold tracking-tight text-white uppercase truncate group-hover:brand-text transition">
@@ -193,6 +195,13 @@
 
             <!-- Botones de Consola -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
+                <!-- Botón Nube Firebase -->
+                <button onclick="openCloudModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Sincronizar con Firebase en la Nube">
+                    <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                    <i class="fa-solid fa-cloud brand-text text-xs"></i>
+                    <span class="hidden sm:inline">Nube</span>
+                </button>
+
                 <button id="btn-api-header" onclick="openApiModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Configurar YouTube Data API v3">
                     <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
                     <span class="hidden sm:inline">API YouTube</span>
@@ -259,7 +268,6 @@
 
             <!-- SECCIÓN 1: REPRODUCTOR Y CONTROLES -->
             <section class="flex flex-col gap-2.5">
-                <!-- Reproductor Web (solo se usa en navegador; el APK usa el reproductor nativo arriba sin Error 150) -->
                 <div id="player-stage" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
                     <div id="yt-player-wrapper" class="w-full h-full">
                         <iframe
@@ -410,7 +418,7 @@
                 <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
             </section>
 
-            <!-- SECCIÓN 3: EXPLORAR / MÁS SONADAS Y MIS LISTAS GUARDADAS -->
+            <!-- SECCIÓN 3: EXPLORAR / MÁS SONADAS, MIS LISTAS E HISTORIAL -->
             <section class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
                     <div class="min-w-0">
@@ -418,7 +426,7 @@
                             <i class="fa-solid fa-fire text-amber-400"></i>
                             <span class="truncate">Explorar Más Sonadas & Listas</span>
                         </h3>
-                        <p class="text-[11px] text-zinc-400 truncate">Géneros listos para eventos para no buscar canción por canción</p>
+                        <p class="text-[11px] text-zinc-400 truncate">Géneros listos para eventos, listas guardadas e historial sincronizado</p>
                     </div>
                     <button id="btn-load-category" onclick="playEntireActiveCategory()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 hover:brightness-110 transition brand-shadow-sm shrink-0">
                         <i class="fa-solid fa-play"></i>
@@ -443,7 +451,10 @@
                         🥂 Cóctel, Infantil & Cumpleaños
                     </button>
                     <button onclick="selectCategory('mis_listas')" data-cat="mis_listas" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        📁 Mis Listas Guardadas (<span id="saved-lists-badge">0</span>)
+                        📁 Mis Listas (<span id="saved-lists-badge">0</span>)
+                    </button>
+                    <button onclick="selectCategory('historial')" data-cat="historial" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
+                        🕒 Historial (<span id="history-count-badge">0</span>)
                     </button>
                 </div>
 
@@ -485,7 +496,7 @@
                         <i class="fa-solid fa-broom"></i>
                         <span>Limpiar cola</span>
                     </button>
-                    <span class="text-zinc-500 ml-auto">Reproducción continua</span>
+                    <span id="cloud-footer-status" class="text-zinc-500 ml-auto">Guardado local</span>
                 </div>
             </div>
         </aside>
@@ -572,7 +583,6 @@
                     </div>
                 </div>
 
-                <!-- Control de Pantalla Completa / Expandir Video -->
                 <div class="p-3.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-between gap-3">
                     <div class="min-w-0">
                         <label for="cfg-allow-fullscreen" class="block text-xs font-bold text-white cursor-pointer">
@@ -643,11 +653,85 @@
         </div>
     </div>
 
+    <!-- MODAL 5: SINCRONIZACIÓN EN LA NUBE CON FIREBASE -->
+    <div id="cloud-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl brand-soft brand-text flex items-center justify-center">
+                        <i class="fa-solid fa-cloud"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-base font-extrabold text-white">Nube Firebase (Multi-dispositivo)</h3>
+                        <p id="cloud-modal-subtitle" class="text-[11px] text-zinc-400">Guarda tus listas e historial en tiempo real</p>
+                    </div>
+                </div>
+                <button onclick="closeCloudModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3.5 max-h-[68vh] overflow-y-auto pr-1">
+                <div id="cloud-connected-banner" class="hidden p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 flex items-center justify-between gap-2">
+                    <div class="text-xs text-emerald-300 min-w-0">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>Sincronizado en tiempo real</span>
+                        </div>
+                        <div id="cloud-connected-room" class="text-[11px] text-emerald-200/80 truncate mt-0.5"></div>
+                    </div>
+                    <button onclick="disconnectFirebase()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold shrink-0 transition">
+                        Desconectar
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">URL de Firebase Realtime Database (o pega firebaseConfig)</label>
+                    <textarea id="cfg-fb-input" rows="3" placeholder="Ej: https://mi-proyecto-default-rtdb.firebaseio.com&#10;O pega aquí todo el bloque const firebaseConfig = { ... }" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none font-mono resize-none"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Cuenta / Código Empresa</label>
+                        <input id="cfg-fb-room" type="text" placeholder="Ej: diversiones-keiler" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Clave de Acceso (opcional)</label>
+                        <input id="cfg-fb-pass" type="password" placeholder="Ej: 1234" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none font-mono">
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 text-[11px] text-zinc-400 space-y-1.5 leading-relaxed">
+                    <div class="font-bold text-zinc-200"><i class="fa-solid fa-circle-info brand-text mr-1"></i>¿Cómo usarlo en otro dispositivo?</div>
+                    <p>1. En <strong class="text-white">console.firebase.google.com</strong> abre tu proyecto → <strong class="text-white">Realtime Database</strong> y copia la URL (<code class="text-cyan-300">https://...firebaseio.com</code>).</p>
+                    <p>2. Ingresa la misma URL, Cuenta y Clave en tu otro celular o tablet: se descargarán automáticamente todas tus <strong class="text-white">Listas Guardadas</strong>, tu <strong class="text-white">Historial</strong> y tu <strong class="text-white">Marca</strong>.</p>
+                </div>
+
+                <div id="cloud-manual-actions" class="hidden grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="pushStateToCloud(true)" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-cloud-arrow-up brand-text"></i>
+                        <span>Subir ahora</span>
+                    </button>
+                    <button onclick="pullStateFromCloudOnce()" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-cloud-arrow-down text-emerald-400"></i>
+                        <span>Descargar ahora</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-5 pt-3.5 border-t border-white/10">
+                <button onclick="closeCloudModal()" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-300">Cerrar</button>
+                <button onclick="saveAndConnectFirebase()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 brand-shadow-sm">Conectar y Sincronizar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR ÚNICO DE TOAST -->
     <div id="single-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-md pointer-events-none"></div>
 
     <script>
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+        const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
 
         const MUSIC_CATALOG = {
             panama: [
@@ -708,8 +792,16 @@
             kioskMode: false,
             audioOnlyMode: false,
             activeCategory: 'panama',
-            savedPlaylists: []
+            savedPlaylists: [],
+            history: []
         };
+
+        // Estado de Firebase
+        let cloudConfig = null;
+        let fbApp = null;
+        let fbRef = null;
+        let cloudConnected = false;
+        let cloudPushTimer = null;
 
         let player = null;
         let playerReady = false;
@@ -788,7 +880,7 @@
                 toggleCurtain(false);
                 return true;
             }
-            const modals = ['brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
+            const modals = ['cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
             for (const mId of modals) {
                 const el = document.getElementById(mId);
                 if (el && !el.classList.contains('hidden')) {
@@ -821,6 +913,7 @@
             renderCategoryContent('panama');
             renderQueue();
             updateNowPlayingUI();
+            autoInitFirebaseIfConfigured();
 
             if (!IS_NATIVE_APK) {
                 initYouTubeIframeAPI();
@@ -870,19 +963,48 @@
                         { id: 'pl_boda', name: '🥂 Cóctel & Recepción VIP', tracks: [...MUSIC_CATALOG.coctel_infantil.slice(0, 3)] }
                     ];
                 }
+
+                const hist = localStorage.getItem('keiler_pro_history_v1');
+                if (hist) appState.history = JSON.parse(hist) || [];
+
+                const fb = localStorage.getItem('keiler_pro_firebase_v1');
+                if (fb) cloudConfig = JSON.parse(fb);
             } catch (e) {
                 appState.queue = [...MUSIC_CATALOG.panama];
             }
             updateSavedListsBadge();
+            updateHistoryBadge();
         }
 
-        function saveQueue() {
+        function saveQueue(skipCloud = false) {
             try { localStorage.setItem('keiler_pro_queue_v5', JSON.stringify(appState.queue)); } catch (e) {}
+            if (!skipCloud) scheduleCloudPush();
         }
 
-        function savePlaylists() {
+        function savePlaylists(skipCloud = false) {
             try { localStorage.setItem('keiler_pro_lists_v5', JSON.stringify(appState.savedPlaylists)); } catch (e) {}
             updateSavedListsBadge();
+            if (!skipCloud) scheduleCloudPush();
+        }
+
+        function saveHistory(skipCloud = false) {
+            try { localStorage.setItem('keiler_pro_history_v1', JSON.stringify(appState.history)); } catch (e) {}
+            updateHistoryBadge();
+            if (!skipCloud) scheduleCloudPush();
+        }
+
+        function addTrackToHistory(track) {
+            if (!track || !track.id) return;
+            const entry = {
+                id: track.id,
+                title: track.title || 'Video YouTube',
+                channel: track.channel || 'YouTube',
+                category: track.category || 'Reproducido',
+                playedAt: Date.now()
+            };
+            appState.history = [entry, ...appState.history.filter(h => h.id !== entry.id)].slice(0, 100);
+            saveHistory();
+            if (appState.activeCategory === 'historial') renderCategoryContent('historial');
         }
 
         function updateSavedListsBadge() {
@@ -890,10 +1012,259 @@
             if (el) el.textContent = appState.savedPlaylists.length;
         }
 
+        function updateHistoryBadge() {
+            const el = document.getElementById('history-count-badge');
+            if (el) el.textContent = appState.history.length;
+        }
+
         function updateApiStatusIndicator() {
             const dot = document.getElementById('api-status-dot');
             if (!dot) return;
             dot.className = appState.brand.ytApiKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+        }
+
+        /**
+         * SINCRONIZACIÓN EN LA NUBE CON FIREBASE REALTIME DATABASE
+         */
+        function parseFirebaseInput(raw) {
+            const text = (raw || '').trim();
+            if (!text) return null;
+
+            const extract = (key) => {
+                const m = text.match(new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`));
+                return m ? m[1].trim() : '';
+            };
+
+            let databaseURL = extract('databaseURL');
+            const apiKey = extract('apiKey');
+            const projectId = extract('projectId');
+            const authDomain = extract('authDomain');
+
+            if (!databaseURL) {
+                const urlMatch = text.match(/https:\/\/[a-zA-Z0-9.-]+(?:firebaseio\.com|firebasedatabase\.app)\/?/);
+                if (urlMatch) databaseURL = urlMatch[0];
+            }
+            if (!databaseURL && projectId) {
+                databaseURL = `https://${projectId}-default-rtdb.firebaseio.com`;
+            }
+            if (!databaseURL) return null;
+
+            const cfg = { databaseURL: databaseURL.replace(/\/$/, '') };
+            if (apiKey) cfg.apiKey = apiKey;
+            if (projectId) cfg.projectId = projectId;
+            if (authDomain) cfg.authDomain = authDomain;
+            return cfg;
+        }
+
+        function sanitizeRoomKey(room) {
+            return (room || 'diversiones-keiler').toLowerCase().trim().replace(/[^a-z0-9_-]/g, '_').slice(0, 48) || 'diversiones_keiler';
+        }
+
+        function updateCloudStatusUI(connected, labelText) {
+            cloudConnected = connected;
+            const dot = document.getElementById('cloud-status-dot');
+            const footer = document.getElementById('cloud-footer-status');
+            const banner = document.getElementById('cloud-connected-banner');
+            const roomLabel = document.getElementById('cloud-connected-room');
+            const manual = document.getElementById('cloud-manual-actions');
+
+            if (dot) dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-zinc-500';
+            if (footer) {
+                footer.textContent = connected ? `☁️ Nube: ${cloudConfig?.room || 'Conectado'}` : (labelText || 'Guardado local');
+                footer.className = connected ? 'text-emerald-400 font-semibold ml-auto truncate max-w-[170px]' : 'text-zinc-500 ml-auto';
+            }
+            if (banner) banner.classList.toggle('hidden', !connected);
+            if (manual) manual.classList.toggle('hidden', !connected);
+            if (roomLabel && connected && cloudConfig) {
+                roomLabel.textContent = `Cuenta: ${cloudConfig.room} • ${cloudConfig.fbConfig.databaseURL}`;
+            }
+        }
+
+        function autoInitFirebaseIfConfigured() {
+            if (!cloudConfig || !cloudConfig.fbConfig || !cloudConfig.fbConfig.databaseURL) {
+                updateCloudStatusUI(false);
+                return;
+            }
+            connectFirebaseInternal(cloudConfig, false);
+        }
+
+        async function connectFirebaseInternal(cfgObj, isManualConnect) {
+            if (typeof firebase === 'undefined' || !firebase.database) {
+                updateCloudStatusUI(false, 'Sin SDK Firebase');
+                if (isManualConnect) showSingleToast('No se pudo cargar Firebase (revisa tu internet)', 'warn');
+                return;
+            }
+
+            try {
+                if (fbRef) {
+                    try { fbRef.off(); } catch (e) {}
+                    fbRef = null;
+                }
+                if (fbApp) {
+                    try { await fbApp.delete(); } catch (e) {}
+                    fbApp = null;
+                }
+
+                const appName = 'keiler_cloud_' + Date.now();
+                fbApp = firebase.initializeApp(cfgObj.fbConfig, appName);
+                const db = fbApp.database();
+                const roomKey = sanitizeRoomKey(cfgObj.room);
+                const passKey = cfgObj.pass ? '_' + sanitizeRoomKey(cfgObj.pass) : '';
+                fbRef = db.ref(`keiler_event_player/${roomKey}${passKey}`);
+
+                const snap = await fbRef.once('value');
+                const remote = snap.val();
+
+                if (remote && typeof remote === 'object') {
+                    applyRemoteCloudData(remote, isManualConnect);
+                } else {
+                    await pushStateToCloud(false);
+                }
+
+                fbRef.on('value', (s) => {
+                    const data = s.val();
+                    if (!data || data.updatedBy === DEVICE_ID) return;
+                    applyRemoteCloudData(data, false);
+                }, () => {
+                    updateCloudStatusUI(false, 'Error permisos Firebase');
+                });
+
+                updateCloudStatusUI(true);
+                if (isManualConnect) {
+                    showSingleToast('Conectado a Firebase y sincronizado', 'success');
+                }
+            } catch (err) {
+                updateCloudStatusUI(false, 'Error de conexión');
+                if (isManualConnect) {
+                    showSingleToast('Error al conectar con Firebase. Revisa la URL y reglas.', 'warn');
+                }
+            }
+        }
+
+        function applyRemoteCloudData(remote, notify) {
+            let changedLists = false;
+            let changedHistory = false;
+
+            if (Array.isArray(remote.savedPlaylists)) {
+                appState.savedPlaylists = remote.savedPlaylists;
+                savePlaylists(true);
+                changedLists = true;
+            }
+            if (Array.isArray(remote.history)) {
+                appState.history = remote.history;
+                saveHistory(true);
+                changedHistory = true;
+            }
+            if (remote.brand && typeof remote.brand === 'object') {
+                const localLogo = appState.brand.customLogo;
+                appState.brand = { ...appState.brand, ...remote.brand };
+                if (!appState.brand.customLogo && localLogo) appState.brand.customLogo = localLogo;
+                try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+                applyBrandUI();
+                updateApiStatusIndicator();
+            }
+
+            if (changedLists && appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
+            if (changedHistory && appState.activeCategory === 'historial') renderCategoryContent('historial');
+            if (notify) {
+                showSingleToast(`Datos cargados de la nube (${appState.savedPlaylists.length} listas, ${appState.history.length} historial)`, 'success');
+            }
+        }
+
+        function scheduleCloudPush() {
+            if (!cloudConnected || !fbRef) return;
+            clearTimeout(cloudPushTimer);
+            cloudPushTimer = setTimeout(() => {
+                pushStateToCloud(false);
+            }, 900);
+        }
+
+        async function pushStateToCloud(notify) {
+            if (!fbRef) return;
+            try {
+                const brandCopy = { ...appState.brand };
+                if (brandCopy.customLogo && brandCopy.customLogo.length > 260000) {
+                    brandCopy.customLogo = null;
+                }
+                await fbRef.set({
+                    savedPlaylists: appState.savedPlaylists,
+                    history: appState.history,
+                    brand: brandCopy,
+                    updatedAt: Date.now(),
+                    updatedBy: DEVICE_ID
+                });
+                if (notify) showSingleToast('Listas e historial subidos a Firebase', 'success');
+            } catch (err) {
+                if (notify) showSingleToast('No se pudo subir a Firebase (revisa reglas de escritura)', 'warn');
+            }
+        }
+
+        async function pullStateFromCloudOnce() {
+            if (!fbRef) return;
+            try {
+                const snap = await fbRef.once('value');
+                const remote = snap.val();
+                if (remote) {
+                    applyRemoteCloudData(remote, true);
+                } else {
+                    showSingleToast('No hay datos guardados aún en esta cuenta', 'info');
+                }
+            } catch (err) {
+                showSingleToast('Error al leer desde Firebase', 'warn');
+            }
+        }
+
+        function openCloudModal() {
+            setNativePlayerCollapsed(true);
+            document.getElementById('cfg-fb-input').value = cloudConfig?.rawInput || cloudConfig?.fbConfig?.databaseURL || '';
+            document.getElementById('cfg-fb-room').value = cloudConfig?.room || 'diversiones-keiler';
+            document.getElementById('cfg-fb-pass').value = cloudConfig?.pass || '';
+            updateCloudStatusUI(cloudConnected);
+
+            const modal = document.getElementById('cloud-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCloudModal() {
+            const modal = document.getElementById('cloud-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
+        }
+
+        async function saveAndConnectFirebase() {
+            const raw = document.getElementById('cfg-fb-input').value.trim();
+            const room = document.getElementById('cfg-fb-room').value.trim() || 'diversiones-keiler';
+            const pass = document.getElementById('cfg-fb-pass').value.trim();
+
+            const parsed = parseFirebaseInput(raw);
+            if (!parsed) {
+                showSingleToast('Ingresa una URL válida de Firebase Realtime Database', 'warn');
+                return;
+            }
+
+            cloudConfig = { rawInput: raw, fbConfig: parsed, room, pass };
+            try { localStorage.setItem('keiler_pro_firebase_v1', JSON.stringify(cloudConfig)); } catch (e) {}
+
+            showSingleToast('Conectando a Firebase...', 'info');
+            await connectFirebaseInternal(cloudConfig, true);
+            if (cloudConnected) closeCloudModal();
+        }
+
+        async function disconnectFirebase() {
+            if (fbRef) {
+                try { fbRef.off(); } catch (e) {}
+                fbRef = null;
+            }
+            if (fbApp) {
+                try { await fbApp.delete(); } catch (e) {}
+                fbApp = null;
+            }
+            cloudConfig = null;
+            try { localStorage.removeItem('keiler_pro_firebase_v1'); } catch (e) {}
+            updateCloudStatusUI(false, 'Guardado local');
+            showSingleToast('Desconectado de Firebase', 'info');
         }
 
         // Reproductor Web (solo cuando se abre fuera del APK)
@@ -1056,6 +1427,7 @@
             hideEmbedBlockedOverlay();
             appState.currentIndex = idx;
             const track = appState.queue[idx];
+            addTrackToHistory(track);
 
             if (IS_NATIVE_APK) {
                 setNativePlayerCollapsed(false);
@@ -1438,20 +1810,70 @@
                     ? 'cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950'
                     : 'cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15';
             });
-            document.getElementById('btn-load-category').classList.toggle('hidden', catKey === 'mis_listas');
+            const hideLoadBtn = (catKey === 'mis_listas' || catKey === 'historial');
+            document.getElementById('btn-load-category').classList.toggle('hidden', hideLoadBtn);
             renderCategoryContent(catKey);
+        }
+
+        function clearHistory() {
+            appState.history = [];
+            saveHistory();
+            renderCategoryContent('historial');
+            showSingleToast('Historial limpiado', 'info');
+        }
+
+        function loadHistoryToQueue() {
+            if (appState.history.length === 0) return;
+            appState.queue = appState.history.map(h => ({ id: h.id, title: h.title, channel: h.channel, category: '🕒 Historial' }));
+            saveQueue();
+            playIndex(0);
+            showSingleToast(`Historial cargado (${appState.queue.length} canciones)`, 'success');
         }
 
         function renderCategoryContent(catKey) {
             const container = document.getElementById('category-content-area');
 
+            if (catKey === 'historial') {
+                container.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
+                        <div class="text-xs text-zinc-300">
+                            <span class="font-bold text-white">${appState.history.length} canciones</span> en tu historial ${cloudConnected ? '<span class="text-emerald-400">• ☁️ Sincronizado</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${appState.history.length > 0 ? `
+                                <button onclick="loadHistoryToQueue()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] transition">
+                                    ▶ Cargar a la Cola
+                                </button>
+                                <button onclick="clearHistory()" class="admin-only px-3 py-1.5 rounded-full bg-white/10 hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 text-[11px] font-semibold transition">
+                                    Limpiar
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    ${appState.history.length === 0 ? `
+                        <div class="py-10 text-center text-zinc-400 text-xs">Aún no hay canciones en el historial. Cada canción que reproduzcas se guardará aquí automáticamente.</div>
+                    ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                            ${appState.history.map(t => renderVideoCardHTML(t)).join('')}
+                        </div>
+                    `}
+                `;
+                return;
+            }
+
             if (catKey === 'mis_listas') {
                 container.innerHTML = `
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
-                        <button onclick="openCreatePlaylistModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition">
-                            <i class="fa-solid fa-folder-plus"></i>
-                            <span>Nueva Lista</span>
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openCreatePlaylistModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition">
+                                <i class="fa-solid fa-folder-plus"></i>
+                                <span>Nueva Lista</span>
+                            </button>
+                            <button onclick="openCloudModal()" class="admin-only px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-cloud ${cloudConnected ? 'text-emerald-400' : 'brand-text'}"></i>
+                                <span>${cloudConnected ? 'Nube Activa' : 'Conectar Firebase'}</span>
+                            </button>
+                        </div>
                         <div class="admin-only flex items-center gap-2">
                             <button onclick="exportPlaylistsJSON()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-download brand-text"></i>
@@ -1871,6 +2293,7 @@
             appState.brand.ytApiKey = document.getElementById('quick-api-key-input').value.trim();
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
             updateApiStatusIndicator();
+            scheduleCloudPush();
             closeApiModal();
             showSingleToast(appState.brand.ytApiKey ? 'YouTube Data API v3 conectada' : 'API Key eliminada', 'success');
         }
@@ -1934,6 +2357,7 @@
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
             applyBrandUI();
             updateApiStatusIndicator();
+            scheduleCloudPush();
             closeBrandModal();
             showSingleToast('Marca y ajustes guardados', 'success');
         }
