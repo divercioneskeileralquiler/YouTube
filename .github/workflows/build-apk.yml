@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 7
-                  versionName "3.4"
+                  versionCode 8
+                  versionName "3.5"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -181,7 +181,7 @@ jobs:
           python3 make_icon.py
           rm -f make_icon.py
 
-      - name: Generar motor nativo de YouTube v3.4
+      - name: Generar motor nativo de YouTube v3.5
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -236,7 +236,6 @@ jobs:
               private static final int FILE_CHOOSER_REQ = 1001;
 
               private FrameLayout rootLayout;
-              private LinearLayout mainColumn;
               private FrameLayout playerContainer;
               private WebView ytWebView;
               private WebChromeClient ytChromeClient;
@@ -270,9 +269,6 @@ jobs:
 
                   rootLayout = new FrameLayout(this);
                   rootLayout.setBackgroundColor(Color.parseColor("#07090e"));
-
-                  mainColumn = new LinearLayout(this);
-                  mainColumn.setOrientation(LinearLayout.VERTICAL);
 
                   playerContainer = new FrameLayout(this);
                   playerContainer.setBackgroundColor(Color.BLACK);
@@ -464,9 +460,14 @@ jobs:
                       }
                   });
 
-                  mainColumn.addView(playerContainer, new LinearLayout.LayoutParams(-1, 1));
-                  mainColumn.addView(uiWebView, new LinearLayout.LayoutParams(-1, 0, 1f));
-                  rootLayout.addView(mainColumn, new FrameLayout.LayoutParams(-1, -1));
+                  FrameLayout.LayoutParams pInitLp = new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, getNormalPlayerHeight());
+                  pInitLp.gravity = Gravity.TOP;
+                  rootLayout.addView(playerContainer, pInitLp);
+
+                  FrameLayout.LayoutParams uInitLp = new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                  rootLayout.addView(uiWebView, uInitLp);
 
                   exitFsBtn = new Button(this);
                   exitFsBtn.setText("✕  SALIR DE PANTALLA COMPLETA");
@@ -492,7 +493,6 @@ jobs:
                   fsLp.setMargins(20, 26, 22, 0);
                   rootLayout.addView(exitFsBtn, fsLp);
 
-                  // Reajuste limpio cuando cambian las dimensiones reales al girar la pantalla
                   rootLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                       int w = right - left;
                       int h = bottom - top;
@@ -514,17 +514,25 @@ jobs:
                   uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
               }
 
+              private int getNormalPlayerHeight() {
+                  int rootW = rootLayout != null ? rootLayout.getWidth() : 0;
+                  int rootH = rootLayout != null ? rootLayout.getHeight() : 0;
+                  if (rootW <= 0 || rootH <= 0) {
+                      DisplayMetrics dm = getResources().getDisplayMetrics();
+                      rootW = dm.widthPixels;
+                      rootH = dm.heightPixels;
+                  }
+                  int ideal169 = (int) (rootW * 9f / 16f);
+                  int maxH = (int) (rootH * (rootW > rootH ? 0.45f : 0.38f));
+                  return Math.max(180, Math.min(ideal169, maxH));
+              }
+
               private void notifyYouTubeResize() {
                   ytWebView.evaluateJavascript(
                       "(function(){"
                       + "try{window.dispatchEvent(new Event('resize'));}catch(e){}"
                       + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                      + "if(v){"
-                      + "  v.style.width='100vw';v.style.height='100vh';v.style.top='0px';v.style.left='0px';"
-                      + "  if(!window.__keilerUserPaused && v.paused && !v.ended && v.readyState>=3){"
-                      + "    try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}"
-                      + "  }"
-                      + "}"
+                      + "if(v){ v.style.width='100vw';v.style.height='100vh';v.style.top='0px';v.style.left='0px'; }"
                       + "})();", null);
               }
 
@@ -563,44 +571,46 @@ jobs:
                   }, 180);
               }
 
+              // Mantiene playerContainer siempre en su tamaño 16:9 real para evitar que YouTube pause al abrir modales
               private void applyPlayerLayout() {
-                  LinearLayout.LayoutParams pLp = (LinearLayout.LayoutParams) playerContainer.getLayoutParams();
-                  LinearLayout.LayoutParams uLp = (LinearLayout.LayoutParams) uiWebView.getLayoutParams();
+                  int normalH = getNormalPlayerHeight();
+                  FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
+                  FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
 
                   if (playerFullscreen) {
-                      pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                      pLp.weight = 0f;
+                      if (pLp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
+                          pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                          playerContainer.setLayoutParams(pLp);
+                      }
                       playerContainer.setAlpha(1f);
-                      uLp.height = 0;
-                      uLp.weight = 0f;
+                      playerContainer.bringToFront();
                       exitFsBtn.setVisibility(View.VISIBLE);
                       exitFsBtn.bringToFront();
                   } else if (playerCollapsed) {
-                      pLp.height = 1;
-                      pLp.weight = 0f;
-                      playerContainer.setAlpha(0f);
-                      uLp.height = 0;
-                      uLp.weight = 1f;
+                      if (pLp.height != normalH) {
+                          pLp.height = normalH;
+                          playerContainer.setLayoutParams(pLp);
+                      }
+                      playerContainer.setAlpha(1f);
+                      if (uLp.topMargin != 0) {
+                          uLp.topMargin = 0;
+                          uiWebView.setLayoutParams(uLp);
+                      }
+                      uiWebView.bringToFront();
                       if (customView == null) exitFsBtn.setVisibility(View.GONE);
                   } else {
-                      int rootW = rootLayout.getWidth();
-                      int rootH = rootLayout.getHeight();
-                      if (rootW <= 0 || rootH <= 0) {
-                          DisplayMetrics dm = getResources().getDisplayMetrics();
-                          rootW = dm.widthPixels;
-                          rootH = dm.heightPixels;
+                      if (pLp.height != normalH) {
+                          pLp.height = normalH;
+                          playerContainer.setLayoutParams(pLp);
                       }
-                      int ideal169 = (int) (rootW * 9f / 16f);
-                      int maxH = (int) (rootH * (rootW > rootH ? 0.45f : 0.38f));
-                      pLp.height = Math.max(180, Math.min(ideal169, maxH));
-                      pLp.weight = 0f;
                       playerContainer.setAlpha(1f);
-                      uLp.height = 0;
-                      uLp.weight = 1f;
+                      if (uLp.topMargin != normalH) {
+                          uLp.topMargin = normalH;
+                          uiWebView.setLayoutParams(uLp);
+                      }
+                      playerContainer.bringToFront();
                       if (customView == null) exitFsBtn.setVisibility(View.GONE);
                   }
-                  playerContainer.setLayoutParams(pLp);
-                  uiWebView.setLayoutParams(uLp);
               }
 
               private void applyPlayerFullscreen(boolean fs) {
@@ -673,6 +683,7 @@ jobs:
                       + "  window.__keilerPageInit = true;"
                       + "  window.__keilerEndedSent = false;"
                       + "  window.__keilerUserPaused = false;"
+                      + "  window.__keilerAutoStarted = false;"
                       + "  window.__keilerFading = null;"
                       + "  window.__keilerFadeInDone = false;"
                       + "  window.__keilerEndFading = false;"
@@ -723,8 +734,7 @@ jobs:
                       + "  }"
                       + "  if(v.playbackRate !== 1) v.playbackRate = 1;"
                       + "  var isMpMuted = mp && typeof mp.isMuted === 'function' && mp.isMuted();"
-                      + "  var needsUnmute = v.muted || isMpMuted;"
-                      + "  if(needsUnmute){"
+                      + "  if(v.muted || isMpMuted){"
                       + "    var btn = findUnmuteBtn();"
                       + "    if(btn){ try{ btn.click(); }catch(e){} }"
                       + "    if(mp && typeof mp.unMute === 'function'){ try{ mp.unMute(); }catch(e){} }"
@@ -747,9 +757,12 @@ jobs:
                       + "    try{ v.volume = 1.0; }catch(e){}"
                       + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(100); }catch(e){} }"
                       + "  }"
-                      + "  if(!window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 3){"
+                      + "  if(!v.paused && !v.ended && v.currentTime > 0.4){"
+                      + "    window.__keilerAutoStarted = true;"
+                      + "  }"
+                      + "  if(!window.__keilerAutoStarted && !window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 3){"
                       + "    var tNow = Date.now();"
-                      + "    if(tNow - window.__keilerLastPlayKick > 1500){"
+                      + "    if(tNow - window.__keilerLastPlayKick > 1800){"
                       + "      window.__keilerLastPlayKick = tNow;"
                       + "      try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}"
                       + "    }"
@@ -781,7 +794,7 @@ jobs:
                       + "}"
                       + "checkAudioAndState();"
                       + "if(window.__keilerLoop) return;"
-                      + "window.__keilerLoop = setInterval(checkAudioAndState, 350);"
+                      + "window.__keilerLoop = setInterval(checkAudioAndState, 400);"
                       + "})();";
                   ytWebView.evaluateJavascript(js, null);
                   applyFullscreenRestrictionInYt();
@@ -824,7 +837,7 @@ jobs:
                           if (pendingPlayStateTask != null) mainHandler.removeCallbacks(pendingPlayStateTask);
                           pendingPlayStateTask = () -> uiWebView.evaluateJavascript(
                               "if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null);
-                          mainHandler.postDelayed(pendingPlayStateTask, 320);
+                          mainHandler.postDelayed(pendingPlayStateTask, 280);
                       });
                   }
 
