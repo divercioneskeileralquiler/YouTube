@@ -361,8 +361,9 @@
                                 <i class="fa-solid fa-wave-square brand-text"></i>
                                 <span>Visualizador DJ</span>
                             </button>
-                            <button id="btn-fullscreen-native" onclick="toggleNativeFullscreen()" class="hidden px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white items-center gap-1.5 transition" title="Pantalla Completa">
+                            <button id="btn-fullscreen-native" onclick="toggleNativeFullscreen()" class="hidden px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white items-center gap-1.5 transition" title="Expandir Pantalla Completa">
                                 <i class="fa-solid fa-expand brand-text"></i>
+                                <span class="hidden sm:inline">Expandir</span>
                             </button>
                             <button onclick="openSaveTrackToPlaylistModal(currentTrack())" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-star text-amber-400"></i>
@@ -534,7 +535,7 @@
                     </div>
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Marca & Ajustes</h3>
-                        <p class="text-[11px] text-zinc-400">Personaliza tu marca, PIN y API de YouTube</p>
+                        <p class="text-[11px] text-zinc-400">Personaliza tu marca, PIN y opciones del reproductor</p>
                     </div>
                 </div>
                 <button onclick="closeBrandModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center">
@@ -569,6 +570,22 @@
                         <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">PIN Modo Evento</label>
                         <input id="cfg-kiosk-pin" type="text" maxlength="6" placeholder="1234" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none font-mono">
                     </div>
+                </div>
+
+                <!-- Control de Pantalla Completa / Expandir Video -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <label for="cfg-allow-fullscreen" class="block text-xs font-bold text-white cursor-pointer">
+                            Permitir expandir video (Pantalla completa)
+                        </label>
+                        <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                            Si está desactivado, bloquea el botón de expandir YouTube para evitar toques accidentales durante el evento.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfg-allow-fullscreen" type="checkbox" class="sr-only peer">
+                        <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
                 </div>
 
                 <div>
@@ -677,7 +694,8 @@
             color: '#00f0ff',
             customLogo: null,
             ytApiKey: '',
-            kioskPin: '1234'
+            kioskPin: '1234',
+            allowFullscreen: false
         };
 
         let appState = {
@@ -707,9 +725,25 @@
             }
         }
 
-        function syncNativeBrand() {
-            if (IS_NATIVE_APK && window.AndroidBridge.updateBrand) {
+        function syncNativeSettings() {
+            if (!IS_NATIVE_APK) return;
+            if (window.AndroidBridge.updateBrand) {
                 window.AndroidBridge.updateBrand(appState.brand.name, appState.brand.slogan, appState.brand.color);
+            }
+            if (window.AndroidBridge.setAllowFullscreen) {
+                window.AndroidBridge.setAllowFullscreen(!!appState.brand.allowFullscreen);
+            }
+        }
+
+        function updateFullscreenButtonVisibility() {
+            const fsBtn = document.getElementById('btn-fullscreen-native');
+            if (!fsBtn) return;
+            if (IS_NATIVE_APK && appState.brand.allowFullscreen) {
+                fsBtn.classList.remove('hidden');
+                fsBtn.classList.add('flex');
+            } else {
+                fsBtn.classList.add('hidden');
+                fsBtn.classList.remove('flex');
             }
         }
 
@@ -777,11 +811,6 @@
                 document.body.classList.add('apk-mode');
                 setNativePlayerCollapsed(true);
 
-                const fsBtn = document.getElementById('btn-fullscreen-native');
-                if (fsBtn) {
-                    fsBtn.classList.remove('hidden');
-                    fsBtn.classList.add('flex');
-                }
                 const nativeBadge = document.getElementById('apk-native-badge');
                 if (nativeBadge) nativeBadge.classList.remove('hidden');
             }
@@ -801,6 +830,7 @@
                 document.getElementById('splash-screen').classList.add('splash-hidden');
                 if (IS_NATIVE_APK) {
                     setNativePlayerCollapsed(false);
+                    syncNativeSettings();
                     const first = appState.queue[appState.currentIndex] || appState.queue[0];
                     if (first) {
                         window.AndroidBridge.loadVideo(first.id, first.title);
@@ -1012,6 +1042,10 @@
         }
 
         function toggleNativeFullscreen() {
+            if (!appState.brand.allowFullscreen) {
+                showSingleToast('Activa "Permitir expandir video" en Marca & Ajustes', 'warn');
+                return;
+            }
             if (IS_NATIVE_APK && window.AndroidBridge.toggleFullscreen) {
                 window.AndroidBridge.toggleFullscreen();
             }
@@ -1238,12 +1272,10 @@
 
             let results = [];
 
-            // PRIORIDAD 1: Búsqueda directa nativa de YouTube en el APK (sin API Key)
             if (IS_NATIVE_APK && window.AndroidBridge.searchYouTube) {
                 results = await searchNativeYouTube(query);
             }
 
-            // PRIORIDAD 2: YouTube Data API v3 (si está configurada)
             if (results.length === 0 && appState.brand.ytApiKey) {
                 try {
                     const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(query)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
@@ -1260,7 +1292,6 @@
                 } catch (err) {}
             }
 
-            // PRIORIDAD 3: Respaldo público Piped / Invidious
             if (results.length === 0) {
                 const publicEndpoints = [
                     `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
@@ -1400,7 +1431,6 @@
             showSingleToast(`Añadida a la cola: ${track.title}`, 'info');
         }
 
-        // Pestañas de géneros y listas guardadas
         function selectCategory(catKey) {
             appState.activeCategory = catKey;
             document.querySelectorAll('.cat-pill').forEach(btn => {
@@ -1541,7 +1571,6 @@
             reader.readAsText(file);
         }
 
-        // Cola de reproducción
         function renderQueue() {
             const container = document.getElementById('queue-list-container');
             document.getElementById('queue-count-badge').textContent = appState.queue.length;
@@ -1631,7 +1660,6 @@
             showSingleToast(appState.repeat ? 'Bucle activado' : 'Bucle desactivado', 'info');
         }
 
-        // Modales de listas guardadas
         function openSaveQueueModal() {
             if (appState.queue.length === 0) return;
             setNativePlayerCollapsed(true);
@@ -1734,7 +1762,6 @@
             setNativePlayerCollapsed(false);
         }
 
-        // Modo Evento (PIN) + Cortinilla + Visualizador DJ
         function handleKioskClick() {
             if (!appState.kioskMode) {
                 setKioskState(true);
@@ -1825,7 +1852,6 @@
             }
         }
 
-        // Modales API y Marca
         function openApiModal() {
             setNativePlayerCollapsed(true);
             document.getElementById('quick-api-key-input').value = appState.brand.ytApiKey || '';
@@ -1857,6 +1883,7 @@
             document.getElementById('cfg-brand-color').value = tempBrand.color;
             document.getElementById('cfg-kiosk-pin').value = tempBrand.kioskPin || '1234';
             document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
+            document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
             document.getElementById('btn-remove-logo').classList.toggle('hidden', !tempBrand.customLogo);
             document.getElementById('cfg-logo-status').textContent = tempBrand.customLogo ? 'Logo propio guardado' : 'Ecualizador SVG activo';
 
@@ -1901,6 +1928,7 @@
             tempBrand.color = document.getElementById('cfg-brand-color').value || '#00f0ff';
             tempBrand.kioskPin = document.getElementById('cfg-kiosk-pin').value.trim() || '1234';
             tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
+            tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
 
             appState.brand = { ...tempBrand };
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
@@ -1951,7 +1979,8 @@
                 if (el) el.innerHTML = logoHtml;
             });
 
-            syncNativeBrand();
+            updateFullscreenButtonVisibility();
+            syncNativeSettings();
         }
 
         function showSingleToast(msg, type = 'info') {
