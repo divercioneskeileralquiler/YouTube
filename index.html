@@ -1,1883 +1,241 @@
-```html
-<!DOCTYPE html>
-<html lang="es" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title>Diversiones Keiler - Event Player Pro</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Plus Jakarta Sans', 'sans-serif'],
-                    },
-                    colors: {
-                        stage: {
-                            bg: '#07090e',
-                            card: '#0f131c',
-                            elevated: '#171d2b',
-                            border: 'rgba(255,255,255,0.09)'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        :root {
-            --brand-primary: #00f0ff;
-            --brand-glow: rgba(0, 240, 255, 0.42);
-            --brand-soft: rgba(0, 240, 255, 0.14);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            background-color: #07090e;
-            color: #f4f4f5;
-            overflow-x: hidden;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .brand-text { color: var(--brand-primary); }
-        .brand-bg { background-color: var(--brand-primary); }
-        .brand-border { border-color: var(--brand-primary); }
-        .brand-soft { background-color: var(--brand-soft); }
-        .brand-shadow { box-shadow: 0 0 26px var(--brand-glow); }
-        .brand-shadow-sm { box-shadow: 0 0 12px var(--brand-glow); }
-
-        /* Animaciones del ecualizador neón */
-        @keyframes eq-dance {
-            0%, 100% { transform: scaleY(0.2); }
-            50% { transform: scaleY(1); }
-        }
-        .eq-bar {
-            transform-origin: bottom;
-            animation: eq-dance 0.72s ease-in-out infinite;
-        }
-        .eq-bar:nth-child(1) { animation-delay: 0.05s; }
-        .eq-bar:nth-child(2) { animation-delay: 0.25s; }
-        .eq-bar:nth-child(3) { animation-delay: 0.45s; }
-        .eq-bar:nth-child(4) { animation-delay: 0.15s; }
-        .eq-bar:nth-child(5) { animation-delay: 0.35s; }
-
-        @keyframes pulse-neon {
-            0%, 100% {
-                filter: drop-shadow(0 0 6px var(--brand-glow));
-                transform: scale(1);
-            }
-            50% {
-                filter: drop-shadow(0 0 16px var(--brand-primary));
-                transform: scale(1.03);
-            }
-        }
-        .logo-animated {
-            animation: pulse-neon 2.8s infinite ease-in-out;
-        }
-
-        @keyframes text-gradient-flow {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-        .brand-title-gradient {
-            background: linear-gradient(90deg, #ffffff, var(--brand-primary), #a855f7, #f59e0b, #ffffff);
-            background-size: 300% auto;
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: text-gradient-flow 6s ease infinite;
-        }
-
-        /* Splash screen fade */
-        #splash-screen {
-            transition: opacity 0.45s ease, visibility 0.45s ease;
-        }
-        #splash-screen.splash-hidden {
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-        }
-
-        /* Scrollbars */
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-track { background: #07090e; }
-        ::-webkit-scrollbar-thumb { background: #222a3d; border-radius: 999px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--brand-primary); }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        /* Modo Evento (Kiosko): oculta controles de administración */
-        body.kiosk-mode .admin-only {
-            display: none !important;
-        }
-    </style>
-</head>
-<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
-
-    <!-- PANTALLA SPLASH INICIAL (1.5s) -->
-    <div id="splash-screen" class="fixed inset-0 z-[120] bg-[#05070b] flex flex-col items-center justify-center p-6 text-center">
-        <div class="absolute w-72 h-72 rounded-full brand-bg opacity-15 blur-[110px] pointer-events-none"></div>
-        <div id="splash-logo-box" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-5 logo-animated overflow-hidden p-3"></div>
-        <h1 id="splash-brand-name" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight brand-title-gradient uppercase mb-1.5">
-            DIVERSIONES KEILER
-        </h1>
-        <p id="splash-brand-slogan" class="text-[11px] sm:text-xs text-zinc-400 tracking-[0.22em] uppercase font-semibold">
-            SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS
-        </p>
-    </div>
-
-    <!-- CORTINILLA PANTALLA COMPLETA (PAUSAS DEL EVENTO) -->
-    <div id="curtain-screen" class="fixed inset-0 z-[95] bg-[#05070b]/98 backdrop-blur-2xl hidden flex-col items-center justify-center p-5 text-center">
-        <button onclick="toggleCurtain(false)" class="absolute top-4 right-4 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs sm:text-sm font-semibold text-white flex items-center gap-2 transition">
-            <i class="fa-solid fa-play brand-text"></i>
-            <span>Volver al Reproductor</span>
-        </button>
-
-        <div class="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full brand-bg opacity-15 blur-[120px] pointer-events-none"></div>
-        <div id="curtain-logo-box" class="w-32 h-32 sm:w-44 sm:h-44 rounded-[2rem] bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-6 logo-animated overflow-hidden p-3"></div>
-
-        <h2 id="curtain-brand-name" class="font-display text-3xl sm:text-6xl font-extrabold tracking-tight brand-title-gradient uppercase mb-2 px-2">
-            DIVERSIONES KEILER
-        </h2>
-        <p id="curtain-brand-slogan" class="text-xs sm:text-lg text-zinc-300 tracking-[0.2em] uppercase font-semibold mb-7 px-3">
-            SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS
-        </p>
-
-        <div class="flex items-end gap-1.5 h-10 mb-4">
-            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-            <span class="w-1.5 h-full bg-purple-500 rounded-full eq-bar"></span>
-            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-            <span class="w-1.5 h-full bg-amber-400 rounded-full eq-bar"></span>
-            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-        </div>
-        <p id="curtain-status-msg" class="text-[11px] font-mono text-zinc-400 uppercase tracking-widest max-w-md truncate px-4">
-            Consola Audiovisual en Vivo
-        </p>
-    </div>
-
-    <!-- CABECERA SUPERIOR FIJA ESTILO YOUTUBE -->
-    <header class="md:sticky top-0 z-50 bg-[#07090e]/95 backdrop-blur-xl border-b border-white/10 px-2.5 sm:px-5 py-2.5">
-        <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
-
-            <!-- Logo y Nombre de Marca -->
-            <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[56%] sm:max-w-none">
-                <div id="header-logo-box" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-stage-card border brand-border/60 brand-shadow-sm flex items-center justify-center overflow-hidden logo-animated shrink-0 p-1.5"></div>
-                <div class="min-w-0">
-                    <span id="header-brand-name" class="block font-display text-sm sm:text-lg font-extrabold tracking-tight text-white uppercase truncate group-hover:brand-text transition">
-                        DIVERSIONES KEILER
-                    </span>
-                    <p id="header-brand-slogan" class="text-[9px] sm:text-[11px] text-zinc-400 tracking-wider uppercase truncate">
-                        SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS
-                    </p>
-                </div>
-            </div>
-
-            <!-- Botones de Consola -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
-                <!-- Indicador API YouTube -->
-                <button onclick="openApiModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Configurar YouTube Data API v3">
-                    <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                    <span class="hidden sm:inline">API YouTube</span>
-                    <i class="fa-brands fa-youtube text-rose-500 sm:hidden"></i>
-                </button>
-
-                <!-- Cortinilla Logo -->
-                <button onclick="toggleCurtain(true)" class="p-2.5 sm:px-3 sm:py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Cortinilla Logo Pantalla Completa">
-                    <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
-                    <span class="hidden xl:inline">Cortinilla</span>
-                </button>
-
-                <!-- Marca & Ajustes -->
-                <button onclick="openBrandModal()" class="admin-only p-2.5 sm:px-3 sm:py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Marca & Ajustes">
-                    <i class="fa-solid fa-sliders brand-text"></i>
-                    <span class="hidden lg:inline">Marca</span>
-                </button>
-
-                <!-- Botón Modo Evento (Kiosko) -->
-                <button id="btn-kiosk-toggle" onclick="handleKioskClick()" class="px-3 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] sm:text-xs flex items-center gap-1.5 hover:brightness-110 transition brand-shadow-sm select-none" title="Bloquear ajustes para invitados (PIN: 1234)">
-                    <i id="icon-kiosk" class="fa-solid fa-lock-open"></i>
-                    <span id="label-kiosk">Modo Evento</span>
-                </button>
-            </div>
-
-            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO JSONP -->
-            <div class="relative w-full md:flex-1 md:max-w-2xl md:order-2 mt-1 md:mt-0">
-                <form onsubmit="handleSearchSubmit(event)" class="flex items-center w-full">
-                    <div class="relative flex-1 flex items-center min-w-0">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none"></i>
-                        <input
-                            id="yt-search-input"
-                            type="text"
-                            autocomplete="off"
-                            oninput="handleSearchInput(this.value)"
-                            onfocus="showSuggestionsIfText()"
-                            placeholder="Buscar en YouTube (ej. la tanda del bus, merengue) o pegar link..."
-                            class="w-full bg-stage-card border border-white/15 focus:brand-border rounded-l-full pl-9 pr-8 py-2 text-xs sm:text-sm text-white placeholder-zinc-400 outline-none transition"
-                        >
-                        <button
-                            id="btn-clear-search"
-                            type="button"
-                            onclick="clearSearchInput()"
-                            class="hidden absolute right-2.5 text-zinc-400 hover:text-white p-1"
-                            title="Limpiar búsqueda"
-                        >
-                            <i class="fa-solid fa-xmark text-xs"></i>
-                        </button>
-                    </div>
-                    <button type="submit" class="px-4 sm:px-5 py-2 bg-stage-elevated hover:bg-white/15 border border-l-0 border-white/15 rounded-r-full text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shrink-0">
-                        <i class="fa-solid fa-search brand-text"></i>
-                        <span class="hidden sm:inline">Buscar</span>
-                    </button>
-                </form>
-
-                <!-- Dropdown de sugerencias reales de YouTube -->
-                <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[#121724] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
-            </div>
-
-        </div>
-    </header>
-
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="flex-1 max-w-[1680px] w-full mx-auto px-2.5 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4">
-
-        <!-- COLUMNA PRINCIPAL (8 COLS): REPRODUCTOR + RESULTADOS + EXPLORAR/LISTAS -->
-        <div class="lg:col-span-8 flex flex-col gap-4 min-w-0">
-
-            <!-- SECCIÓN 1: REPRODUCTOR OFICIAL YOUTUBE -->
-            <section class="flex flex-col gap-2.5">
-                <div id="player-stage" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
-
-                    <!-- Contenedor del IFrame Oficial de YouTube (con referrerpolicy para evitar Error 153) -->
-                    <div id="yt-player-wrapper" class="w-full h-full">
-                        <iframe
-                            id="yt-player-frame"
-                            class="w-full h-full border-0"
-                            referrerpolicy="strict-origin-when-cross-origin"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                            allowfullscreen
-                        ></iframe>
-                    </div>
-
-                    <!-- Marca de agua discreta de la empresa -->
-                    <div id="stage-watermark" class="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 pointer-events-none flex items-center gap-2 px-2.5 py-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 transition-opacity duration-300">
-                        <div id="watermark-logo-box" class="w-5 h-5 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center overflow-hidden logo-animated"></div>
-                        <div class="leading-tight">
-                            <div id="watermark-brand-name" class="font-display text-[10px] sm:text-xs font-extrabold text-white tracking-wide uppercase">
-                                DIVERSIONES KEILER
-                            </div>
-                            <div class="flex items-center gap-1">
-                                <span class="w-1.5 h-1.5 rounded-full brand-bg animate-ping"></span>
-                                <span class="text-[8px] text-zinc-300 uppercase tracking-widest">EN VIVO</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- MODO AUDIO / VISUALIZADOR DJ (Cubre el video mientras sigue sonando) -->
-                    <div id="audio-only-overlay" class="hidden absolute inset-0 z-25 bg-gradient-to-br from-[#07090e] via-[#111626] to-[#07090e] flex-col items-center justify-center p-4 text-center">
-                        <div class="absolute w-64 h-64 rounded-full brand-bg opacity-15 blur-[85px] pointer-events-none"></div>
-                        <div id="audio-mode-logo-box" class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-3 logo-animated overflow-hidden p-2.5"></div>
-                        <h3 id="audio-mode-brand" class="font-display text-lg sm:text-2xl font-extrabold brand-title-gradient uppercase tracking-wide">DIVERSIONES KEILER</h3>
-                        <p id="audio-mode-track" class="text-xs text-zinc-300 mt-1 mb-4 max-w-xs sm:max-w-md truncate font-medium">Visualizador DJ Activo</p>
-                        <div class="flex items-end gap-1.5 h-9 mb-4">
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full bg-purple-500 rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full bg-amber-400 rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                        </div>
-                        <button onclick="toggleAudioOnlyMode()" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition">
-                            Mostrar Video
-                        </button>
-                    </div>
-
-                    <!-- TARJETA LIMPIA ANTE ERROR 101 / 150 / 153 (SIN SALTO INFINITO) -->
-                    <div id="embed-blocked-overlay" class="hidden absolute inset-0 z-30 bg-[#07090e]/95 backdrop-blur-lg flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
-                        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center text-lg mb-2.5 shrink-0">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                        </div>
-                        <h4 id="embed-error-title" class="font-display text-sm sm:text-base font-extrabold text-white mb-1">
-                            Este video tiene restricción de YouTube en modo embebido
-                        </h4>
-                        <p id="embed-error-detail" class="text-[11px] sm:text-xs text-zinc-300 max-w-md mb-4 leading-relaxed">
-                            El propietario bloqueó la reproducción externa. Puedes buscar una versión Audio/Lyrics o pasar al siguiente.
-                        </p>
-                        <div class="flex flex-wrap items-center justify-center gap-2">
-                            <button onclick="tryDirectNoCookieFallback()" class="px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-rotate"></i>
-                                <span>Reproductor Alterno</span>
-                            </button>
-                            <button onclick="playNext()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition">
-                                <i class="fa-solid fa-forward-step"></i>
-                                <span>Siguiente</span>
-                            </button>
-                            <button onclick="searchLyricsVersionOfCurrent()" class="px-3.5 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-music"></i>
-                                <span>Audio/Lyrics</span>
-                            </button>
-                            <a id="btn-external-yt-link" href="https://www.youtube.com" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-zinc-200 font-semibold text-xs flex items-center gap-1.5 transition">
-                                <i class="fa-brands fa-youtube text-rose-500"></i>
-                                <span>Abrir en YouTube</span>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- BARRA DE CONTROL RÁPIDO Y METADATOS DE PISTA -->
-                <div class="bg-stage-card border border-stage-border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-3">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div class="min-w-0 flex-1">
-                            <h2 id="current-video-title" class="font-display text-sm sm:text-base font-bold text-white truncate">
-                                Selecciona una canción o lista para iniciar
-                            </h2>
-                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-400 truncate">
-                                <span id="current-video-channel" class="font-semibold brand-text truncate">Diversiones Keiler</span>
-                                <span>•</span>
-                                <span id="current-video-category" class="truncate">Consola Pro Audio</span>
-                            </div>
-                        </div>
-
-                        <!-- Controles de transporte y modos -->
-                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                            <button onclick="playPrev()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Anterior">
-                                <i class="fa-solid fa-backward-step text-xs"></i>
-                            </button>
-                            <button onclick="togglePlay()" class="w-9 h-9 rounded-full brand-bg text-zinc-950 hover:brightness-110 flex items-center justify-center transition brand-shadow-sm" title="Reproducir / Pausar">
-                                <i id="icon-play" class="fa-solid fa-play ml-0.5 text-xs"></i>
-                            </button>
-                            <button onclick="playNext()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Siguiente">
-                                <i class="fa-solid fa-forward-step text-xs"></i>
-                            </button>
-                            <button id="btn-audio-only" onclick="toggleAudioOnlyMode()" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition" title="Modo Audio / Visualizador DJ">
-                                <i class="fa-solid fa-wave-square brand-text"></i>
-                                <span>Visualizador DJ</span>
-                            </button>
-                            <button onclick="openSaveTrackToPlaylistModal(currentTrack())" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-star text-amber-400"></i>
-                                <span class="hidden sm:inline">Guardar</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- SECCIÓN 2: RESULTADOS DE BÚSQUEDA EN YOUTUBE -->
-            <section id="search-results-section" class="hidden bg-stage-card border brand-border/40 rounded-2xl p-3.5 sm:p-4">
-                <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <i class="fa-brands fa-youtube text-rose-500 text-base shrink-0"></i>
-                        <h3 class="font-display text-sm sm:text-base font-bold text-white truncate">
-                            Resultados: <span id="search-term-label" class="brand-text">""</span>
-                        </h3>
-                    </div>
-                    <button onclick="closeSearchResults()" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-300 flex items-center gap-1 shrink-0 transition">
-                        <i class="fa-solid fa-xmark"></i>
-                        <span>Cerrar</span>
-                    </button>
-                </div>
-
-                <!-- Aviso claro si no hay API Key o servidores públicos ocupados + Pegar enlace directo -->
-                <div id="search-fallback-banner" class="hidden mb-3.5 p-3.5 rounded-2xl bg-[#0a0d15] border border-amber-500/35 space-y-2.5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="text-xs text-zinc-200 leading-snug">
-                            <span class="font-bold text-amber-400"><i class="fa-solid fa-bolt mr-1"></i>Búsqueda directa en todo YouTube:</span>
-                            Conecta tu clave gratuita de YouTube Data API v3 (con filtro <code class="text-cyan-300">videoEmbeddable=true</code>) o pega un enlace directo abajo.
-                        </div>
-                        <button onclick="openApiModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] whitespace-nowrap hover:brightness-110 transition shrink-0">
-                            Conectar YouTube API (Gratis)
-                        </button>
-                    </div>
-                    <form onsubmit="handleQuickLinkSubmit(event)" class="flex items-center gap-2">
-                        <input id="quick-yt-link-input" type="text" placeholder="Pegar enlace de YouTube (https://youtu.be/... o watch?v=...)" class="flex-1 bg-[#121724] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none min-w-0">
-                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white whitespace-nowrap transition shrink-0">
-                            Cargar Link
-                        </button>
-                    </form>
-                </div>
-
-                <!-- Grid de Miniaturas 16:9 -->
-                <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
-            </section>
-
-            <!-- SECCIÓN 3: EXPLORAR / MÁS SONADAS Y MIS LISTAS GUARDADAS -->
-            <section class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
-                    <div class="min-w-0">
-                        <h3 class="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-fire text-amber-400"></i>
-                            <span class="truncate">Explorar Más Sonadas & Listas</span>
-                        </h3>
-                        <p class="text-[11px] text-zinc-400 truncate">Géneros listos para eventos para no buscar canción por canción</p>
-                    </div>
-                    <button id="btn-load-category" onclick="playEntireActiveCategory()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 hover:brightness-110 transition brand-shadow-sm shrink-0">
-                        <i class="fa-solid fa-play"></i>
-                        <span>Cargar toda la categoría a la Cola</span>
-                    </button>
-                </div>
-
-                <!-- Pestañas deslizables por género -->
-                <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-3.5 border-b border-white/10">
-                    <button onclick="selectCategory('panama')" data-cat="panama" class="cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950">
-                        🇵🇦 Top Panamá
-                    </button>
-                    <button onclick="selectCategory('mundial')" data-cat="mundial" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        🌎 Más Sonadas Mundial
-                    </button>
-                    <button onclick="selectCategory('merengue_salsa')" data-cat="merengue_salsa" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        💃 Merengue & Salsa
-                    </button>
-                    <button onclick="selectCategory('reggaeton_horaloca')" data-cat="reggaeton_horaloca" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        🕺 Reggaetón & Hora Loca
-                    </button>
-                    <button onclick="selectCategory('coctel_infantil')" data-cat="coctel_infantil" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        🥂 Cóctel, Infantil & Cumpleaños
-                    </button>
-                    <button onclick="selectCategory('mis_listas')" data-cat="mis_listas" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        📁 Mis Listas Guardadas (<span id="saved-lists-badge">0</span>)
-                    </button>
-                </div>
-
-                <!-- Contenido dinámico de pestaña -->
-                <div id="category-content-area"></div>
-            </section>
-
-        </div>
-
-        <!-- COLUMNA DERECHA (4 COLS): COLA DE REPRODUCCIÓN -->
-        <aside class="lg:col-span-4 flex flex-col min-w-0">
-            <div class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4 flex flex-col h-full max-h-[860px] lg:sticky lg:top-20">
-                <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <h3 class="font-display text-sm sm:text-base font-extrabold text-white truncate">Cola de Reproducción</h3>
-                            <span id="queue-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold brand-soft brand-text">0</span>
-                        </div>
-                        <p class="text-[11px] text-zinc-400">Orden de canciones del evento</p>
-                    </div>
-
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button id="btn-shuffle" onclick="toggleShuffle()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-400 flex items-center justify-center transition" title="Aleatorio">
-                            <i class="fa-solid fa-shuffle text-xs"></i>
-                        </button>
-                        <button id="btn-repeat" onclick="toggleRepeat()" class="w-8 h-8 rounded-full brand-soft brand-text flex items-center justify-center transition" title="Bucle de lista">
-                            <i class="fa-solid fa-repeat text-xs"></i>
-                        </button>
-                        <button onclick="openSaveQueueModal()" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1 transition" title="Guardar esta cola como Lista">
-                            <span>💾</span>
-                            <span class="hidden sm:inline">Guardar</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="queue-list-container" class="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[260px]"></div>
-
-                <div class="pt-3 mt-3 border-t border-white/10 flex items-center justify-between text-[11px]">
-                    <button onclick="clearQueueKeepCurrent()" class="admin-only text-zinc-400 hover:text-rose-400 flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-broom"></i>
-                        <span>Limpiar cola</span>
-                    </button>
-                    <span class="text-zinc-500 ml-auto">Reproducción continua</span>
-                </div>
-            </div>
-        </aside>
-
-    </main>
-
-    <!-- MODAL 1: CONECTAR YOUTUBE DATA API v3 (3 PASOS) -->
-    <div id="api-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-                <h3 class="font-display text-base font-extrabold text-white flex items-center gap-2">
-                    <i class="fa-brands fa-youtube text-rose-500 text-lg"></i>
-                    <span>Conectar YouTube Data API v3 (Gratis)</span>
-                </h3>
-                <button onclick="closeApiModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="space-y-2.5 text-xs text-zinc-300 leading-relaxed mb-4">
-                <div class="p-2.5 rounded-xl bg-[#07090e] border border-white/10">
-                    <strong class="brand-text">Paso 1:</strong> Entra a <strong class="text-white">console.cloud.google.com</strong> con tu Gmail y crea o selecciona un proyecto.
-                </div>
-                <div class="p-2.5 rounded-xl bg-[#07090e] border border-white/10">
-                    <strong class="brand-text">Paso 2:</strong> Busca <strong class="text-white">YouTube Data API v3</strong> y pulsa <strong class="text-emerald-400">Habilitar</strong>.
-                </div>
-                <div class="p-2.5 rounded-xl bg-[#07090e] border border-white/10">
-                    <strong class="brand-text">Paso 3:</strong> Ve a <strong class="text-white">Credenciales → Crear credenciales → Clave de API</strong> y pégala abajo:
-                </div>
-            </div>
-
-            <input id="quick-api-key-input" type="text" placeholder="Pega tu clave aquí (ej. AIzaSy...)" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono mb-3">
-            <p class="text-[11px] text-zinc-400 mb-4">
-                Al activarla, el buscador usa <code class="text-cyan-300">videoEmbeddable=true</code> para traer solo videos reproducibles dentro de la app.
-            </p>
-            <div class="flex justify-end gap-2">
-                <button onclick="closeApiModal()" class="px-4 py-2 rounded-full bg-white/5 text-xs text-zinc-300">Cancelar</button>
-                <button onclick="saveQuickApiKey()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Guardar API Key</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 2: MARCA & AJUSTES -->
-    <div id="brand-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl my-auto">
-            <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-white/10">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl brand-soft brand-text flex items-center justify-center">
-                        <i class="fa-solid fa-sliders"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Marca & Ajustes</h3>
-                        <p class="text-[11px] text-zinc-400">Personaliza tu marca, PIN y API de YouTube</p>
-                    </div>
-                </div>
-                <button onclick="closeBrandModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="space-y-4 max-h-[66vh] overflow-y-auto pr-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Nombre de Empresa</label>
-                        <input id="cfg-brand-name" type="text" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Eslogan / Servicios</label>
-                        <input id="cfg-brand-slogan" type="text" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none">
-                    </div>
-                </div>
-
-                <!-- Color de acento y PIN -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Color de Acento</label>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="setTempColor('#00f0ff')" title="Cian Neón" class="w-7 h-7 rounded-full bg-[#00f0ff] border-2 border-white/30"></button>
-                            <button type="button" onclick="setTempColor('#f59e0b')" title="Dorado VIP" class="w-7 h-7 rounded-full bg-[#f59e0b] border-2 border-white/30"></button>
-                            <button type="button" onclick="setTempColor('#ec4899')" title="Fucsia Party" class="w-7 h-7 rounded-full bg-[#ec4899] border-2 border-white/30"></button>
-                            <button type="button" onclick="setTempColor('#22c55e')" title="Verde Láser" class="w-7 h-7 rounded-full bg-[#22c55e] border-2 border-white/30"></button>
-                            <input id="cfg-brand-color" type="color" class="w-8 h-8 bg-transparent border-0 cursor-pointer ml-1">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">PIN Modo Evento</label>
-                        <input id="cfg-kiosk-pin" type="text" maxlength="6" placeholder="1234" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none font-mono">
-                    </div>
-                </div>
-
-                <!-- Subir logo propio -->
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Logo Propio (PNG/JPG) o Ecualizador SVG</label>
-                    <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#07090e] border border-dashed border-white/20">
-                        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 shrink-0">
-                            <i class="fa-solid fa-upload brand-text"></i>
-                            <span>Subir Logo</span>
-                            <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
-                        </label>
-                        <span id="cfg-logo-status" class="text-[11px] text-zinc-400 truncate">Ecualizador SVG activo</span>
-                        <button type="button" id="btn-remove-logo" onclick="removeCustomLogo()" class="hidden text-[11px] text-rose-400 hover:underline ml-auto shrink-0">Quitar</button>
-                    </div>
-                </div>
-
-                <!-- YouTube Data API v3 Key -->
-                <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
-                    <label class="block text-[11px] font-bold uppercase text-zinc-200 mb-1">YouTube Data API v3 Key</label>
-                    <input id="cfg-yt-apikey" type="text" placeholder="AIzaSy..." class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none font-mono">
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-2 mt-5 pt-3.5 border-t border-white/10">
-                <button onclick="closeBrandModal()" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-300">Cancelar</button>
-                <button onclick="saveBrandSettings()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 brand-shadow-sm">Guardar Cambios</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 3: LISTAS GUARDADAS -->
-    <div id="playlist-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-md w-full p-5 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
-                <h3 id="pl-modal-title" class="font-display text-sm sm:text-base font-extrabold text-white">Guardar Lista</h3>
-                <button onclick="closePlaylistModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div id="pl-modal-body" class="space-y-3"></div>
-        </div>
-    </div>
-
-    <!-- MODAL 4: PIN PARA DESBLOQUEAR MODO EVENTO -->
-    <div id="pin-modal" class="fixed inset-0 z-[105] bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xs w-full p-5 text-center shadow-2xl">
-            <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto mb-2.5 text-lg">
-                <i class="fa-solid fa-lock"></i>
-            </div>
-            <h3 class="font-display text-base font-extrabold text-white mb-1">Desbloquear Modo Evento</h3>
-            <p class="text-[11px] text-zinc-400 mb-3">Ingresa el PIN de administrador (por defecto <strong class="text-white">1234</strong>).</p>
-            <input id="unlock-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2.5 text-center text-lg tracking-[0.4em] text-white outline-none mb-3 font-mono">
-            <div class="flex gap-2">
-                <button onclick="closePinModal()" class="flex-1 py-2 rounded-full bg-white/5 text-xs text-zinc-300 font-semibold">Cancelar</button>
-                <button onclick="verifyUnlockPin()" class="flex-1 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Desbloquear</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- CONTENEDOR ÚNICO DE TOAST (REEMPLAZA EL ANTERIOR, NUNCA APILA) -->
-    <div id="single-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-md pointer-events-none"></div>
-
-    <script>
-        /**
-         * 1. CATÁLOGO REAL DE YOUTUBE POR GÉNEROS PARA EVENTOS EN PANAMÁ
-         */
-        const MUSIC_CATALOG = {
-            panama: [
-                { id: 'C0w0f8DJbeE', title: 'LA TANDA DEL BUS 🔥🇵🇦 La Plena Retro Mix', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá' },
-                { id: 'TgyXMPvh6Ss', title: 'Mix Samy y Sandra Sandoval (El Mix del Despecho) 🇵🇦', channel: 'DJ Jonathan Vigil', category: '🇵🇦 Top Panamá' },
-                { id: 'nbREfDqc2oc', title: 'Plena de Panamá 2010 Pa\' Allá (Akim, Kafu Banton, El Kid)', channel: 'Victor Mars DJ', category: '🇵🇦 Top Panamá' },
-                { id: 'vyfZ2HKr41Q', title: 'Romantic Style - Plenas Retro Clásico Panamá Mix 🇵🇦', channel: 'DJ Nestor Silvera', category: '🇵🇦 Top Panamá' },
-                { id: 'Q5k7iLCj97M', title: 'Samy y Sandra Sandoval | Mix Grandes Éxitos 🇵🇦', channel: 'Típico 507', category: '🇵🇦 Top Panamá' },
-                { id: 'n7c1wjsa2sk', title: 'Cuentos de la Plena Panamá 90\'s Mix', channel: 'DJ Markito 507', category: '🇵🇦 Top Panamá' }
-            ],
-            mundial: [
-                { id: 'nXeEQTnfljo', title: 'Top Pop Hits Mix (Bruno Mars, Ed Sheeran, Lady Gaga)', channel: 'Sunset Playlist', category: '🌎 Más Sonadas Mundial' },
-                { id: 'jCY6d1F16eQ', title: 'Latin Pop Mix | Radio Hits & Clásicos Latinos (Live DJ Set)', channel: 'DJ Vila', category: '🌎 Más Sonadas Mundial' },
-                { id: 'LNAexEJPdZU', title: 'Party Banger | Pop & HipHop Global Heat (Live DJ Set)', channel: 'DJ Kazho', category: '🌎 Más Sonadas Mundial' },
-                { id: 'dgB_eZD9_aw', title: 'Family Dance Party Mix | Clean Pop Hits Para Eventos', channel: 'DJ Ancheta', category: '🌎 Más Sonadas Mundial' }
-            ],
-            merengue_salsa: [
-                { id: 'a1NwE0fjzfM', title: 'Merengue Mix Panamá (Olga Tañón, JL Guerra, Elvis Crespo)', channel: 'DJ Yellow Panamá', category: '💃 Merengue & Salsa' },
-                { id: '8pWBmHM5ux4', title: 'Mix Merengue Clásico Bailable | Éxitos de Siempre', channel: 'DJ Bravo', category: '💃 Merengue & Salsa' },
-                { id: '0e_OGxm5reU', title: 'Merengue Bailable Party Mix | Lo Nuevo y Clásico (Live DJ)', channel: 'DJ Vila', category: '💃 Merengue & Salsa' },
-                { id: 'xcC6Lh5uMRQ', title: 'Mega Mix Salsa Para Bailar | Salsa Party Mix', channel: 'DJ Vila', category: '💃 Merengue & Salsa' },
-                { id: '4uP2iugGCSo', title: 'Salsa Bailables Fiesta Mix | Live DJ Mix', channel: 'DJ Kevanator', category: '💃 Merengue & Salsa' },
-                { id: '-9W4JD1bUaE', title: 'Mix Salsa Dura vs Merengues (Éxitos de Oro Bailables)', channel: 'DJ Monteza', category: '💃 Merengue & Salsa' }
-            ],
-            reggaeton_horaloca: [
-                { id: 'lDny2XnztCw', title: 'LA HORA LOCA FIESTA 2026 MIX | Live DJ Mix', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'OnyxuP82zwc', title: 'La Hora Loca Fiesta Mix | Animación Non-Stop', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'wxfXRsi-vd8', title: 'Hora Loca Mix | Mix Fiesta Latina Para Bailar (Live DJ)', channel: 'DJ Vila', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'EH9X02XDiDc', title: 'Fiesta Latina Mix 🔥 Hora Loca Bailable Para Celebraciones', channel: 'Ricardo Vargas DJ', category: '🕺 Reggaetón & Hora Loca' }
-            ],
-            coctel_infantil: [
-                { id: 'qBcsfm0jGx0', title: 'Cocktail Lounge House 🍸 Deep & Chillout Grooves 4K', channel: 'Chilluxe', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'N4o2rZmv_QU', title: 'Lounge Covers Popular Songs - Música Elegante Cóctel', channel: 'Music Brokers', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'txqebHbWrDU', title: 'Lounge Restaurant 🍷 Música Ambiental para Cenas y Bodas', channel: 'Music Brokers', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'Hv7oV-0-Ono', title: 'Cumpleaños Feliz & Canciones Infantiles Clásicas', channel: 'Toy Cantando', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: '1rbBUsztVrE', title: 'Mix Infantil Vol. 1 | Hora Loca Infantil para Fiestas', channel: 'Soy Pinina', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'zEo57s4NVr4', title: 'Una Hora de Música Infantil para Fiestas y Piñatas', channel: 'Diverty Kids', category: '🥂 Cóctel, Infantil & Cumpleaños' }
-            ]
-        };
-
-        /**
-         * 2. ESTADO GLOBAL DE LA APP
-         */
-        const DEFAULT_BRAND = {
-            name: 'DIVERSIONES KEILER',
-            slogan: 'SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS',
-            color: '#00f0ff',
-            customLogo: null,
-            ytApiKey: '',
-            kioskPin: '1234'
-        };
-
-        let appState = {
-            brand: { ...DEFAULT_BRAND },
-            queue: [],
-            currentIndex: 0,
-            isPlaying: false,
-            shuffle: false,
-            repeat: true,
-            kioskMode: false,
-            audioOnlyMode: false,
-            activeCategory: 'panama',
-            savedPlaylists: []
-        };
-
-        let player = null;
-        let playerReady = false;
-        let usingDirectFallback = false;
-        let autocompleteTimer = null;
-        let toastTimeout = null;
-        let tempBrand = null;
-
-        /**
-         * 3. ARRANQUE DE LA APLICACIÓN
-         */
-        window.addEventListener('DOMContentLoaded', () => {
-            loadPersistedData();
-            applyBrandUI();
-            updateApiStatusIndicator();
-            renderCategoryContent('panama');
-            renderQueue();
-            initYouTubeIframeAPI();
-
-            // Ocultar splash tras 1.5s
-            setTimeout(() => {
-                document.getElementById('splash-screen').classList.add('splash-hidden');
-            }, 1500);
-
-            // Cerrar autocompletado al hacer clic fuera
-            document.addEventListener('click', (e) => {
-                const dropdown = document.getElementById('autocomplete-dropdown');
-                const input = document.getElementById('yt-search-input');
-                if (!dropdown.contains(e.target) && e.target !== input) {
-                    dropdown.classList.add('hidden');
-                }
-            });
-        });
-
-        function loadPersistedData() {
-            try {
-                const b = localStorage.getItem('keiler_pro_brand_v4');
-                if (b) appState.brand = { ...DEFAULT_BRAND, ...JSON.parse(b) };
-
-                const q = localStorage.getItem('keiler_pro_queue_v5');
-                if (q) {
-                    const parsed = JSON.parse(q);
-                    appState.queue = parsed.length > 0 ? parsed : [...MUSIC_CATALOG.panama];
-                } else {
-                    appState.queue = [...MUSIC_CATALOG.panama];
-                }
-
-                const pl = localStorage.getItem('keiler_pro_lists_v5');
-                if (pl) {
-                    appState.savedPlaylists = JSON.parse(pl);
-                } else {
-                    appState.savedPlaylists = [
-                        { id: 'pl_panama', name: '🇵🇦 Rumba Panamá & Plena', tracks: [...MUSIC_CATALOG.panama.slice(0, 4)] },
-                        { id: 'pl_merengue', name: '💃 Merengue & Salsa Clásica', tracks: [...MUSIC_CATALOG.merengue_salsa.slice(0, 4)] },
-                        { id: 'pl_boda', name: '🥂 Cóctel & Recepción VIP', tracks: [...MUSIC_CATALOG.coctel_infantil.slice(0, 3)] }
-                    ];
-                }
-            } catch (e) {
-                appState.queue = [...MUSIC_CATALOG.panama];
-            }
-            updateSavedListsBadge();
-        }
-
-        function saveQueue() {
-            try { localStorage.setItem('keiler_pro_queue_v5', JSON.stringify(appState.queue)); } catch (e) {}
-        }
-
-        function savePlaylists() {
-            try { localStorage.setItem('keiler_pro_lists_v5', JSON.stringify(appState.savedPlaylists)); } catch (e) {}
-            updateSavedListsBadge();
-        }
-
-        function updateSavedListsBadge() {
-            const el = document.getElementById('saved-lists-badge');
-            if (el) el.textContent = appState.savedPlaylists.length;
-        }
-
-        function updateApiStatusIndicator() {
-            const dot = document.getElementById('api-status-dot');
-            if (!dot) return;
-            if (appState.brand.ytApiKey) {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-            } else {
-                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-            }
-        }
-
-        /**
-         * 4. YOUTUBE IFRAME PLAYER API (CON REFERRERPOLICY DESDE EL PRIMER RENDER PARA EVITAR ERROR 153)
-         */
-        function buildEmbedUrl(videoId, useJsApi = true) {
-            const params = new URLSearchParams({
-                rel: '0',
-                modestbranding: '1',
-                playsinline: '1',
-                controls: '1',
-                iv_load_policy: '3'
-            });
-            if (useJsApi) {
-                params.set('enablejsapi', '1');
-                if (window.location.protocol.startsWith('http') && window.location.origin && window.location.origin !== 'null') {
-                    params.set('origin', window.location.origin);
-                }
-            } else {
-                params.set('autoplay', '1');
-            }
-            return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
-        }
-
-        function initYouTubeIframeAPI() {
-            const firstId = appState.queue[0] ? appState.queue[0].id : 'C0w0f8DJbeE';
-            const iframe = document.getElementById('yt-player-frame');
-            if (iframe) {
-                iframe.src = buildEmbedUrl(firstId, true);
-            }
-            const tag = document.createElement('script');
-            tag.src = 'https://www.youtube.com/iframe_api';
-            document.head.appendChild(tag);
-        }
-
-        window.onYouTubeIframeAPIReady = function() {
-            player = new YT.Player('yt-player-frame', {
-                events: {
-                    onReady: (e) => {
-                        playerReady = true;
-                        configureIframeAttributes(e.target.getIframe());
-                        updateNowPlayingUI();
-                    },
-                    onStateChange: handlePlayerStateChange,
-                    onError: handlePlayerError
-                }
-            });
-        };
-
-        function configureIframeAttributes(iframe) {
-            if (!iframe) return;
-            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-            iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
-        }
-
-        function handlePlayerStateChange(event) {
-            const iconPlay = document.getElementById('icon-play');
-            if (event.data === YT.PlayerState.PLAYING) {
-                hideEmbedBlockedOverlay();
-                appState.isPlaying = true;
-                iconPlay.className = 'fa-solid fa-pause text-xs';
-                updateNowPlayingUI();
-            } else if (event.data === YT.PlayerState.PAUSED) {
-                appState.isPlaying = false;
-                iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
-            } else if (event.data === YT.PlayerState.ENDED) {
-                appState.isPlaying = false;
-                iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
-                playNext();
-            }
-            renderQueue();
-        }
-
-        /**
-         * MANEJO DE ERRORES 101 / 150 / 153 CON DIAGNÓSTICO CLARO Y RESPALDO SIN API
-         */
-        function handlePlayerError(event) {
-            appState.isPlaying = false;
-            document.getElementById('icon-play').className = 'fa-solid fa-play ml-0.5 text-xs';
-            try { if (player && player.stopVideo) player.stopVideo(); } catch (e) {}
-
-            const track = currentTrack();
-            document.getElementById('btn-external-yt-link').href = track
-                ? `https://www.youtube.com/watch?v=${track.id}`
-                : 'https://www.youtube.com';
-
-            const titleEl = document.getElementById('embed-error-title');
-            const detailEl = document.getElementById('embed-error-detail');
-
-            if (event.data === 153) {
-                titleEl.textContent = 'Error 153: Vista previa sin dominio HTTPS';
-                detailEl.innerHTML =
-                    'YouTube bloquea el reproductor incrustado cuando se abre desde una <strong>vista previa interna o archivo local</strong> sin dominio web. ' +
-                    'Prueba <strong>"Reproductor Alterno"</strong> o publica este archivo <code>index.html</code> gratis en <strong>Netlify Drop / GitHub Pages</strong> para que funcione al 100% en tus eventos.';
-                showSingleToast('Error 153: requiere dominio HTTPS o Reproductor Alterno.', 'warn');
-            } else {
-                titleEl.textContent = 'Video restringido por su propietario';
-                detailEl.textContent = `Código YouTube ${event.data}: el canal bloqueó la reproducción externa. Busca la versión Audio/Lyrics o pasa al siguiente.`;
-                showSingleToast(`Video restringido (Error ${event.data}). Elige una opción en pantalla.`, 'warn');
-            }
-
-            const overlay = document.getElementById('embed-blocked-overlay');
-            overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
-        }
-
-        function tryDirectNoCookieFallback() {
-            const track = currentTrack();
-            if (!track) return;
-            hideEmbedBlockedOverlay();
-            usingDirectFallback = true;
-            const wrapper = document.getElementById('yt-player-wrapper');
-            wrapper.innerHTML = `
-                <iframe
-                    id="yt-player-frame"
-                    class="w-full h-full border-0"
-                    src="${buildEmbedUrl(track.id, false)}"
-                    referrerpolicy="strict-origin-when-cross-origin"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowfullscreen
-                ></iframe>
-            `;
-            showSingleToast('Cargando reproductor alterno (youtube-nocookie)...', 'info');
-        }
-
-        function hideEmbedBlockedOverlay() {
-            const overlay = document.getElementById('embed-blocked-overlay');
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
-        }
-
-        function searchLyricsVersionOfCurrent() {
-            const track = currentTrack();
-            if (!track) return;
-            hideEmbedBlockedOverlay();
-            const cleanTitle = track.title.replace(/\(.*?\)|\[.*?\]/g, '').trim();
-            const q = `${cleanTitle} lyrics audio`;
-            document.getElementById('yt-search-input').value = q;
-            executeSearch(q);
-        }
-
-        /**
-         * 5. CONTROLES DE REPRODUCCIÓN
-         */
-        function currentTrack() {
-            return appState.queue[appState.currentIndex] || null;
-        }
-
-        function togglePlay() {
-            if (!playerReady || !player) return;
-            hideEmbedBlockedOverlay();
-            if (appState.isPlaying) {
-                player.pauseVideo();
-            } else {
-                player.playVideo();
-            }
-        }
-
-        function playIndex(idx) {
-            if (idx < 0 || idx >= appState.queue.length) return;
-            hideEmbedBlockedOverlay();
-            appState.currentIndex = idx;
-            const track = appState.queue[idx];
-            if (usingDirectFallback) {
-                const iframe = document.getElementById('yt-player-frame');
-                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
-            } else if (playerReady && player && player.loadVideoById) {
-                player.loadVideoById(track.id);
-                configureIframeAttributes(player.getIframe());
-            } else {
-                const iframe = document.getElementById('yt-player-frame');
-                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
-            }
-            updateNowPlayingUI();
-            renderQueue();
-        }
-
-        function playNext() {
-            if (appState.queue.length === 0) return;
-            if (appState.shuffle && appState.queue.length > 1) {
-                let rand = Math.floor(Math.random() * appState.queue.length);
-                if (rand === appState.currentIndex) rand = (rand + 1) % appState.queue.length;
-                playIndex(rand);
-                return;
-            }
-            if (appState.currentIndex < appState.queue.length - 1) {
-                playIndex(appState.currentIndex + 1);
-            } else if (appState.repeat) {
-                playIndex(0);
-            }
-        }
-
-        function playPrev() {
-            if (appState.queue.length === 0) return;
-            const prev = (appState.currentIndex - 1 + appState.queue.length) % appState.queue.length;
-            playIndex(prev);
-        }
-
-        function updateNowPlayingUI() {
-            const t = currentTrack();
-            if (!t) return;
-            document.getElementById('current-video-title').textContent = t.title;
-            document.getElementById('current-video-channel').textContent = t.channel || appState.brand.name;
-            document.getElementById('current-video-category').textContent = t.category || 'En Cola';
-            document.getElementById('audio-mode-track').textContent = t.title;
-        }
-
-        /**
-         * 6. BUSCADOR REAL ESTILO YOUTUBE + AUTOCOMPLETADO JSONP
-         */
-        function handleSearchInput(val) {
-            const clearBtn = document.getElementById('btn-clear-search');
-            if (val.trim().length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearBtn.classList.add('hidden');
-                document.getElementById('autocomplete-dropdown').classList.add('hidden');
-                return;
-            }
-
-            clearTimeout(autocompleteTimer);
-            autocompleteTimer = setTimeout(() => {
-                fetchYouTubeSuggestionsJSONP(val.trim());
-            }, 180);
-        }
-
-        function clearSearchInput() {
-            const input = document.getElementById('yt-search-input');
-            input.value = '';
-            document.getElementById('btn-clear-search').classList.add('hidden');
-            document.getElementById('autocomplete-dropdown').classList.add('hidden');
-            input.focus();
-        }
-
-        function showSuggestionsIfText() {
-            const val = document.getElementById('yt-search-input').value.trim();
-            if (val.length > 0) fetchYouTubeSuggestionsJSONP(val);
-        }
-
-        function fetchYouTubeSuggestionsJSONP(query) {
-            const cbName = 'ytSuggestCb_' + Date.now();
-            const script = document.createElement('script');
-
-            window[cbName] = function(data) {
-                delete window[cbName];
-                script.remove();
-                const list = (data && Array.isArray(data[1]))
-                    ? data[1].map(item => Array.isArray(item) ? item[0] : item).slice(0, 7)
-                    : [];
-                renderAutocompleteDropdown(query, list);
-            };
-
-            script.onerror = function() {
-                delete window[cbName];
-                script.remove();
-            };
-
-            script.src = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&q=${encodeURIComponent(query)}&callback=${cbName}`;
-            document.body.appendChild(script);
-        }
-
-        function renderAutocompleteDropdown(query, list) {
-            const dropdown = document.getElementById('autocomplete-dropdown');
-            const items = list.length > 0 ? list : [query];
-            dropdown.innerHTML = items.map(text => {
-                const escaped = String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                return `
-                    <button type="button" onclick="selectSuggestion('${escaped}')" class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm text-zinc-200 hover:bg-white/10 flex items-center gap-2.5 transition border-b border-white/5 last:border-0">
-                        <i class="fa-solid fa-magnifying-glass text-zinc-500 text-xs shrink-0"></i>
-                        <span class="truncate font-medium">${text}</span>
-                    </button>
-                `;
-            }).join('');
-            dropdown.classList.remove('hidden');
-        }
-
-        function selectSuggestion(text) {
-            document.getElementById('yt-search-input').value = text;
-            document.getElementById('autocomplete-dropdown').classList.add('hidden');
-            executeSearch(text);
-        }
-
-        function handleSearchSubmit(e) {
-            e.preventDefault();
-            const q = document.getElementById('yt-search-input').value.trim();
-            if (!q) return;
-            document.getElementById('autocomplete-dropdown').classList.add('hidden');
-            executeSearch(q);
-        }
-
-        function extractYouTubeId(text) {
-            if (/^[a-zA-Z0-9_-]{11}$/.test(text)) return text;
-            const m = text.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
-            return m ? m[1] : null;
-        }
-
-        async function fetchNoEmbedTrack(videoId) {
-            try {
-                const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    return {
-                        id: videoId,
-                        title: data.title || `Video YouTube (${videoId})`,
-                        channel: data.author_name || 'YouTube',
-                        category: 'Enlace Directo'
-                    };
-                }
-            } catch (e) {}
-            return { id: videoId, title: `Video YouTube (${videoId})`, channel: 'YouTube', category: 'Enlace Directo' };
-        }
-
-        async function handleQuickLinkSubmit(e) {
-            e.preventDefault();
-            const input = document.getElementById('quick-yt-link-input');
-            const id = extractYouTubeId(input.value.trim());
-            if (!id) {
-                showSingleToast('Enlace de YouTube no válido', 'warn');
-                return;
-            }
-            showSingleToast('Obteniendo datos del video...', 'info');
-            const track = await fetchNoEmbedTrack(id);
-            input.value = '';
-            appState.queue.push(track);
-            saveQueue();
-            playIndex(appState.queue.length - 1);
-            showSingleToast(`Reproduciendo: ${track.title}`, 'success');
-        }
-
-        async function executeSearch(query) {
-            const section = document.getElementById('search-results-section');
-            const grid = document.getElementById('search-results-grid');
-            const fallbackBanner = document.getElementById('search-fallback-banner');
-
-            document.getElementById('search-term-label').textContent = `"${query}"`;
-            section.classList.remove('hidden');
-
-            // Si pegó un enlace o ID directo en la barra principal
-            const directId = extractYouTubeId(query);
-            if (directId) {
-                fallbackBanner.classList.add('hidden');
-                const track = await fetchNoEmbedTrack(directId);
-                renderSearchGrid([track]);
-                return;
-            }
-
-            grid.innerHTML = `
-                <div class="col-span-full py-7 flex flex-col items-center justify-center text-zinc-400 gap-2">
-                    <i class="fa-solid fa-circle-notch fa-spin text-2xl brand-text"></i>
-                    <span class="text-xs">Buscando "${query}" en YouTube...</span>
-                </div>
-            `;
-
-            let results = [];
-
-            // PRIORIDAD 1: YouTube Data API v3 con videoEmbeddable=true
-            if (appState.brand.ytApiKey) {
-                fallbackBanner.classList.add('hidden');
-                try {
-                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&q=${encodeURIComponent(query)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
-                    const res = await fetch(apiUrl);
-                    if (res.ok) {
-                        const data = await res.json();
-                        results = (data.items || []).map(item => ({
-                            id: item.id.videoId,
-                            title: decodeHtmlEntities(item.snippet.title),
-                            channel: item.snippet.channelTitle,
-                            category: 'YouTube API'
-                        }));
-                    } else {
-                        showSingleToast('API Key inválida o sin cuota. Revisa en API YouTube.', 'warn');
-                    }
-                } catch (err) {}
-            }
-
-            // PRIORIDAD 2: Respaldo con Piped / Invidious (timeout 3.5s)
-            if (results.length === 0) {
-                const publicEndpoints = [
-                    `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
-                    `https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(query)}&type=video`
-                ];
-
-                for (const url of publicEndpoints) {
-                    try {
-                        const ctrl = new AbortController();
-                        const timer = setTimeout(() => ctrl.abort(), 3500);
-                        const resp = await fetch(url, { signal: ctrl.signal });
-                        clearTimeout(timer);
-                        if (!resp.ok) continue;
-
-                        const data = await resp.json();
-                        if (Array.isArray(data.items)) {
-                            results = data.items
-                                .filter(i => i.url && i.url.includes('v='))
-                                .slice(0, 12)
-                                .map(i => ({
-                                    id: i.url.split('v=')[1].substring(0, 11),
-                                    title: i.title,
-                                    channel: i.uploaderName || 'YouTube',
-                                    category: 'YouTube'
-                                }));
-                        } else if (Array.isArray(data)) {
-                            results = data
-                                .filter(i => i.videoId)
-                                .slice(0, 12)
-                                .map(i => ({
-                                    id: i.videoId,
-                                    title: i.title,
-                                    channel: i.author || 'YouTube',
-                                    category: 'YouTube'
-                                }));
-                        }
-                        if (results.length > 0) break;
-                    } catch (e) {
-                        continue;
-                    }
-                }
-            }
-
-            // Si no hay API Key y los servidores públicos están ocupados, mostrar aviso + catálogo interno
-            if (results.length === 0) {
-                fallbackBanner.classList.remove('hidden');
-                const allLocal = Object.values(MUSIC_CATALOG).flat();
-                const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-                const unique = new Map();
-                allLocal.forEach(t => {
-                    const hay = `${t.title} ${t.channel} ${t.category}`.toLowerCase();
-                    if (words.some(w => hay.includes(w))) unique.set(t.id, t);
-                });
-                if (unique.size === 0) allLocal.slice(0, 6).forEach(t => unique.set(t.id, t));
-                results = Array.from(unique.values());
-            } else if (!appState.brand.ytApiKey) {
-                fallbackBanner.classList.remove('hidden');
-            }
-
-            renderSearchGrid(results);
-        }
-
-        function decodeHtmlEntities(str) {
-            const txt = document.createElement('textarea');
-            txt.innerHTML = str;
-            return txt.value;
-        }
-
-        function renderSearchGrid(items) {
-            document.getElementById('search-results-grid').innerHTML = items.map(t => renderVideoCardHTML(t)).join('');
-        }
-
-        function closeSearchResults() {
-            document.getElementById('search-results-section').classList.add('hidden');
-        }
-
-        function resetHomeView() {
-            closeSearchResults();
-            selectCategory('panama');
-        }
-
-        /**
-         * 7. TARJETA DE VIDEO CON MINIATURA 16:9
-         */
-        function renderVideoCardHTML(track) {
-            const encoded = encodeURIComponent(JSON.stringify(track));
-            return `
-                <div class="group bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-2xl overflow-hidden flex flex-col transition">
-                    <div onclick="playTrackEncoded('${encoded}')" class="relative aspect-video bg-black cursor-pointer overflow-hidden">
-                        <img
-                            src="https://i.ytimg.com/vi/${track.id}/hqdefault.jpg"
-                            alt="${track.title.replace(/"/g, '&quot;')}"
-                            onerror="this.src='https://placehold.co/480x360/0f131c/00f0ff?text=DIVERSIONES+KEILER'"
-                            class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        >
-                        <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                            <div class="w-11 h-11 rounded-full brand-bg text-zinc-950 flex items-center justify-center shadow-lg">
-                                <i class="fa-solid fa-play ml-0.5"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="p-3 flex-1 flex flex-col justify-between gap-2.5">
-                        <div class="min-w-0">
-                            <h4 onclick="playTrackEncoded('${encoded}')" class="text-xs sm:text-sm font-bold text-white line-clamp-2 cursor-pointer hover:brand-text transition leading-snug">
-                                ${track.title}
-                            </h4>
-                            <p class="text-[11px] text-zinc-400 mt-1 truncate">${track.channel || 'YouTube'}</p>
-                        </div>
-
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="playTrackEncoded('${encoded}')" class="flex-1 py-2 px-2 rounded-xl brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 transition">
-                                ▶ Reproducir
-                            </button>
-                            <button onclick="enqueueTrackEncoded('${encoded}')" class="py-2 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px] transition">
-                                + Cola
-                            </button>
-                            <button onclick="openSaveTrackToPlaylistModal(JSON.parse(decodeURIComponent('${encoded}')))" class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-amber-400 font-semibold text-[11px] transition" title="Guardar en Lista">
-                                ⭐
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function playTrackEncoded(encoded) {
-            const track = JSON.parse(decodeURIComponent(encoded));
-            appState.queue.push(track);
-            saveQueue();
-            playIndex(appState.queue.length - 1);
-            showSingleToast(`Reproduciendo: ${track.title}`, 'success');
-        }
-
-        function enqueueTrackEncoded(encoded) {
-            const track = JSON.parse(decodeURIComponent(encoded));
-            appState.queue.push(track);
-            saveQueue();
-            renderQueue();
-            showSingleToast(`Añadida a la cola: ${track.title}`, 'info');
-        }
-
-        /**
-         * 8. PESTAÑAS DE GÉNEROS Y MIS LISTAS GUARDADAS
-         */
-        function selectCategory(catKey) {
-            appState.activeCategory = catKey;
-            document.querySelectorAll('.cat-pill').forEach(btn => {
-                btn.className = btn.dataset.cat === catKey
-                    ? 'cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950'
-                    : 'cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15';
-            });
-            document.getElementById('btn-load-category').classList.toggle('hidden', catKey === 'mis_listas');
-            renderCategoryContent(catKey);
-        }
-
-        function renderCategoryContent(catKey) {
-            const container = document.getElementById('category-content-area');
-
-            if (catKey === 'mis_listas') {
-                container.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
-                        <button onclick="openCreatePlaylistModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition">
-                            <i class="fa-solid fa-folder-plus"></i>
-                            <span>Nueva Lista</span>
-                        </button>
-                        <div class="admin-only flex items-center gap-2">
-                            <button onclick="exportPlaylistsJSON()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-download brand-text"></i>
-                                <span>Exportar JSON</span>
-                            </button>
-                            <label class="cursor-pointer px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-upload text-purple-400"></i>
-                                <span>Importar JSON</span>
-                                <input type="file" accept=".json" class="hidden" onchange="importPlaylistsJSON(event)">
-                            </label>
-                        </div>
-                    </div>
-
-                    ${appState.savedPlaylists.length === 0 ? `
-                        <div class="py-10 text-center text-zinc-400 text-xs">No hay listas guardadas todavía. Crea una nueva lista.</div>
-                    ` : `
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                            ${appState.savedPlaylists.map((pl, idx) => `
-                                <div class="bg-[#0a0d15] border border-white/10 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <h4 class="font-display text-sm sm:text-base font-bold text-white truncate">${pl.name}</h4>
-                                            <p class="text-[11px] text-zinc-400">${pl.tracks.length} canciones</p>
-                                        </div>
-                                        <button onclick="deleteSavedPlaylist(${idx})" class="admin-only text-zinc-400 hover:text-rose-400 p-1.5" title="Eliminar lista">
-                                            <i class="fa-solid fa-trash-can text-xs"></i>
-                                        </button>
-                                    </div>
-                                    <div class="flex items-center gap-1.5 overflow-hidden">
-                                        ${pl.tracks.slice(0, 4).map(t => `
-                                            <img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-16 h-10 rounded-lg object-cover border border-white/10" alt="">
-                                        `).join('')}
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button onclick="loadSavedPlaylist(${idx}, true)" class="flex-1 py-2 px-3 rounded-xl brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 transition">
-                                            ▶ Reproducir Lista
-                                        </button>
-                                        <button onclick="loadSavedPlaylist(${idx}, false)" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition">
-                                            + Cola
-                                        </button>
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    `}
-                `;
-                return;
-            }
-
-            const tracks = MUSIC_CATALOG[catKey] || [];
-            container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${tracks.map(t => renderVideoCardHTML(t)).join('')}</div>`;
-        }
-
-        function playEntireActiveCategory() {
-            const tracks = MUSIC_CATALOG[appState.activeCategory] || [];
-            if (tracks.length === 0) return;
-            appState.queue = [...tracks];
-            saveQueue();
-            playIndex(0);
-            showSingleToast(`Categoría cargada (${tracks.length} canciones)`, 'success');
-        }
-
-        function loadSavedPlaylist(idx, replace) {
-            const pl = appState.savedPlaylists[idx];
-            if (!pl || pl.tracks.length === 0) {
-                showSingleToast('Esta lista está vacía', 'warn');
-                return;
-            }
-            if (replace) {
-                appState.queue = [...pl.tracks];
-                saveQueue();
-                playIndex(0);
-                showSingleToast(`Reproduciendo lista: ${pl.name}`, 'success');
-            } else {
-                appState.queue.push(...pl.tracks);
-                saveQueue();
-                renderQueue();
-                showSingleToast(`${pl.tracks.length} canciones añadidas a la cola`, 'info');
-            }
-        }
-
-        function deleteSavedPlaylist(idx) {
-            appState.savedPlaylists.splice(idx, 1);
-            savePlaylists();
-            renderCategoryContent('mis_listas');
-            showSingleToast('Lista eliminada', 'info');
-        }
-
-        function exportPlaylistsJSON() {
-            const blob = new Blob([JSON.stringify(appState.savedPlaylists, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Diversiones_Keiler_Listas_${new Date().toISOString().slice(0,10)}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showSingleToast('Respaldo JSON exportado', 'success');
-        }
-
-        function importPlaylistsJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const imported = JSON.parse(e.target.result);
-                    if (Array.isArray(imported)) {
-                        appState.savedPlaylists = [...appState.savedPlaylists, ...imported];
-                        savePlaylists();
-                        renderCategoryContent('mis_listas');
-                        showSingleToast(`${imported.length} listas importadas`, 'success');
-                    }
-                } catch (err) {
-                    showSingleToast('Archivo JSON no válido', 'warn');
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        /**
-         * 9. COLA DE REPRODUCCIÓN
-         */
-        function renderQueue() {
-            const container = document.getElementById('queue-list-container');
-            document.getElementById('queue-count-badge').textContent = appState.queue.length;
-
-            if (appState.queue.length === 0) {
-                container.innerHTML = `<div class="py-10 text-center text-xs text-zinc-500">Cola vacía.</div>`;
-                return;
-            }
-
-            container.innerHTML = appState.queue.map((track, idx) => {
-                const isCurrent = idx === appState.currentIndex;
-                return `
-                    <div onclick="playIndex(${idx})" class="group flex items-center gap-2 p-2 rounded-xl cursor-pointer transition border ${isCurrent ? 'brand-soft brand-border/60' : 'bg-[#0a0d15] border-white/5 hover:bg-stage-elevated'}">
-                        <div class="relative w-14 h-9 rounded-lg overflow-hidden bg-black shrink-0 border border-white/10">
-                            <img src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-full h-full object-cover" alt="">
-                            ${isCurrent ? `
-                                <div class="absolute inset-0 bg-black/65 flex items-center justify-center">
-                                    <div class="flex items-end gap-0.5 h-3">
-                                        <span class="w-0.5 h-full brand-bg eq-bar"></span>
-                                        <span class="w-0.5 h-full brand-bg eq-bar"></span>
-                                        <span class="w-0.5 h-full brand-bg eq-bar"></span>
-                                    </div>
-                                </div>
-                            ` : ''}
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-xs font-bold truncate ${isCurrent ? 'brand-text' : 'text-zinc-200'}">${idx + 1}. ${track.title}</div>
-                            <div class="text-[10px] text-zinc-400 truncate">${track.channel || 'YouTube'}</div>
-                        </div>
-                        <div class="flex items-center gap-0.5 shrink-0">
-                            <button onclick="moveQueueItem(${idx}, -1, event)" class="p-1 text-zinc-400 hover:text-white text-[11px]" title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
-                            <button onclick="moveQueueItem(${idx}, 1, event)" class="p-1 text-zinc-400 hover:text-white text-[11px]" title="Bajar"><i class="fa-solid fa-chevron-down"></i></button>
-                            <button onclick="removeQueueItem(${idx}, event)" class="admin-only p-1 text-zinc-400 hover:text-rose-400 text-[11px]" title="Quitar"><i class="fa-solid fa-xmark"></i></button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function moveQueueItem(idx, dir, e) {
-            e.stopPropagation();
-            const target = idx + dir;
-            if (target < 0 || target >= appState.queue.length) return;
-            const tmp = appState.queue[idx];
-            appState.queue[idx] = appState.queue[target];
-            appState.queue[target] = tmp;
-            if (appState.currentIndex === idx) appState.currentIndex = target;
-            else if (appState.currentIndex === target) appState.currentIndex = idx;
-            saveQueue();
-            renderQueue();
-        }
-
-        function removeQueueItem(idx, e) {
-            e.stopPropagation();
-            if (appState.queue.length <= 1) {
-                showSingleToast('Debe quedar al menos 1 canción en la cola', 'warn');
-                return;
-            }
-            appState.queue.splice(idx, 1);
-            if (appState.currentIndex >= appState.queue.length) appState.currentIndex = 0;
-            saveQueue();
-            renderQueue();
-        }
-
-        function clearQueueKeepCurrent() {
-            const cur = currentTrack();
-            appState.queue = cur ? [cur] : [];
-            appState.currentIndex = 0;
-            saveQueue();
-            renderQueue();
-            showSingleToast('Cola limpia', 'info');
-        }
-
-        function toggleShuffle() {
-            appState.shuffle = !appState.shuffle;
-            document.getElementById('btn-shuffle').className = appState.shuffle
-                ? 'w-8 h-8 rounded-full brand-soft brand-text flex items-center justify-center transition'
-                : 'w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-400 flex items-center justify-center transition';
-            showSingleToast(appState.shuffle ? 'Modo aleatorio activado' : 'Aleatorio desactivado', 'info');
-        }
-
-        function toggleRepeat() {
-            appState.repeat = !appState.repeat;
-            document.getElementById('btn-repeat').className = appState.repeat
-                ? 'w-8 h-8 rounded-full brand-soft brand-text flex items-center justify-center transition'
-                : 'w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-400 flex items-center justify-center transition';
-            showSingleToast(appState.repeat ? 'Bucle activado' : 'Bucle desactivado', 'info');
-        }
-
-        /**
-         * 10. MODALES DE LISTAS GUARDADAS
-         */
-        function openSaveQueueModal() {
-            if (appState.queue.length === 0) return;
-            const modal = document.getElementById('playlist-modal');
-            document.getElementById('pl-modal-title').textContent = 'Guardar Cola como Lista';
-            document.getElementById('pl-modal-body').innerHTML = `
-                <input id="new-pl-name" type="text" placeholder="Ej: Boda Sábado, Quinceaños, Merengue..." class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
-                <p class="text-[11px] text-zinc-400">Se guardarán las <strong>${appState.queue.length} canciones</strong> de la cola actual.</p>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button onclick="closePlaylistModal()" class="px-4 py-2 rounded-full bg-white/5 text-xs text-zinc-300">Cancelar</button>
-                    <button onclick="confirmSaveQueueAsPlaylist()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Guardar Lista</button>
-                </div>
-            `;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function confirmSaveQueueAsPlaylist() {
-            const name = document.getElementById('new-pl-name').value.trim() || `Lista Evento #${appState.savedPlaylists.length + 1}`;
-            appState.savedPlaylists.push({ id: 'pl_' + Date.now(), name, tracks: [...appState.queue] });
-            savePlaylists();
-            closePlaylistModal();
-            selectCategory('mis_listas');
-            showSingleToast(`Lista "${name}" guardada`, 'success');
-        }
-
-        function openCreatePlaylistModal() {
-            const modal = document.getElementById('playlist-modal');
-            document.getElementById('pl-modal-title').textContent = 'Crear Nueva Lista';
-            document.getElementById('pl-modal-body').innerHTML = `
-                <input id="empty-pl-name" type="text" placeholder="Nombre de la lista (Ej: Merengue Clásico)..." class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
-                <div class="flex justify-end gap-2 pt-2">
-                    <button onclick="closePlaylistModal()" class="px-4 py-2 rounded-full bg-white/5 text-xs text-zinc-300">Cancelar</button>
-                    <button onclick="confirmCreatePlaylist()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Crear Lista</button>
-                </div>
-            `;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function confirmCreatePlaylist() {
-            const name = document.getElementById('empty-pl-name').value.trim() || `Nueva Lista #${appState.savedPlaylists.length + 1}`;
-            appState.savedPlaylists.push({ id: 'pl_' + Date.now(), name, tracks: [] });
-            savePlaylists();
-            closePlaylistModal();
-            renderCategoryContent('mis_listas');
-            showSingleToast(`Lista "${name}" creada`, 'success');
-        }
-
-        function openSaveTrackToPlaylistModal(track) {
-            if (!track) return;
-            const modal = document.getElementById('playlist-modal');
-            document.getElementById('pl-modal-title').textContent = 'Guardar Canción en Lista';
-            const encodedTrack = encodeURIComponent(JSON.stringify(track));
-
-            document.getElementById('pl-modal-body').innerHTML = `
-                <div class="text-xs text-zinc-200 bg-white/5 p-2.5 rounded-xl truncate">${track.title}</div>
-                <div class="space-y-1.5 max-h-44 overflow-y-auto">
-                    ${appState.savedPlaylists.map((pl, i) => `
-                        <button onclick="addTrackToSavedPlaylist(${i}, '${encodedTrack}')" class="w-full p-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-left flex items-center justify-between transition">
-                            <span class="text-xs font-bold text-white truncate">${pl.name}</span>
-                            <span class="text-[10px] text-zinc-400 shrink-0">${pl.tracks.length} pistas</span>
-                        </button>
-                    `).join('')}
-                </div>
-                <div class="pt-2 border-t border-white/10 flex gap-2">
-                    <input id="quick-pl-name" type="text" placeholder="O crear nueva lista..." class="flex-1 bg-[#07090e] border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none">
-                    <button onclick="createPlaylistWithTrack('${encodedTrack}')" class="px-3.5 py-2 rounded-xl brand-bg text-zinc-950 font-bold text-xs">Crear</button>
-                </div>
-            `;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function addTrackToSavedPlaylist(plIdx, encoded) {
-            const track = JSON.parse(decodeURIComponent(encoded));
-            appState.savedPlaylists[plIdx].tracks.push(track);
-            savePlaylists();
-            closePlaylistModal();
-            if (appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
-            showSingleToast(`Guardada en "${appState.savedPlaylists[plIdx].name}"`, 'success');
-        }
-
-        function createPlaylistWithTrack(encoded) {
-            const track = JSON.parse(decodeURIComponent(encoded));
-            const name = document.getElementById('quick-pl-name').value.trim() || `Lista #${appState.savedPlaylists.length + 1}`;
-            appState.savedPlaylists.push({ id: 'pl_' + Date.now(), name, tracks: [track] });
-            savePlaylists();
-            closePlaylistModal();
-            if (appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
-            showSingleToast(`Lista "${name}" creada`, 'success');
-        }
-
-        function closePlaylistModal() {
-            const modal = document.getElementById('playlist-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        /**
-         * 11. MODO EVENTO (KIOSKO CON PIN) + CORTINILLA + VISUALIZADOR DJ
-         */
-        function handleKioskClick() {
-            if (!appState.kioskMode) {
-                setKioskState(true);
-            } else {
-                document.getElementById('unlock-pin-input').value = '';
-                const modal = document.getElementById('pin-modal');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
-        }
-
-        function verifyUnlockPin() {
-            const entered = document.getElementById('unlock-pin-input').value.trim();
-            if (entered === (appState.brand.kioskPin || '1234')) {
-                closePinModal();
-                setKioskState(false);
-            } else {
-                showSingleToast('PIN incorrecto (Por defecto: 1234)', 'warn');
-            }
-        }
-
-        function closePinModal() {
-            const modal = document.getElementById('pin-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function setKioskState(locked) {
-            appState.kioskMode = locked;
-            const btn = document.getElementById('btn-kiosk-toggle');
-            const icon = document.getElementById('icon-kiosk');
-            const label = document.getElementById('label-kiosk');
-
-            if (locked) {
-                document.body.classList.add('kiosk-mode');
-                icon.className = 'fa-solid fa-lock';
-                label.textContent = 'Evento Activo';
-                btn.className = 'px-3 py-2 rounded-full bg-amber-400 text-zinc-950 font-bold text-[11px] sm:text-xs flex items-center gap-1.5 shadow-lg select-none';
-                showSingleToast('Modo Evento activado (PIN: ' + (appState.brand.kioskPin || '1234') + ')', 'success');
-            } else {
-                document.body.classList.remove('kiosk-mode');
-                icon.className = 'fa-solid fa-lock-open';
-                label.textContent = 'Modo Evento';
-                btn.className = 'px-3 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] sm:text-xs flex items-center gap-1.5 hover:brightness-110 transition brand-shadow-sm select-none';
-                showSingleToast('Modo Administrador habilitado', 'info');
-            }
-        }
-
-        function toggleCurtain(show) {
-            const curtain = document.getElementById('curtain-screen');
-            if (show) {
-                curtain.classList.remove('hidden');
-                curtain.classList.add('flex');
-                document.getElementById('curtain-status-msg').textContent = appState.isPlaying
-                    ? `En Vivo: ${currentTrack()?.title || 'Música'}`
-                    : `${appState.brand.name} • Pausa del Evento`;
-            } else {
-                curtain.classList.add('hidden');
-                curtain.classList.remove('flex');
-            }
-        }
-
-        function toggleAudioOnlyMode() {
-            appState.audioOnlyMode = !appState.audioOnlyMode;
-            const overlay = document.getElementById('audio-only-overlay');
-            const btn = document.getElementById('btn-audio-only');
-            if (appState.audioOnlyMode) {
-                overlay.classList.remove('hidden');
-                overlay.classList.add('flex');
-                btn.classList.add('brand-bg', 'text-zinc-950');
-                btn.classList.remove('bg-white/10', 'text-white');
-            } else {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('flex');
-                btn.classList.remove('brand-bg', 'text-zinc-950');
-                btn.classList.add('bg-white/10', 'text-white');
-            }
-        }
-
-        /**
-         * 12. MODALES DE API KEY Y PERSONALIZACIÓN DE MARCA
-         */
-        function openApiModal() {
-            document.getElementById('quick-api-key-input').value = appState.brand.ytApiKey || '';
-            const modal = document.getElementById('api-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeApiModal() {
-            const modal = document.getElementById('api-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function saveQuickApiKey() {
-            appState.brand.ytApiKey = document.getElementById('quick-api-key-input').value.trim();
-            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
-            updateApiStatusIndicator();
-            closeApiModal();
-            showSingleToast(appState.brand.ytApiKey ? 'YouTube Data API v3 conectada' : 'API Key eliminada', 'success');
-        }
-
-        function openBrandModal() {
-            tempBrand = { ...appState.brand };
-            document.getElementById('cfg-brand-name').value = tempBrand.name;
-            document.getElementById('cfg-brand-slogan').value = tempBrand.slogan;
-            document.getElementById('cfg-brand-color').value = tempBrand.color;
-            document.getElementById('cfg-kiosk-pin').value = tempBrand.kioskPin || '1234';
-            document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
-            document.getElementById('btn-remove-logo').classList.toggle('hidden', !tempBrand.customLogo);
-            document.getElementById('cfg-logo-status').textContent = tempBrand.customLogo ? 'Logo propio guardado' : 'Ecualizador SVG activo';
-
-            const modal = document.getElementById('brand-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeBrandModal() {
-            const modal = document.getElementById('brand-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function setTempColor(hex) {
-            tempBrand.color = hex;
-            document.getElementById('cfg-brand-color').value = hex;
-        }
-
-        function handleLogoUpload(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                tempBrand.customLogo = ev.target.result;
-                document.getElementById('btn-remove-logo').classList.remove('hidden');
-                document.getElementById('cfg-logo-status').textContent = file.name;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function removeCustomLogo() {
-            tempBrand.customLogo = null;
-            document.getElementById('btn-remove-logo').classList.add('hidden');
-            document.getElementById('cfg-logo-status').textContent = 'Ecualizador SVG activo';
-        }
-
-        function saveBrandSettings() {
-            tempBrand.name = document.getElementById('cfg-brand-name').value.trim() || 'DIVERSIONES KEILER';
-            tempBrand.slogan = document.getElementById('cfg-brand-slogan').value.trim() || 'SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS';
-            tempBrand.color = document.getElementById('cfg-brand-color').value || '#00f0ff';
-            tempBrand.kioskPin = document.getElementById('cfg-kiosk-pin').value.trim() || '1234';
-            tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
-
-            appState.brand = { ...tempBrand };
-            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
-            applyBrandUI();
-            updateApiStatusIndicator();
-            closeBrandModal();
-            showSingleToast('Marca y ajustes guardados', 'success');
-        }
-
-        function getAnimatedLogoMarkup() {
-            if (appState.brand.customLogo) {
-                return `<img src="${appState.brand.customLogo}" alt="Logo" class="w-full h-full object-contain">`;
-            }
-            return `
-                <div class="flex items-end justify-center gap-1 w-full h-3/4">
-                    <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                    <span class="w-1.5 h-full bg-purple-500 rounded-full eq-bar"></span>
-                    <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                    <span class="w-1.5 h-full bg-amber-400 rounded-full eq-bar"></span>
-                </div>
-            `;
-        }
-
-        function applyBrandUI() {
-            const { name, slogan, color } = appState.brand;
-            const hex = color.replace('#', '');
-            const r = parseInt(hex.substring(0, 2), 16) || 0;
-            const g = parseInt(hex.substring(2, 4), 16) || 240;
-            const b = parseInt(hex.substring(4, 6), 16) || 255;
-
-            document.documentElement.style.setProperty('--brand-primary', color);
-            document.documentElement.style.setProperty('--brand-glow', `rgba(${r}, ${g}, ${b}, 0.42)`);
-            document.documentElement.style.setProperty('--brand-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
-
-            document.title = `${name} - Event Player Pro`;
-            ['splash-brand-name', 'header-brand-name', 'watermark-brand-name', 'curtain-brand-name', 'audio-mode-brand'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = name;
-            });
-            ['splash-brand-slogan', 'header-brand-slogan', 'curtain-brand-slogan'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = slogan;
-            });
-
-            const logoHtml = getAnimatedLogoMarkup();
-            ['splash-logo-box', 'header-logo-box', 'watermark-logo-box', 'curtain-logo-box', 'audio-mode-logo-box'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.innerHTML = logoHtml;
-            });
-        }
-
-        /**
-         * 13. NOTIFICACIÓN TOAST ÚNICA (NUNCA SE APILA)
-         */
-        function showSingleToast(msg, type = 'info') {
-            const container = document.getElementById('single-toast-container');
-            clearTimeout(toastTimeout);
-
-            const icon = type === 'success'
-                ? 'fa-circle-check text-emerald-400'
-                : (type === 'warn' ? 'fa-triangle-exclamation text-amber-400' : 'fa-circle-info brand-text');
-
-            container.innerHTML = `
-                <div class="bg-[#121724] border border-white/15 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs text-white justify-center">
-                    <i class="fa-solid ${icon} shrink-0"></i>
-                    <span class="truncate">${msg}</span>
-                </div>
-            `;
-
-            toastTimeout = setTimeout(() => {
-                container.innerHTML = '';
-            }, 3400);
-        }
-    </script>
-</body>
-</html>
-```
+name: Compilar APK - Diversiones Keiler
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Crear proyecto Android
+        run: |
+          mkdir -p app/src/main/java/com/keiler/player
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "DiversionesKeiler"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.3.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.keiler.player'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.keiler.player"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="Diversiones Keiler"
+                  android:usesCleartextTraffic="true"
+                  android:hardwareAccelerated="true"
+                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
+          package com.keiler.player;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Button;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+              private WebView webView;
+              private FrameLayout rootLayout;
+              private LinearLayout cortinilla;
+              private View customView;
+              private WebChromeClient.CustomViewCallback customViewCallback;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  rootLayout = new FrameLayout(this);
+                  rootLayout.setBackgroundColor(Color.parseColor("#0B0F19"));
+
+                  LinearLayout mainColumn = new LinearLayout(this);
+                  mainColumn.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout topBar = new LinearLayout(this);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setBackgroundColor(Color.parseColor("#0F172A"));
+                  topBar.setPadding(16, 12, 16, 12);
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+                  TextView brand = new TextView(this);
+                  brand.setText("DIVERSIONES KEILER");
+                  brand.setTextColor(Color.parseColor("#22D3EE"));
+                  brand.setTextSize(15);
+                  brand.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                  topBar.addView(brand);
+
+                  topBar.addView(crearBoton("Inicio", v -> webView.loadUrl("https://m.youtube.com")));
+                  topBar.addView(crearBoton("Panamá", v -> webView.loadUrl("https://m.youtube.com/results?search_query=mix+plena+panama+fiesta")));
+                  topBar.addView(crearBoton("Logo", v -> cortinilla.setVisibility(View.VISIBLE)));
+
+                  webView = new WebView(this);
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onShowCustomView(View view, CustomViewCallback callback) {
+                          customView = view;
+                          customViewCallback = callback;
+                          rootLayout.addView(customView, new FrameLayout.LayoutParams(-1, -1));
+                      }
+                      @Override
+                      public void onHideCustomView() {
+                          if (customView != null) {
+                              rootLayout.removeView(customView);
+                              customView = null;
+                          }
+                          if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+                      }
+                  });
+
+                  mainColumn.addView(topBar, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+                  mainColumn.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1f));
+                  rootLayout.addView(mainColumn, new FrameLayout.LayoutParams(-1, -1));
+
+                  cortinilla = new LinearLayout(this);
+                  cortinilla.setOrientation(LinearLayout.VERTICAL);
+                  cortinilla.setGravity(Gravity.CENTER);
+                  cortinilla.setBackgroundColor(Color.parseColor("#090D16"));
+                  cortinilla.setVisibility(View.GONE);
+
+                  TextView logoTitle = new TextView(this);
+                  logoTitle.setText("DIVERSIONES KEILER");
+                  logoTitle.setTextColor(Color.parseColor("#22D3EE"));
+                  logoTitle.setTextSize(32);
+                  logoTitle.setGravity(Gravity.CENTER);
+
+                  TextView logoSub = new TextView(this);
+                  logoSub.setText("SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS\n\n(Toca la pantalla para volver)");
+                  logoSub.setTextColor(Color.parseColor("#94A3B8"));
+                  logoSub.setTextSize(15);
+                  logoSub.setGravity(Gravity.CENTER);
+                  logoSub.setPadding(24, 24, 24, 24);
+
+                  cortinilla.addView(logoTitle);
+                  cortinilla.addView(logoSub);
+                  cortinilla.setOnClickListener(v -> cortinilla.setVisibility(View.GONE));
+                  rootLayout.addView(cortinilla, new FrameLayout.LayoutParams(-1, -1));
+
+                  setContentView(rootLayout);
+                  webView.loadUrl("https://m.youtube.com");
+              }
+
+              private Button crearBoton(String texto, View.OnClickListener accion) {
+                  Button b = new Button(this);
+                  b.setText(texto);
+                  b.setTextSize(11);
+                  b.setTextColor(Color.WHITE);
+                  b.setBackgroundColor(Color.parseColor("#1E293B"));
+                  b.setPadding(16, 4, 16, 4);
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  lp.setMargins(8, 0, 0, 0);
+                  b.setLayoutParams(lp);
+                  b.setOnClickListener(accion);
+                  return b;
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (cortinilla.getVisibility() == View.VISIBLE) {
+                      cortinilla.setVisibility(View.GONE);
+                  } else if (webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          }
+          EOF
+
+      - name: Compilar APK
+        run: gradle assembleDebug
+
+      - name: Subir APK listo para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diversiones-Keiler-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
