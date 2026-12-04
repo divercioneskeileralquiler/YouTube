@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -13,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo) -->
+    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo y futuro control remoto) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
@@ -105,6 +106,27 @@
             animation: text-gradient-flow 6s ease infinite;
         }
 
+        /* Estilo activo para Modo Karaoke */
+        .karaoke-active-btn {
+            background: linear-gradient(135deg, #ec4899, #8b5cf6);
+            color: #ffffff;
+            box-shadow: 0 0 18px rgba(236, 72, 153, 0.55);
+            border-color: rgba(244, 114, 182, 0.8);
+        }
+
+        /* Estilo activo para Control Remoto */
+        .remote-active-btn {
+            background: linear-gradient(135deg, #10b981, #06b6d4);
+            color: #05070b;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.5);
+            border-color: rgba(52, 211, 153, 0.85);
+        }
+
+        /* Transición suave del visualizador inteligente */
+        #audio-only-overlay {
+            transition: opacity 0.45s ease;
+        }
+
         #splash-screen {
             transition: opacity 0.45s ease, visibility 0.45s ease;
         }
@@ -181,7 +203,7 @@
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
 
             <!-- Logo y Nombre de Marca -->
-            <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[52%] sm:max-w-none">
+            <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[50%] sm:max-w-none">
                 <div id="header-logo-box" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-stage-card border brand-border/60 brand-shadow-sm flex items-center justify-center overflow-hidden logo-animated shrink-0 p-1.5"></div>
                 <div class="min-w-0">
                     <span id="header-brand-name" class="block font-display text-sm sm:text-lg font-extrabold tracking-tight text-white uppercase truncate group-hover:brand-text transition">
@@ -195,6 +217,19 @@
 
             <!-- Botones de Consola -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
+                <!-- Botón Modo Karaoke -->
+                <button id="btn-karaoke-mode" onclick="toggleKaraokeMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Buscar solo pistas Karaoke con letra">
+                    <i class="fa-solid fa-microphone-lines text-pink-400"></i>
+                    <span class="hidden sm:inline">Karaoke</span>
+                </button>
+
+                <!-- Botón Control Remoto en Tiempo Real -->
+                <button id="btn-remote-header" onclick="openRemoteModal()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Control Remoto en Tiempo Real desde otro celular">
+                    <span id="remote-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                    <i class="fa-solid fa-mobile-screen-button text-emerald-400 text-xs"></i>
+                    <span class="hidden sm:inline">Control</span>
+                </button>
+
                 <!-- Botón Nube Firebase -->
                 <button onclick="openCloudModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Sincronizar con Firebase en la Nube">
                     <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
@@ -224,18 +259,18 @@
                 </button>
             </div>
 
-            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO -->
+            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO + FILTRO KARAOKE -->
             <div class="relative w-full md:flex-1 md:max-w-2xl md:order-2 mt-1 md:mt-0">
                 <form onsubmit="handleSearchSubmit(event)" class="flex items-center w-full">
                     <div class="relative flex-1 flex items-center min-w-0">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none"></i>
+                        <i id="search-bar-icon" class="fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none"></i>
                         <input
                             id="yt-search-input"
                             type="text"
                             autocomplete="off"
                             oninput="handleSearchInput(this.value)"
                             onfocus="showSuggestionsIfText()"
-                            placeholder="Buscar en YouTube (ej. la tanda del bus, merengue) o pegar link..."
+                            placeholder="Buscar en YouTube (ej. Boza, Bad Bunny, merengue) o pegar link..."
                             class="w-full bg-stage-card border border-white/15 focus:brand-border rounded-l-full pl-9 pr-8 py-2 text-xs sm:text-sm text-white placeholder-zinc-400 outline-none transition"
                         >
                         <button
@@ -254,6 +289,15 @@
                     </button>
                 </form>
 
+                <!-- Indicador flotante cuando el Modo Karaoke está activo -->
+                <div id="karaoke-search-banner" class="hidden mt-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500/20 to-purple-500/20 border border-pink-400/40 flex items-center justify-between gap-2 text-[11px] text-pink-200">
+                    <span class="flex items-center gap-1.5 truncate">
+                        <i class="fa-solid fa-microphone-lines text-pink-400"></i>
+                        <strong>Modo Karaoke Activo:</strong> tus búsquedas solo traerán versiones Karaoke con letra.
+                    </span>
+                    <button type="button" onclick="toggleKaraokeMode()" class="text-pink-300 hover:text-white font-bold underline shrink-0">Quitar</button>
+                </div>
+
                 <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[#121724] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
             </div>
 
@@ -263,7 +307,7 @@
     <!-- CONTENIDO PRINCIPAL -->
     <main class="flex-1 max-w-[1680px] w-full mx-auto px-2.5 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-        <!-- COLUMNA PRINCIPAL (8 COLS): REPRODUCTOR + RESULTADOS + EXPLORAR/LISTAS -->
+        <!-- COLUMNA PRINCIPAL (8 COLS): REPRODUCTOR + SUGERENCIAS SIMILARES + RESULTADOS + EXPLORAR -->
         <div class="lg:col-span-8 flex flex-col gap-4 min-w-0">
 
             <!-- SECCIÓN 1: REPRODUCTOR Y CONTROLES -->
@@ -290,22 +334,22 @@
                                 <span class="text-[8px] text-zinc-300 uppercase tracking-widest">EN VIVO</span>
                             </div>
                         </div>
-                    </div>
-
-                    <div id="audio-only-overlay" class="hidden absolute inset-0 z-25 bg-gradient-to-br from-[#07090e] via-[#111626] to-[#07090e] flex-col items-center justify-center p-4 text-center">
-                        <div class="absolute w-64 h-64 rounded-full brand-bg opacity-15 blur-[85px] pointer-events-none"></div>
-                        <div id="audio-mode-logo-box" class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-3 logo-animated overflow-hidden p-2.5"></div>
-                        <h3 id="audio-mode-brand" class="font-display text-lg sm:text-2xl font-extrabold brand-title-gradient uppercase tracking-wide">DIVERSIONES KEILER</h3>
-                        <p id="audio-mode-track" class="text-xs text-zinc-300 mt-1 mb-4 max-w-xs sm:max-w-md truncate font-medium">Visualizador DJ Activo</p>
-                        <div class="flex items-end gap-1.5 h-9 mb-4">
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full bg-purple-500 rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full bg-amber-400 rounded-full eq-bar"></span>
-                            <span class="w-1.5 h-full brand-bg rounded-full eq-bar"></span>
+                    <!-- VISUALIZADOR ANIMADO INTELIGENTE (MÚSICA SIN VIDEO / MODO DJ) -->
+                    <div id="audio-only-overlay" onclick="handleVisualizerStageTouch(event)" class="hidden absolute inset-0 z-25 bg-[#05070e] flex-col items-center justify-center p-4 text-center cursor-pointer overflow-hidden select-none">
+                        <canvas id="smart-visualizer-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                        <div class="relative z-10 flex flex-col items-center justify-center pointer-events-none px-3">
+                            <div id="audio-mode-logo-box" class="w-16 h-16 sm:w-24 sm:h-24 rounded-3xl bg-stage-card/85 backdrop-blur-md border-2 brand-border brand-shadow flex items-center justify-center mb-2.5 logo-animated overflow-hidden p-2.5"></div>
+                            <h3 id="audio-mode-brand" class="font-display text-base sm:text-2xl font-extrabold brand-title-gradient uppercase tracking-wide drop-shadow">DIVERSIONES KEILER</h3>
+                            <p id="audio-mode-track" class="text-[11px] sm:text-xs text-zinc-200 mt-1 mb-2 max-w-[260px] sm:max-w-md truncate font-semibold bg-black/55 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">Visualizador DJ Activo</p>
+                            <div class="flex items-center gap-2 text-[10px] text-zinc-300/90 bg-black/45 px-2.5 py-1 rounded-full">
+                                <span id="visualizer-style-label" class="brand-text font-bold">Espectro Neón</span>
+                                <span>•</span>
+                                <span>Toca la pantalla para ver el reproductor</span>
+                            </div>
                         </div>
-                        <button onclick="toggleAudioOnlyMode()" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition">
-                            Mostrar Video
+                        <button type="button" onclick="cycleVisualizerStyle(event)" class="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-[10px] sm:text-[11px] font-bold text-white flex items-center gap-1.5 backdrop-blur-md transition">
+                            <i class="fa-solid fa-palette brand-text"></i>
+                            <span>Cambiar Animación</span>
                         </button>
                     </div>
 
@@ -362,12 +406,12 @@
                             <button onclick="togglePlay()" class="w-9 h-9 rounded-full brand-bg text-zinc-950 hover:brightness-110 flex items-center justify-center transition brand-shadow-sm" title="Reproducir / Pausar">
                                 <i id="icon-play" class="fa-solid fa-play ml-0.5 text-xs"></i>
                             </button>
-                            <button onclick="playNext()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Siguiente">
-                                <i class="fa-solid fa-forward-step text-xs"></i>
-                            </button>
-                            <button id="btn-audio-only" onclick="toggleAudioOnlyMode()" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition" title="Modo Audio / Visualizador DJ">
+                            <button id="btn-audio-only" onclick="toggleAudioOnlyMode()" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition" title="Activar o pausar Animaciones Visuales">
                                 <i class="fa-solid fa-wave-square brand-text"></i>
-                                <span>Visualizador DJ</span>
+                                <span>Animaciones</span>
+                            </button>
+                            <button id="btn-next-visual-style" onclick="cycleVisualizerStyle()" class="px-2.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-200 flex items-center gap-1 transition" title="Cambiar estilo de animación">
+                                <i class="fa-solid fa-palette text-purple-400"></i>
                             </button>
                             <button id="btn-fullscreen-native" onclick="toggleNativeFullscreen()" class="hidden px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white items-center gap-1.5 transition" title="Expandir Pantalla Completa">
                                 <i class="fa-solid fa-expand brand-text"></i>
@@ -380,6 +424,32 @@
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <!-- SECCIÓN 1.5: SUGERENCIAS PARECIDAS A LA QUE ESTÁ SONANDO -->
+            <section id="similar-tracks-section" class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="min-w-0">
+                        <h3 class="font-display text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-wand-sparkles brand-text"></i>
+                            <span class="truncate">Sugerencias parecidas para seguir</span>
+                        </h3>
+                        <p id="similar-subtitle" class="text-[11px] text-zinc-400 truncate">Basadas en la canción que está sonando ahora</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="btn-auto-similar" onclick="toggleAutoAddSimilar()" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5 transition" title="Si termina tu cola, reproduce automáticamente una canción parecida">
+                            <i class="fa-solid fa-infinity text-[10px]"></i>
+                            <span>Auto-DJ</span>
+                        </button>
+                        <button onclick="loadSimilarTracks(currentTrack(), true)" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1 transition" title="Buscar más canciones parecidas">
+                            <i id="similar-refresh-icon" class="fa-solid fa-rotate text-[10px] brand-text"></i>
+                            <span class="hidden sm:inline">Actualizar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Carrusel horizontal de canciones similares -->
+                <div id="similar-tracks-list" class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
             </section>
 
             <!-- SECCIÓN 2: RESULTADOS DE BÚSQUEDA EN YOUTUBE -->
@@ -418,15 +488,15 @@
                 <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
             </section>
 
-            <!-- SECCIÓN 3: EXPLORAR / MÁS SONADAS, MIS LISTAS E HISTORIAL -->
+            <!-- SECCIÓN 3: EXPLORAR TENDENCIAS, KARAOKE, GÉNEROS, MIS LISTAS E HISTORIAL -->
             <section class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
                     <div class="min-w-0">
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
                             <i class="fa-solid fa-fire text-amber-400"></i>
-                            <span class="truncate">Explorar Más Sonadas & Listas</span>
+                            <span class="truncate">Explorar Tendencias, Karaoke & Listas</span>
                         </h3>
-                        <p class="text-[11px] text-zinc-400 truncate">Géneros listos para eventos, listas guardadas e historial sincronizado</p>
+                        <p class="text-[11px] text-zinc-400 truncate">Canciones en tendencia del momento, Karaoke con letra y mixes listos para eventos</p>
                     </div>
                     <button id="btn-load-category" onclick="playEntireActiveCategory()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 hover:brightness-110 transition brand-shadow-sm shrink-0">
                         <i class="fa-solid fa-play"></i>
@@ -435,11 +505,14 @@
                 </div>
 
                 <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-3.5 border-b border-white/10">
-                    <button onclick="selectCategory('panama')" data-cat="panama" class="cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950">
-                        🇵🇦 Top Panamá
+                    <button onclick="selectCategory('tendencias')" data-cat="tendencias" class="cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950">
+                        🔥 Tendencias Hoy
                     </button>
-                    <button onclick="selectCategory('mundial')" data-cat="mundial" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        🌎 Más Sonadas Mundial
+                    <button onclick="selectCategory('karaoke')" data-cat="karaoke" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
+                        🎤 Karaoke
+                    </button>
+                    <button onclick="selectCategory('panama')" data-cat="panama" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
+                        🇵🇦 Top Panamá Mix
                     </button>
                     <button onclick="selectCategory('merengue_salsa')" data-cat="merengue_salsa" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
                         💃 Merengue & Salsa
@@ -448,7 +521,7 @@
                         🕺 Reggaetón & Hora Loca
                     </button>
                     <button onclick="selectCategory('coctel_infantil')" data-cat="coctel_infantil" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
-                        🥂 Cóctel, Infantil & Cumpleaños
+                        🥂 Cóctel & Infantil
                     </button>
                     <button onclick="selectCategory('mis_listas')" data-cat="mis_listas" class="cat-pill px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/10 text-zinc-200 hover:bg-white/15">
                         📁 Mis Listas (<span id="saved-lists-badge">0</span>)
@@ -598,91 +671,33 @@
                     </label>
                 </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Logo Propio (PNG/JPG) o Ecualizador SVG</label>
-                    <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#07090e] border border-dashed border-white/20">
-                        <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 shrink-0">
-                            <i class="fa-solid fa-upload brand-text"></i>
-                            <span>Subir Logo</span>
-                            <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
-                        </label>
-                        <span id="cfg-logo-status" class="text-[11px] text-zinc-400 truncate">Ecualizador SVG activo</span>
-                        <button type="button" id="btn-remove-logo" onclick="removeCustomLogo()" class="hidden text-[11px] text-rose-400 hover:underline ml-auto shrink-0">Quitar</button>
-                    </div>
-                </div>
-
-                <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
-                    <label class="block text-[11px] font-bold uppercase text-zinc-200 mb-1">YouTube Data API v3 Key (Opcional en APK)</label>
-                    <input id="cfg-yt-apikey" type="text" placeholder="AIzaSy..." class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none font-mono">
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-2 mt-5 pt-3.5 border-t border-white/10">
-                <button onclick="closeBrandModal()" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-300">Cancelar</button>
-                <button onclick="saveBrandSettings()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 brand-shadow-sm">Guardar Cambios</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 3: LISTAS GUARDADAS -->
-    <div id="playlist-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-md w-full p-5 shadow-2xl">
-            <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
-                <h3 id="pl-modal-title" class="font-display text-sm sm:text-base font-extrabold text-white">Guardar Lista</h3>
-                <button onclick="closePlaylistModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div id="pl-modal-body" class="space-y-3"></div>
-        </div>
-    </div>
-
-    <!-- MODAL 4: PIN PARA DESBLOQUEAR MODO EVENTO -->
-    <div id="pin-modal" class="fixed inset-0 z-[105] bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xs w-full p-5 text-center shadow-2xl">
-            <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto mb-2.5 text-lg">
-                <i class="fa-solid fa-lock"></i>
-            </div>
-            <h3 class="font-display text-base font-extrabold text-white mb-1">Desbloquear Modo Evento</h3>
-            <p class="text-[11px] text-zinc-400 mb-3">Ingresa el PIN de administrador (por defecto <strong class="text-white">1234</strong>).</p>
-            <input id="unlock-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2.5 text-center text-lg tracking-[0.4em] text-white outline-none mb-3 font-mono">
-            <div class="flex gap-2">
-                <button onclick="closePinModal()" class="flex-1 py-2 rounded-full bg-white/5 text-xs text-zinc-300 font-semibold">Cancelar</button>
-                <button onclick="verifyUnlockPin()" class="flex-1 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Desbloquear</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 5: SINCRONIZACIÓN EN LA NUBE CON FIREBASE -->
-    <div id="cloud-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl brand-soft brand-text flex items-center justify-center">
-                        <i class="fa-solid fa-cloud"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-display text-base font-extrabold text-white">Nube Firebase (Multi-dispositivo)</h3>
-                        <p id="cloud-modal-subtitle" class="text-[11px] text-zinc-400">Guarda tus listas e historial en tiempo real</p>
-                    </div>
-                </div>
-                <button onclick="closeCloudModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <div class="space-y-3.5 max-h-[68vh] overflow-y-auto pr-1">
-                <div id="cloud-connected-banner" class="hidden p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 flex items-center justify-between gap-2">
-                    <div class="text-xs text-emerald-300 min-w-0">
-                        <div class="font-bold flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span>Sincronizado en tiempo real</span>
+                <!-- Control de Animaciones Inteligentes para Música sin Video -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-white/10 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="cfg-auto-visualizer" class="block text-xs font-bold text-white cursor-pointer">
+                                Animaciones automáticas en música sin video
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Activa animaciones visuales cuando suena una pista de audio o mix sin videoclip. Al tocar la pantalla se ocultan y vuelven solas.
+                            </p>
                         </div>
-                        <div id="cloud-connected-room" class="text-[11px] text-emerald-200/80 truncate mt-0.5"></div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-auto-visualizer" type="checkbox" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
                     </div>
-                    <button onclick="disconnectFirebase()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold shrink-0 transition">
-                        Desconectar
-                    </button>
+                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                        <label for="cfg-visualizer-idle" class="text-[11px] font-semibold text-zinc-300">
+                            Reactivar animación tras (segundos sin tocar):
+                        </label>
+                        <select id="cfg-visualizer-idle" class="bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                            <option value="5">5 segundos</option>
+                            <option value="8">8 segundos</option>
+                            <option value="12">12 segundos</option>
+                            <option value="20">20 segundos</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div>
@@ -726,27 +741,171 @@
         </div>
     </div>
 
+    <!-- MODAL 6: CONTROL REMOTO EN TIEMPO REAL (FIREBASE) -->
+    <div id="remote-modal" class="fixed inset-0 z-[102] bg-black/90 backdrop-blur-lg hidden items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-display text-base font-extrabold text-white truncate">Control Remoto en Vivo</h3>
+                        <p id="remote-subtitle" class="text-[11px] text-zinc-400 truncate">Controla tu cabina desde otro teléfono con Firebase</p>
+                    </div>
+                </div>
+                <button onclick="closeRemoteModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Aviso si Firebase aún no está conectado -->
+            <div id="remote-no-cloud-box" class="hidden p-4 rounded-2xl bg-[#07090e] border border-amber-500/35 text-center space-y-3">
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto text-lg">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <div class="text-xs text-zinc-200 leading-relaxed">
+                    Para usar el <strong>Control Remoto</strong> necesitas conectar ambos teléfonos a la misma cuenta en <strong>☁️ Nube Firebase</strong>.
+                </div>
+                <button onclick="closeRemoteModal(); openCloudModal();" class="px-5 py-2.5 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 transition">
+                    Conectar Firebase Ahora
+                </button>
+            </div>
+
+            <!-- Contenido activo cuando Firebase está conectado -->
+            <div id="remote-connected-box" class="hidden space-y-3.5 max-h-[75vh] overflow-y-auto pr-0.5">
+                <!-- Selector de Rol del Dispositivo -->
+                <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#07090e] border border-white/10">
+                    <button id="btn-role-player" onclick="setRemoteRole('player')" class="py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-tv"></i>
+                        <span>Cabina (Reproductor)</span>
+                    </button>
+                    <button id="btn-role-controller" onclick="setRemoteRole('controller')" class="py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-gamepad"></i>
+                        <span>Mando Remoto</span>
+                    </button>
+                </div>
+
+                <!-- Vista cuando este dispositivo es la CABINA -->
+                <div id="remote-role-player-view" class="p-4 rounded-2xl bg-[#07090e] border border-emerald-500/30 space-y-2.5">
+                    <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span>Esta pantalla está lista para recibir órdenes remotas</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-300 leading-relaxed">
+                        Abre la app en tu otro teléfono, conéctalo a la misma cuenta <strong id="remote-room-name-badge" class="brand-text"></strong> en <strong>☁️ Nube</strong> y elige <strong>Mando Remoto</strong>. Podrás cambiar canciones, lanzar la cortinilla, activar Karaoke y añadir música a la cola sin acercarte a la cabina.
+                    </p>
+                </div>
+
+                <!-- Vista cuando este dispositivo es el MANDO REMOTO -->
+                <div id="remote-role-controller-view" class="hidden space-y-3.5">
+                    <!-- Tarjeta "Sonando en Cabina" -->
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-3">
+                        <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" class="w-20 h-12 rounded-xl object-cover border border-white/10 shrink-0" alt="">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span id="remote-live-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold uppercase">En Vivo</span>
+                                <span id="remote-now-channel" class="text-[10px] text-zinc-400 truncate">Cabina Principal</span>
+                            </div>
+                            <div id="remote-now-title" class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">Esperando estado de cabina...</div>
+                        </div>
+                    </div>
+
+                    <!-- Controles grandes de transporte -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="sendRemoteCmd('prev')" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
+                            <i class="fa-solid fa-backward-step text-base"></i>
+                            <span>Anterior</span>
+                        </button>
+                        <button onclick="sendRemoteCmd('togglePlay')" class="py-3.5 rounded-2xl brand-bg text-zinc-950 font-extrabold text-xs flex flex-col items-center gap-1 hover:brightness-110 transition brand-shadow-sm">
+                            <i id="remote-play-icon" class="fa-solid fa-play text-base"></i>
+                            <span id="remote-play-label">Play / Pausa</span>
+                        </button>
+                        <button onclick="sendRemoteCmd('next')" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
+                            <i class="fa-solid fa-forward-step text-base"></i>
+                            <span>Siguiente</span>
+                        </button>
+                    </div>
+
+                    <!-- Acciones rápidas de escenario -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="remote-btn-curtain" onclick="sendRemoteCmd('toggleCurtain')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
+                            <span>Cortinilla</span>
+                        </button>
+                        <button id="remote-btn-visual" onclick="sendRemoteCmd('toggleVisualizer')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-wave-square text-purple-400"></i>
+                            <span>Animación</span>
+                        </button>
+                        <button id="remote-btn-karaoke" onclick="sendRemoteCmd('toggleKaraoke')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-microphone-lines text-pink-400"></i>
+                            <span>Karaoke</span>
+                        </button>
+                    </div>
+
+                    <!-- Buscador Remoto para enviar canciones directo a la cabina -->
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2.5">
+                        <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
+                            <span><i class="fa-solid fa-paper-plane brand-text mr-1.5"></i>Enviar canción a la cabina</span>
+                            <span id="remote-karaoke-hint" class="hidden text-pink-400 text-[10px]">🎤 Filtro Karaoke</span>
+                        </div>
+                        <form onsubmit="handleRemoteSearchSubmit(event)" class="flex items-center gap-1.5">
+                            <input id="remote-search-input" type="text" placeholder="Buscar canción o pegar link de YouTube..." class="flex-1 bg-[#121724] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none min-w-0">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl brand-bg text-zinc-950 font-bold text-xs shrink-0">Buscar</button>
+                        </form>
+                        <div id="remote-search-results" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                    </div>
+
+                    <!-- Cola actual en cabina -->
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2">
+                        <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
+                            <span>Cola en Cabina</span>
+                            <span id="remote-queue-count" class="text-[10px] brand-text font-bold">0 pistas</span>
+                        </div>
+                        <div id="remote-queue-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- CONTENEDOR ÚNICO DE TOAST -->
     <div id="single-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-md pointer-events-none"></div>
 
     <script>
+        /**
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (PARTE 1: KARAOKE + TENDENCIAS + SUGERENCIAS SIMILARES)
+         */
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
 
+        // Catálogo curado con videos reales de YouTube (Canciones individuales en tendencia, Karaoke real y Mixes)
         const MUSIC_CATALOG = {
-            panama: [
-                { id: 'C0w0f8DJbeE', title: 'LA TANDA DEL BUS 🔥🇵🇦 La Plena Retro Mix', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá' },
-                { id: 'TgyXMPvh6Ss', title: 'Mix Samy y Sandra Sandoval (El Mix del Despecho) 🇵🇦', channel: 'DJ Jonathan Vigil', category: '🇵🇦 Top Panamá' },
-                { id: 'nbREfDqc2oc', title: 'Plena de Panamá 2010 Pa\' Allá (Akim, Kafu Banton, El Kid)', channel: 'Victor Mars DJ', category: '🇵🇦 Top Panamá' },
-                { id: 'vyfZ2HKr41Q', title: 'Romantic Style - Plenas Retro Clásico Panamá Mix 🇵🇦', channel: 'DJ Nestor Silvera', category: '🇵🇦 Top Panamá' },
-                { id: 'Q5k7iLCj97M', title: 'Samy y Sandra Sandoval | Mix Grandes Éxitos 🇵🇦', channel: 'Típico 507', category: '🇵🇦 Top Panamá' },
-                { id: 'n7c1wjsa2sk', title: 'Cuentos de la Plena Panamá 90\'s Mix', channel: 'DJ Markito 507', category: '🇵🇦 Top Panamá' }
+            tendencias: [
+                { id: 'qXOV5lNU8wM', title: 'Boza, Don Pablo Mures, Andiex - Caldero Panameño (Official Video)', channel: 'BozaVEVO', category: '🔥 Tendencias Hoy', duration: '3:13' },
+                { id: 'wXUzjwuQuPY', title: 'EMMXNUEL x YEMIL x EL 10 x YEYO PP - PICADILLY (Video Oficial) 🔥🇵🇦', channel: 'EMMXNUEL', category: '🔥 Tendencias Hoy', duration: '6:12' },
+                { id: 'a1Femq4NPxs', title: 'BAD BUNNY - BAILE INoLVIDABLE (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '6:19' },
+                { id: 'KU5V5WZVcVE', title: 'BAD BUNNY - NUEVAYoL (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '3:44' },
+                { id: 'MgsdDfdGdHc', title: 'KAROL G - Si Antes Te Hubiera Conocido (Official Video)', channel: 'KarolGVEVO', category: '🔥 Tendencias Hoy', duration: '4:35' },
+                { id: 'EcABH9j566k', title: 'MR. SAIK x ISACU - LA ROJA VA A BRILLAR (Video Oficial)', channel: 'Mr. Saik', category: '🔥 Tendencias Hoy', duration: '2:00' },
+                { id: 'O-WsQlXaa0E', title: 'BAD BUNNY - BOKeTE (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '3:48' },
+                { id: 'iaUuZEarx2E', title: 'Marshmello, Manuel Turizo - El Merengue (Letra/Lyrics)', channel: 'Royal Vibes', category: '🔥 Tendencias Hoy', duration: '3:10' }
             ],
-            mundial: [
-                { id: 'nXeEQTnfljo', title: 'Top Pop Hits Mix (Bruno Mars, Ed Sheeran, Lady Gaga)', channel: 'Sunset Playlist', category: '🌎 Más Sonadas Mundial' },
-                { id: 'jCY6d1F16eQ', title: 'Latin Pop Mix | Radio Hits & Clásicos Latinos (Live DJ Set)', channel: 'DJ Vila', category: '🌎 Más Sonadas Mundial' },
-                { id: 'LNAexEJPdZU', title: 'Party Banger | Pop & HipHop Global Heat (Live DJ Set)', channel: 'DJ Kazho', category: '🌎 Más Sonadas Mundial' },
-                { id: 'dgB_eZD9_aw', title: 'Family Dance Party Mix | Clean Pop Hits Para Eventos', channel: 'DJ Ancheta', category: '🌎 Más Sonadas Mundial' }
+            karaoke: [
+                { id: 'I2sgPdMRzbg', title: 'Myriam Hernández - El Hombre Que Yo Amo (Versión Karaoke)', channel: 'Party Tyme Karaoke', category: '🎤 Karaoke', duration: '3:38' },
+                { id: 'M69-4Q-rjmE', title: 'Yuridia - Ya Te Olvidé (Versión Karaoke)', channel: 'Party Tyme Karaoke', category: '🎤 Karaoke', duration: '3:40' },
+                { id: 'XsUj1CkFpwg', title: 'Ana Gabriel - Simplemente Amigos (KARAOKE Instrumental y Letra)', channel: 'KaraokeMedia', category: '🎤 Karaoke', duration: '3:51' },
+                { id: 'fqDvMoA3LfE', title: 'Belanova - Rosa Pastel (Versión Karaoke)', channel: 'Echoe Entertainment', category: '🎤 Karaoke', duration: '3:07' },
+                { id: 'rT1AxOsOD3w', title: 'Mix Merengue / Latin Pop Karaoke con Coros (Píntame, Una Vaina Loca)', channel: 'John Espinoza Music', category: '🎤 Karaoke', duration: '11:34' },
+                { id: 'fMAlb3RLT-g', title: 'Mix Merengue Urbano Karaoke con Coros (Si Antes Te Hubiera Conocido)', channel: 'John Espinoza Music', category: '🎤 Karaoke', duration: '13:39' }
+            ],
+            panama: [
+                { id: 'gb5wLytl5L4', title: 'MIX PLENAS 2026 EL PRIVADO PTY 🇵🇦', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'KbMkirQ2YLQ', title: 'PLENAS NUEVAS PANAMÁ MIX 2026 VOL. 13 🇵🇦', channel: 'DJ Nova 507', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'C0w0f8DJbeE', title: 'LA TANDA DEL BUS 🔥🇵🇦 La Plena Retro Mix', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'TgyXMPvh6Ss', title: 'Mix Samy y Sandra Sandoval (El Mix del Despecho) 🇵🇦', channel: 'DJ Jonathan Vigil', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'nbREfDqc2oc', title: 'Plena de Panamá 2010 Pa\' Allá (Akim, Kafu Banton, El Kid)', channel: 'Victor Mars DJ', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'Q5k7iLCj97M', title: 'Samy y Sandra Sandoval | Mix Grandes Éxitos 🇵🇦', channel: 'Típico 507', category: '🇵🇦 Top Panamá Mix' }
             ],
             merengue_salsa: [
                 { id: 'a1NwE0fjzfM', title: 'Merengue Mix Panamá (Olga Tañón, JL Guerra, Elvis Crespo)', channel: 'DJ Yellow Panamá', category: '💃 Merengue & Salsa' },
@@ -757,18 +916,16 @@
                 { id: '-9W4JD1bUaE', title: 'Mix Salsa Dura vs Merengues (Éxitos de Oro Bailables)', channel: 'DJ Monteza', category: '💃 Merengue & Salsa' }
             ],
             reggaeton_horaloca: [
+                { id: 'bHOBKpGJBok', title: 'MIX REGGAETON 2026 | Fiesta Latina Hits (Karol G, Bad Bunny)', channel: 'Reggaeton Vibes', category: '🕺 Reggaetón & Hora Loca' },
                 { id: 'lDny2XnztCw', title: 'LA HORA LOCA FIESTA 2026 MIX | Live DJ Mix', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
                 { id: 'OnyxuP82zwc', title: 'La Hora Loca Fiesta Mix | Animación Non-Stop', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'wxfXRsi-vd8', title: 'Hora Loca Mix | Mix Fiesta Latina Para Bailar (Live DJ)', channel: 'DJ Vila', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'EH9X02XDiDc', title: 'Fiesta Latina Mix 🔥 Hora Loca Bailable Para Celebraciones', channel: 'Ricardo Vargas DJ', category: '🕺 Reggaetón & Hora Loca' }
+                { id: 'wxfXRsi-vd8', title: 'Hora Loca Mix | Mix Fiesta Latina Para Bailar (Live DJ)', channel: 'DJ Vila', category: '🕺 Reggaetón & Hora Loca' }
             ],
             coctel_infantil: [
-                { id: 'qBcsfm0jGx0', title: 'Cocktail Lounge House 🍸 Deep & Chillout Grooves 4K', channel: 'Chilluxe', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'N4o2rZmv_QU', title: 'Lounge Covers Popular Songs - Música Elegante Cóctel', channel: 'Music Brokers', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'txqebHbWrDU', title: 'Lounge Restaurant 🍷 Música Ambiental para Cenas y Bodas', channel: 'Music Brokers', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'Hv7oV-0-Ono', title: 'Cumpleaños Feliz & Canciones Infantiles Clásicas', channel: 'Toy Cantando', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: '1rbBUsztVrE', title: 'Mix Infantil Vol. 1 | Hora Loca Infantil para Fiestas', channel: 'Soy Pinina', category: '🥂 Cóctel, Infantil & Cumpleaños' },
-                { id: 'zEo57s4NVr4', title: 'Una Hora de Música Infantil para Fiestas y Piñatas', channel: 'Diverty Kids', category: '🥂 Cóctel, Infantil & Cumpleaños' }
+                { id: 'qBcsfm0jGx0', title: 'Cocktail Lounge House 🍸 Deep & Chillout Grooves 4K', channel: 'Chilluxe', category: '🥂 Cóctel & Infantil' },
+                { id: 'N4o2rZmv_QU', title: 'Lounge Covers Popular Songs - Música Elegante Cóctel', channel: 'Music Brokers', category: '🥂 Cóctel & Infantil' },
+                { id: 'Hv7oV-0-Ono', title: 'Cumpleaños Feliz & Canciones Infantiles Clásicas', channel: 'Toy Cantando', category: '🥂 Cóctel & Infantil' },
+                { id: '1rbBUsztVrE', title: 'Mix Infantil Vol. 1 | Hora Loca Infantil para Fiestas', channel: 'Soy Pinina', category: '🥂 Cóctel & Infantil' }
             ]
         };
 
@@ -779,7 +936,9 @@
             customLogo: null,
             ytApiKey: '',
             kioskPin: '1234',
-            allowFullscreen: false
+            allowFullscreen: false,
+            autoVisualizer: true,
+            visualizerIdleSeconds: 8
         };
 
         let appState = {
@@ -791,17 +950,37 @@
             repeat: true,
             kioskMode: false,
             audioOnlyMode: false,
-            activeCategory: 'panama',
+            karaokeMode: false,
+            autoAddSimilar: false,
+            activeCategory: 'tendencias',
             savedPlaylists: [],
-            history: []
+            history: [],
+            liveTrends: [],
+            similarTracks: [],
+            remoteRole: 'player',
+            visualizerStyle: 0
         };
 
-        // Estado de Firebase
+        // Estado de Firebase y Control Remoto
         let cloudConfig = null;
         let fbApp = null;
         let fbRef = null;
+        let fbCmdRef = null;
+        let fbRemoteStateRef = null;
         let cloudConnected = false;
         let cloudPushTimer = null;
+        let remoteStatePushTimer = null;
+        let lastProcessedCmdId = null;
+        let remoteLiveState = null;
+
+        // Estado del Visualizador Animado Inteligente (Canvas)
+        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
+        let visualizerRafId = null;
+        let visualizerRotateTimer = null;
+        let visualizerAutoTimer = null;
+        let visualizerManualOverride = null; // null = automático, true = forzado encendido, false = forzado apagado
+        let currentTrackIsAudioOnly = false;
+        let visualizerParticles = [];
 
         let player = null;
         let playerReady = false;
@@ -809,6 +988,7 @@
         let autocompleteTimer = null;
         let toastTimeout = null;
         let tempBrand = null;
+        let lastSimilarTrackId = null;
         const nativeSearchCallbacks = {};
 
         function setNativePlayerCollapsed(collapsed) {
@@ -825,17 +1005,11 @@
             if (window.AndroidBridge.setAllowFullscreen) {
                 window.AndroidBridge.setAllowFullscreen(!!appState.brand.allowFullscreen);
             }
-        }
-
-        function updateFullscreenButtonVisibility() {
-            const fsBtn = document.getElementById('btn-fullscreen-native');
-            if (!fsBtn) return;
-            if (IS_NATIVE_APK && appState.brand.allowFullscreen) {
-                fsBtn.classList.remove('hidden');
-                fsBtn.classList.add('flex');
-            } else {
-                fsBtn.classList.add('hidden');
-                fsBtn.classList.remove('flex');
+            if (window.AndroidBridge.setSmartVisualizerConfig) {
+                window.AndroidBridge.setSmartVisualizerConfig(
+                    appState.brand.autoVisualizer !== false,
+                    Number(appState.brand.visualizerIdleSeconds) || 8
+                );
             }
         }
 
@@ -847,6 +1021,7 @@
                 iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
             }
             renderQueue();
+            scheduleRemoteStatePublish();
         };
 
         window.__onNativeVideoEnded = function() {
@@ -863,15 +1038,14 @@
 
         window.__onNativeDjModeChanged = function(active) {
             appState.audioOnlyMode = !!active;
-            const btn = document.getElementById('btn-audio-only');
-            if (!btn) return;
-            if (appState.audioOnlyMode) {
-                btn.classList.add('brand-bg', 'text-zinc-950');
-                btn.classList.remove('bg-white/10', 'text-white');
-            } else {
-                btn.classList.remove('brand-bg', 'text-zinc-950');
-                btn.classList.add('bg-white/10', 'text-white');
-            }
+            updateVisualizerButtonUI();
+            scheduleRemoteStatePublish();
+        };
+
+        window.__onNativeVisualizerStyleChanged = function(styleIdx) {
+            appState.visualizerStyle = Number(styleIdx) % VISUALIZER_STYLES.length;
+            const label = document.getElementById('visualizer-style-label');
+            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
         };
 
         window.__handleNativeBack = function() {
@@ -880,7 +1054,7 @@
                 toggleCurtain(false);
                 return true;
             }
-            const modals = ['cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
+            const modals = ['remote-modal', 'cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
             for (const mId of modals) {
                 const el = document.getElementById(mId);
                 if (el && !el.classList.contains('hidden')) {
@@ -910,9 +1084,10 @@
             loadPersistedData();
             applyBrandUI();
             updateApiStatusIndicator();
-            renderCategoryContent('panama');
+            renderCategoryContent('tendencias');
             renderQueue();
             updateNowPlayingUI();
+            loadSimilarTracks(currentTrack(), false);
             autoInitFirebaseIfConfigured();
 
             if (!IS_NATIVE_APK) {
@@ -926,31 +1101,31 @@
                     syncNativeSettings();
                     const first = appState.queue[appState.currentIndex] || appState.queue[0];
                     if (first) {
+                        notifyNativeTrackAudioOnly(first);
                         window.AndroidBridge.loadVideo(first.id, first.title);
                     }
+                } else {
+                    evaluateSmartVisualizerForTrack(currentTrack());
                 }
             }, 1400);
 
-            document.addEventListener('click', (e) => {
-                const dropdown = document.getElementById('autocomplete-dropdown');
-                const input = document.getElementById('yt-search-input');
-                if (!dropdown.contains(e.target) && e.target !== input) {
-                    dropdown.classList.add('hidden');
-                }
-            });
-        });
-
-        function loadPersistedData() {
-            try {
-                const b = localStorage.getItem('keiler_pro_brand_v4');
-                if (b) appState.brand = { ...DEFAULT_BRAND, ...JSON.parse(b) };
-
-                const q = localStorage.getItem('keiler_pro_queue_v5');
+            // Detectar toque sobre el reproductor web para reiniciar el temporizador de inactividad
+            const stageEl = document.getElementById('player-stage');
+            if (stageEl) {
+                ['pointerdown', 'touchstart'].forEach(evt => {
+                    stageEl.addEventListener(evt, () => {
+                        if (currentTrackIsAudioOnly && !appState.audioOnlyMode && visualizerManualOverride !== false) {
+                            scheduleVisualizerAutoActivation(Number(appState.brand.visualizerIdleSeconds) || 8);
+                        }
+                    }, { passive: true });
+                });
+            }
+            window.addEventListener('resize', resizeVisualizerCanvas);
                 if (q) {
                     const parsed = JSON.parse(q);
-                    appState.queue = parsed.length > 0 ? parsed : [...MUSIC_CATALOG.panama];
+                    appState.queue = parsed.length > 0 ? parsed : [...MUSIC_CATALOG.tendencias];
                 } else {
-                    appState.queue = [...MUSIC_CATALOG.panama];
+                    appState.queue = [...MUSIC_CATALOG.tendencias];
                 }
 
                 const pl = localStorage.getItem('keiler_pro_lists_v5');
@@ -958,9 +1133,9 @@
                     appState.savedPlaylists = JSON.parse(pl);
                 } else {
                     appState.savedPlaylists = [
-                        { id: 'pl_panama', name: '🇵🇦 Rumba Panamá & Plena', tracks: [...MUSIC_CATALOG.panama.slice(0, 4)] },
-                        { id: 'pl_merengue', name: '💃 Merengue & Salsa Clásica', tracks: [...MUSIC_CATALOG.merengue_salsa.slice(0, 4)] },
-                        { id: 'pl_boda', name: '🥂 Cóctel & Recepción VIP', tracks: [...MUSIC_CATALOG.coctel_infantil.slice(0, 3)] }
+                        { id: 'pl_tendencias', name: '🔥 Tendencias Fiesta 2026', tracks: [...MUSIC_CATALOG.tendencias.slice(0, 5)] },
+                        { id: 'pl_karaoke', name: '🎤 Noche de Karaoke', tracks: [...MUSIC_CATALOG.karaoke.slice(0, 5)] },
+                        { id: 'pl_panama', name: '🇵🇦 Rumba Panamá & Plena', tracks: [...MUSIC_CATALOG.panama.slice(0, 4)] }
                     ];
                 }
 
@@ -970,7 +1145,7 @@
                 const fb = localStorage.getItem('keiler_pro_firebase_v1');
                 if (fb) cloudConfig = JSON.parse(fb);
             } catch (e) {
-                appState.queue = [...MUSIC_CATALOG.panama];
+                appState.queue = [...MUSIC_CATALOG.tendencias];
             }
             updateSavedListsBadge();
             updateHistoryBadge();
@@ -979,6 +1154,7 @@
         function saveQueue(skipCloud = false) {
             try { localStorage.setItem('keiler_pro_queue_v5', JSON.stringify(appState.queue)); } catch (e) {}
             if (!skipCloud) scheduleCloudPush();
+            scheduleRemoteStatePublish();
         }
 
         function savePlaylists(skipCloud = false) {
@@ -1024,6 +1200,529 @@
         }
 
         /**
+         * MODO KARAOKE: FILTRA BÚSQUEDAS Y SUGERENCIAS SOLO PARA KARAOKE CON LETRA
+         */
+        function toggleKaraokeMode() {
+            appState.karaokeMode = !appState.karaokeMode;
+            const btn = document.getElementById('btn-karaoke-mode');
+            const banner = document.getElementById('karaoke-search-banner');
+            const input = document.getElementById('yt-search-input');
+            const icon = document.getElementById('search-bar-icon');
+
+            if (appState.karaokeMode) {
+                btn.classList.add('karaoke-active-btn');
+                btn.classList.remove('bg-stage-card', 'text-zinc-200');
+                banner.classList.remove('hidden');
+                input.placeholder = 'Escribe canción o artista para buscar SOLO KARAOKE...';
+                icon.className = 'fa-solid fa-microphone-lines absolute left-3.5 text-pink-400 text-xs sm:text-sm pointer-events-none';
+                selectCategory('karaoke');
+                showSingleToast('🎤 Modo Karaoke activado: solo canciones Karaoke con letra', 'success');
+            } else {
+                btn.classList.remove('karaoke-active-btn');
+                btn.classList.add('bg-stage-card', 'text-zinc-200');
+                banner.classList.add('hidden');
+                input.placeholder = 'Buscar en YouTube (ej. Boza, Bad Bunny, merengue) o pegar link...';
+                icon.className = 'fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none';
+                showSingleToast('Modo Karaoke desactivado (búsqueda normal)', 'info');
+            }
+            loadSimilarTracks(currentTrack(), true);
+            scheduleRemoteStatePublish();
+        }
+
+        function isKaraokeTitle(title) {
+            return /(karaoke|pista|instrumental|con letra|sing along|canta)/i.test(title || '');
+        }
+
+        /**
+         * VISUALIZADOR ANIMADO INTELIGENTE PARA MÚSICA SIN VIDEO
+         * Detecta pistas de solo audio / portada fija, rota 4 animaciones y responde al toque en pantalla
+         */
+        function isAudioOnlyTrack(track) {
+            if (!track) return false;
+            const title = (track.title || '').toLowerCase();
+            const channel = (track.channel || '').toLowerCase();
+
+            // Si es Karaoke con letra o videoclip oficial real, NO cubrir el video
+            if (isKaraokeTitle(title)) return false;
+            if (/(official\s*(music\s*)?video|video\s*oficial|videoclip|letra|lyrics|live\s*concert|en\s*vivo)/i.test(title)) {
+                return false;
+            }
+            // Pistas Topic de YouTube Music, Official Audio, Mixes DJ y Lounge ambiental
+            if (channel.includes(' - topic') || channel.endsWith('topic')) return true;
+            if (/(official\s*audio|audio\s*oficial|\baudio\b|soundtrack|lounge|chillout|ambient|\bmix\b|megamix|dj\s*set|plena\s*retro|tanda\s*del\s*bus)/i.test(title)) {
+                return true;
+            }
+            return false;
+        }
+
+        function notifyNativeTrackAudioOnly(track) {
+            currentTrackIsAudioOnly = isAudioOnlyTrack(track);
+            if (IS_NATIVE_APK && window.AndroidBridge.setTrackAudioOnly) {
+                window.AndroidBridge.setTrackAudioOnly(
+                    currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false,
+                    track ? track.title : '',
+                    track ? (track.channel || '') : ''
+                );
+            }
+        }
+
+        function evaluateSmartVisualizerForTrack(track) {
+            clearTimeout(visualizerAutoTimer);
+            visualizerManualOverride = null;
+            currentTrackIsAudioOnly = isAudioOnlyTrack(track);
+            notifyNativeTrackAudioOnly(track);
+
+            if (IS_NATIVE_APK) return;
+
+            if (currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false) {
+                scheduleVisualizerAutoActivation(3);
+            } else {
+                setWebVisualizerActive(false);
+            }
+        }
+
+        function scheduleVisualizerAutoActivation(seconds) {
+            clearTimeout(visualizerAutoTimer);
+            if (IS_NATIVE_APK || appState.brand.autoVisualizer === false || !currentTrackIsAudioOnly) return;
+            visualizerAutoTimer = setTimeout(() => {
+                if (currentTrackIsAudioOnly && visualizerManualOverride !== false) {
+                    setWebVisualizerActive(true);
+                }
+            }, Math.max(2, seconds) * 1000);
+        }
+
+        function handleVisualizerStageTouch(e) {
+            if (e) e.stopPropagation();
+            // Al tocar la animación, se oculta para ver el reproductor y vuelve sola tras X segundos si no tiene video
+            setWebVisualizerActive(false);
+            if (currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false) {
+                const idleSec = Number(appState.brand.visualizerIdleSeconds) || 8;
+                showSingleToast(`Animación oculta. Volverá automáticamente en ${idleSec}s`, 'info');
+                scheduleVisualizerAutoActivation(idleSec);
+            }
+        }
+
+        function cycleVisualizerStyle(e) {
+            if (e) e.stopPropagation();
+            appState.visualizerStyle = (appState.visualizerStyle + 1) % VISUALIZER_STYLES.length;
+            const label = document.getElementById('visualizer-style-label');
+            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+            if (IS_NATIVE_APK && window.AndroidBridge.setVisualizerStyle) {
+                window.AndroidBridge.setVisualizerStyle(appState.visualizerStyle);
+            }
+            showSingleToast(`Animación: ${VISUALIZER_STYLES[appState.visualizerStyle]}`, 'info');
+        }
+
+        function updateVisualizerButtonUI() {
+            const btn = document.getElementById('btn-audio-only');
+            if (!btn) return;
+            if (appState.audioOnlyMode) {
+                btn.classList.add('brand-bg', 'text-zinc-950');
+                btn.classList.remove('bg-white/10', 'text-white');
+            } else {
+                btn.classList.remove('brand-bg', 'text-zinc-950');
+                btn.classList.add('bg-white/10', 'text-white');
+            }
+        }
+
+        function setWebVisualizerActive(active) {
+            appState.audioOnlyMode = !!active;
+            const overlay = document.getElementById('audio-only-overlay');
+            if (overlay) {
+                if (active) {
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                    startVisualizerCanvas();
+                } else {
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                    stopVisualizerCanvas();
+                }
+            }
+            updateVisualizerButtonUI();
+            scheduleRemoteStatePublish();
+        }
+
+        function resizeVisualizerCanvas() {
+            const canvas = document.getElementById('smart-visualizer-canvas');
+            if (!canvas || !canvas.parentElement) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = Math.floor(rect.width);
+                canvas.height = Math.floor(rect.height);
+            }
+        }
+
+        function startVisualizerCanvas() {
+            resizeVisualizerCanvas();
+            if (visualizerParticles.length === 0) {
+                for (let i = 0; i < 65; i++) {
+                    visualizerParticles.push({
+                        x: Math.random(),
+                        y: Math.random(),
+                        z: Math.random() * 1.5 + 0.2,
+                        vx: (Math.random() - 0.5) * 0.004,
+                        vy: (Math.random() - 0.5) * 0.004,
+                        hue: i % 3
+                    });
+                }
+            }
+
+            clearInterval(visualizerRotateTimer);
+            visualizerRotateTimer = setInterval(() => {
+                if (!appState.audioOnlyMode) return;
+                appState.visualizerStyle = (appState.visualizerStyle + 1) % VISUALIZER_STYLES.length;
+                const label = document.getElementById('visualizer-style-label');
+                if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+            }, 14000);
+
+            if (visualizerRafId) cancelAnimationFrame(visualizerRafId);
+
+            const draw = (ts) => {
+                if (!appState.audioOnlyMode) return;
+                const canvas = document.getElementById('smart-visualizer-canvas');
+                if (!canvas) return;
+                if (canvas.width < 10) resizeVisualizerCanvas();
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                const t = ts * 0.001;
+                const primary = appState.brand.color || '#00f0ff';
+                const colors = [primary, '#a855f7', '#f59e0b'];
+                const beat = 0.65 + 0.35 * Math.sin(t * 6.2) * Math.cos(t * 2.4);
+
+                // Fondo con leve estela
+                ctx.fillStyle = 'rgba(5, 7, 14, 0.24)';
+                ctx.fillRect(0, 0, w, h);
+
+                const style = appState.visualizerStyle % 4;
+                if (style === 0) {
+                    // 0: Espectro Neón DJ
+                    const bars = 36;
+                    const barW = w / bars;
+                    for (let i = 0; i < bars; i++) {
+                        const n = Math.sin(t * 4.5 + i * 0.45) * 0.5 + 0.5;
+                        const n2 = Math.cos(t * 2.8 - i * 0.25) * 0.5 + 0.5;
+                        const amp = (0.14 + 0.72 * n * n2 * beat) * h * 0.52;
+                        const x = i * barW + 2;
+                        const grad = ctx.createLinearGradient(0, h, 0, h - amp);
+                        grad.addColorStop(0, colors[i % 3]);
+                        grad.addColorStop(1, '#ffffff');
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(x, h - amp, Math.max(2, barW - 4), amp);
+                    }
+                } else if (style === 1) {
+                    // 1: Ondas Láser Fluidas
+                    for (let l = 0; l < 3; l++) {
+                        ctx.beginPath();
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = colors[l];
+                        for (let x = 0; x <= w; x += 8) {
+                            const y = h * 0.5 + Math.sin(x * 0.015 + t * (2.5 + l * 0.7) + l * 2) * (h * 0.2 * beat) * Math.cos(x * 0.005 - t);
+                            if (x === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                    }
+                } else if (style === 2) {
+                    // 2: Anillos Pulsar & Partículas
+                    const cx = w / 2, cy = h / 2;
+                    for (let r = 0; r < 5; r++) {
+                        const rad = ((t * 55 + r * 48) % (Math.max(w, h) * 0.6)) + 20;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                        ctx.strokeStyle = colors[r % 3];
+                        ctx.globalAlpha = Math.max(0.05, 1 - rad / (Math.max(w, h) * 0.6));
+                        ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
+                    visualizerParticles.forEach(p => {
+                        p.x = (p.x + p.vx + 1) % 1;
+                        p.y = (p.y + p.vy + 1) % 1;
+                        ctx.fillStyle = colors[p.hue];
+                        ctx.beginPath();
+                        ctx.arc(p.x * w, p.y * h, 2.2 * p.z * beat, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                } else {
+                    // 3: Hiperespacio Estelar
+                    const cx = w / 2, cy = h / 2;
+                    visualizerParticles.forEach(p => {
+                        p.z -= 0.014 * (0.7 + beat * 0.8);
+                        if (p.z <= 0.08) {
+                            p.x = Math.random() - 0.5;
+                            p.y = Math.random() - 0.5;
+                            p.z = 1.6;
+                        }
+                        const sx = cx + (p.x / p.z) * w * 0.5;
+                        const sy = cy + (p.y / p.z) * h * 0.5;
+                        const rad = Math.max(1, (1.7 - p.z) * 2.8);
+                        ctx.fillStyle = colors[p.hue];
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                visualizerRafId = requestAnimationFrame(draw);
+            };
+            visualizerRafId = requestAnimationFrame(draw);
+        }
+
+        function stopVisualizerCanvas() {
+            if (visualizerRafId) {
+                cancelAnimationFrame(visualizerRafId);
+                visualizerRafId = null;
+            }
+            clearInterval(visualizerRotateTimer);
+        }
+
+        function isKaraokeTitle(title) {
+            return /(karaoke|pista|instrumental|con letra|sing along|canta)/i.test(title || '');
+        }
+
+        /**
+         * BÚSQUEDA UNIFICADA EN YOUTUBE (APK NATIVO -> API v3 -> PIPED/INVIDIOUS)
+         */
+        async function fetchYouTubeTracks(rawQuery, limit = 12) {
+            let results = [];
+
+            if (IS_NATIVE_APK && window.AndroidBridge.searchYouTube) {
+                results = await searchNativeYouTube(rawQuery);
+            }
+
+            if (results.length === 0 && appState.brand.ytApiKey) {
+                try {
+                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${limit}&q=${encodeURIComponent(rawQuery)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
+                    const res = await fetch(apiUrl);
+                    if (res.ok) {
+                        const data = await res.json();
+                        results = (data.items || []).map(item => ({
+                            id: item.id.videoId,
+                            title: decodeHtmlEntities(item.snippet.title),
+                            channel: item.snippet.channelTitle,
+                            category: 'YouTube'
+                        }));
+                    }
+                } catch (err) {}
+            }
+
+            if (results.length === 0) {
+                const publicEndpoints = [
+                    `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(rawQuery)}&filter=videos`,
+                    `https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(rawQuery)}&type=video`
+                ];
+
+                for (const url of publicEndpoints) {
+                    try {
+                        const ctrl = new AbortController();
+                        const timer = setTimeout(() => ctrl.abort(), 3500);
+                        const resp = await fetch(url, { signal: ctrl.signal });
+                        clearTimeout(timer);
+                        if (!resp.ok) continue;
+
+                        const data = await resp.json();
+                        if (Array.isArray(data.items)) {
+                            results = data.items
+                                .filter(i => i.url && i.url.includes('v='))
+                                .slice(0, limit)
+                                .map(i => ({
+                                    id: i.url.split('v=')[1].substring(0, 11),
+                                    title: i.title,
+                                    channel: i.uploaderName || 'YouTube',
+                                    category: 'YouTube'
+                                }));
+                        } else if (Array.isArray(data)) {
+                            results = data
+                                .filter(i => i.videoId)
+                                .slice(0, limit)
+                                .map(i => ({
+                                    id: i.videoId,
+                                    title: i.title,
+                                    channel: i.author || 'YouTube',
+                                    category: 'YouTube'
+                                }));
+                        }
+                        if (results.length > 0) break;
+                    } catch (e) {}
+                }
+            }
+
+            return results.slice(0, limit);
+        }
+
+        /**
+         * TENDENCIAS EN VIVO (CANCIONES INDIVIDUALES DEL MOMENTO, NO SOLO MIXES)
+         */
+        async function refreshLiveTrends() {
+            const btnIcon = document.getElementById('trends-refresh-icon');
+            if (btnIcon) btnIcon.classList.add('fa-spin');
+            showSingleToast('Buscando canciones en tendencia ahora...', 'info');
+
+            const year = new Date().getFullYear();
+            const queries = [
+                `musica nueva panama ${year} video oficial`,
+                `reggaeton salsa merengue estreno ${year} video oficial`
+            ];
+
+            let collected = [];
+            for (const q of queries) {
+                const found = await fetchYouTubeTracks(q, 8);
+                collected.push(...found);
+            }
+
+            // Filtrar para priorizar canciones individuales (evitar mixes largos de 1 hora en tendencias)
+            const seen = new Set();
+            const filtered = [];
+            for (const item of collected) {
+                if (!item.id || seen.has(item.id)) continue;
+                const lower = (item.title || '').toLowerCase();
+                if (lower.includes('1 hora') || lower.includes('2 horas') || lower.includes('megamix')) continue;
+                seen.add(item.id);
+                filtered.push({ ...item, category: '🔥 Tendencias Hoy' });
+            }
+
+            if (btnIcon) btnIcon.classList.remove('fa-spin');
+
+            if (filtered.length > 0) {
+                appState.liveTrends = filtered.slice(0, 12);
+                renderCategoryContent('tendencias');
+                showSingleToast(`Tendencias actualizadas (${appState.liveTrends.length} canciones en vivo)`, 'success');
+            } else {
+                showSingleToast('Mostrando tendencias verificadas (conecta API o usa el APK para en vivo)', 'info');
+            }
+        }
+
+        /**
+         * SUGERENCIAS DE CANCIONES PARECIDAS A LA ACTUAL + AUTO-DJ
+         */
+        function toggleAutoAddSimilar() {
+            appState.autoAddSimilar = !appState.autoAddSimilar;
+            const btn = document.getElementById('btn-auto-similar');
+            if (appState.autoAddSimilar) {
+                btn.className = 'px-2.5 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] flex items-center gap-1.5 transition';
+                showSingleToast('Auto-DJ activado: agregará canciones parecidas al final de tu cola', 'success');
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5 transition';
+                showSingleToast('Auto-DJ desactivado', 'info');
+            }
+        }
+
+        function buildSimilarQueryFromTrack(track) {
+            if (!track) return appState.karaokeMode ? 'exitos latinos karaoke letra' : 'musica latina fiesta video oficial';
+            const cleanTitle = (track.title || '')
+                .replace(/\(.*?\)|\[.*?\]|🔥|🇵🇦|💃|🎤|official video|video oficial|lyrics|letra|hd|4k/gi, '')
+                .trim();
+            const artistPart = cleanTitle.includes('-') ? cleanTitle.split('-')[0].trim() : (track.channel || cleanTitle.split(' ').slice(0, 3).join(' '));
+            const base = artistPart.length >= 3 ? artistPart : cleanTitle.split(' ').slice(0, 4).join(' ');
+            if (appState.karaokeMode || isKaraokeTitle(track.title)) {
+                return `${base} karaoke letra`;
+            }
+            return `${base} exitos canciones`;
+        }
+
+        function getLocalSimilarFallback(track) {
+            const all = Object.values(MUSIC_CATALOG).flat();
+            const curId = track ? track.id : '';
+            const curCat = track ? (track.category || '') : '';
+            const wantKaraoke = appState.karaokeMode || (track && isKaraokeTitle(track.title));
+
+            let pool = wantKaraoke
+                ? [...MUSIC_CATALOG.karaoke]
+                : all.filter(t => t.id !== curId && (t.category === curCat || curCat === ''));
+
+            if (pool.length < 5) {
+                pool = [...pool, ...all.filter(t => t.id !== curId && !pool.some(p => p.id === t.id))];
+            }
+            return pool.slice(0, 8);
+        }
+
+        async function loadSimilarTracks(track, forceRefresh = false) {
+            if (!track) return;
+            if (!forceRefresh && lastSimilarTrackId === track.id && appState.similarTracks.length > 0) return;
+            lastSimilarTrackId = track.id;
+
+            const subtitle = document.getElementById('similar-subtitle');
+            const listEl = document.getElementById('similar-tracks-list');
+            const refreshIcon = document.getElementById('similar-refresh-icon');
+
+            if (subtitle) {
+                subtitle.textContent = appState.karaokeMode
+                    ? `Karaoke parecido a: ${track.title}`
+                    : `Parecidas a: ${track.title}`;
+            }
+
+            // Mostrar inmediatamente sugerencias locales mientras consulta YouTube en vivo
+            const localSeed = getLocalSimilarFallback(track);
+            appState.similarTracks = localSeed;
+            renderSimilarTracksUI(localSeed);
+
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            try {
+                const query = buildSimilarQueryFromTrack(track);
+                let live = await fetchYouTubeTracks(query, 10);
+                if (appState.karaokeMode) {
+                    const onlyK = live.filter(t => isKaraokeTitle(t.title));
+                    if (onlyK.length > 0) live = onlyK;
+                }
+                const cleaned = live
+                    .filter(t => t.id && t.id !== track.id)
+                    .map(t => ({ ...t, category: appState.karaokeMode ? '🎤 Karaoke Similar' : '✨ Sugerida' }));
+
+                if (cleaned.length > 0) {
+                    appState.similarTracks = cleaned.slice(0, 10);
+                    renderSimilarTracksUI(appState.similarTracks);
+                }
+            } catch (e) {}
+            if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+        }
+
+        function renderSimilarTracksUI(items) {
+            const listEl = document.getElementById('similar-tracks-list');
+            if (!listEl) return;
+            if (!items || items.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-zinc-500 py-3">Sin sugerencias disponibles.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = items.map(track => {
+                const encoded = encodeURIComponent(JSON.stringify(track));
+                return `
+                    <div class="w-52 sm:w-56 shrink-0 bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-xl overflow-hidden flex flex-col transition">
+                        <div onclick="playTrackEncoded('${encoded}')" class="relative aspect-video bg-black cursor-pointer overflow-hidden">
+                            <img
+                                src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg"
+                                alt="${track.title.replace(/"/g, '&quot;')}"
+                                onerror="this.src='https://placehold.co/320x180/0f131c/00f0ff?text=KEILER'"
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-black/25 flex items-center justify-center opacity-0 hover:opacity-100 transition">
+                                <span class="w-9 h-9 rounded-full brand-bg text-zinc-950 flex items-center justify-center"><i class="fa-solid fa-play ml-0.5 text-xs"></i></span>
+                            </div>
+                        </div>
+                        <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                            <div class="min-w-0">
+                                <div onclick="playTrackEncoded('${encoded}')" class="text-[11px] font-bold text-white line-clamp-2 cursor-pointer leading-snug hover:brand-text">
+                                    ${track.title}
+                                </div>
+                                <div class="text-[10px] text-zinc-400 truncate mt-0.5">${track.channel || 'YouTube'}</div>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button onclick="playTrackEncoded('${encoded}')" class="flex-1 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] hover:brightness-110 transition">
+                                    ▶ Poner
+                                </button>
+                                <button onclick="enqueueTrackEncoded('${encoded}')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[10px] transition">
+                                    + Cola
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
          * SINCRONIZACIÓN EN LA NUBE CON FIREBASE REALTIME DATABASE
          */
         function parseFirebaseInput(raw) {
@@ -1063,16 +1762,29 @@
         function updateCloudStatusUI(connected, labelText) {
             cloudConnected = connected;
             const dot = document.getElementById('cloud-status-dot');
+            const remoteDot = document.getElementById('remote-status-dot');
             const footer = document.getElementById('cloud-footer-status');
             const banner = document.getElementById('cloud-connected-banner');
             const roomLabel = document.getElementById('cloud-connected-room');
             const manual = document.getElementById('cloud-manual-actions');
 
             if (dot) dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-zinc-500';
+            if (remoteDot) {
+                remoteDot.className = connected
+                    ? (appState.remoteRole === 'controller' ? 'w-2 h-2 rounded-full bg-cyan-400 animate-ping' : 'w-2 h-2 rounded-full bg-emerald-400')
+                    : 'w-2 h-2 rounded-full bg-zinc-500';
+            }
             if (footer) {
                 footer.textContent = connected ? `☁️ Nube: ${cloudConfig?.room || 'Conectado'}` : (labelText || 'Guardado local');
                 footer.className = connected ? 'text-emerald-400 font-semibold ml-auto truncate max-w-[170px]' : 'text-zinc-500 ml-auto';
             }
+            if (banner) banner.classList.toggle('hidden', !connected);
+            if (manual) manual.classList.toggle('hidden', !connected);
+            if (roomLabel && connected && cloudConfig) {
+                roomLabel.textContent = `Cuenta: ${cloudConfig.room} • ${cloudConfig.fbConfig.databaseURL}`;
+            }
+            updateRemoteModalVisibility();
+        }
             if (banner) banner.classList.toggle('hidden', !connected);
             if (manual) manual.classList.toggle('hidden', !connected);
             if (roomLabel && connected && cloudConfig) {
@@ -1128,6 +1840,9 @@
                 }, () => {
                     updateCloudStatusUI(false, 'Error permisos Firebase');
                 });
+
+                // Configurar canales en tiempo real para el Control Remoto
+                setupRemoteChannels(db, `${roomKey}${passKey}`);
 
                 updateCloudStatusUI(true);
                 if (isManualConnect) {
@@ -1253,10 +1968,302 @@
         }
 
         async function disconnectFirebase() {
+            if (fbCmdRef) { try { fbCmdRef.off(); } catch (e) {} fbCmdRef = null; }
+            if (fbRemoteStateRef) { try { fbRemoteStateRef.off(); } catch (e) {} fbRemoteStateRef = null; }
             if (fbRef) {
                 try { fbRef.off(); } catch (e) {}
                 fbRef = null;
             }
+            if (fbApp) {
+                try { await fbApp.delete(); } catch (e) {}
+                fbApp = null;
+            }
+            cloudConfig = null;
+            appState.remoteRole = 'player';
+            try { localStorage.removeItem('keiler_pro_firebase_v1'); } catch (e) {}
+            updateCloudStatusUI(false, 'Guardado local');
+            showSingleToast('Desconectado de Firebase', 'info');
+        }
+
+        /**
+         * CONTROL REMOTO EN TIEMPO REAL VIA FIREBASE
+         */
+        function setupRemoteChannels(db, roomPath) {
+            if (fbCmdRef) { try { fbCmdRef.off(); } catch (e) {} }
+            if (fbRemoteStateRef) { try { fbRemoteStateRef.off(); } catch (e) {} }
+
+            fbCmdRef = db.ref(`keiler_event_remote/${roomPath}/cmd`);
+            fbRemoteStateRef = db.ref(`keiler_event_remote/${roomPath}/state`);
+
+            const startTs = Date.now();
+            fbCmdRef.on('value', (snap) => {
+                const cmd = snap.val();
+                if (!cmd || !cmd.id || cmd.from === DEVICE_ID) return;
+                if (cmd.id === lastProcessedCmdId || (cmd.ts && cmd.ts < startTs - 4000)) return;
+                if (appState.remoteRole !== 'player') return;
+                lastProcessedCmdId = cmd.id;
+                executeIncomingRemoteCommand(cmd);
+            });
+
+            fbRemoteStateRef.on('value', (snap) => {
+                const st = snap.val();
+                if (!st) return;
+                remoteLiveState = st;
+                if (appState.remoteRole === 'controller') {
+                    renderRemoteControllerState(st);
+                }
+            });
+
+            if (appState.remoteRole === 'player') {
+                scheduleRemoteStatePublish();
+            }
+        }
+
+        function scheduleRemoteStatePublish() {
+            if (!cloudConnected || !fbRemoteStateRef || appState.remoteRole !== 'player') return;
+            clearTimeout(remoteStatePushTimer);
+            remoteStatePushTimer = setTimeout(() => {
+                try {
+                    const cur = currentTrack();
+                    const curtainOpen = !document.getElementById('curtain-screen').classList.contains('hidden');
+                    fbRemoteStateRef.set({
+                        track: cur ? { id: cur.id, title: cur.title, channel: cur.channel || 'YouTube' } : null,
+                        isPlaying: !!appState.isPlaying,
+                        curtainOpen,
+                        audioOnlyMode: !!appState.audioOnlyMode,
+                        karaokeMode: !!appState.karaokeMode,
+                        currentIndex: appState.currentIndex,
+                        queue: appState.queue.slice(0, 25).map(q => ({ id: q.id, title: q.title, channel: q.channel || '' })),
+                        updatedAt: Date.now(),
+                        from: DEVICE_ID
+                    });
+                } catch (e) {}
+            }, 250);
+        }
+
+        function executeIncomingRemoteCommand(cmd) {
+            switch (cmd.action) {
+                case 'togglePlay':
+                    togglePlay();
+                    break;
+                case 'next':
+                    playNext();
+                    break;
+                case 'prev':
+                    playPrev();
+                    break;
+                case 'toggleCurtain': {
+                    const isHidden = document.getElementById('curtain-screen').classList.contains('hidden');
+                    toggleCurtain(isHidden);
+                    break;
+                }
+                case 'toggleVisualizer':
+                    toggleAudioOnlyMode();
+                    break;
+                case 'toggleKaraoke':
+                    toggleKaraokeMode();
+                    break;
+                case 'playIndex':
+                    if (typeof cmd.index === 'number') playIndex(cmd.index);
+                    break;
+                case 'playTrack':
+                    if (cmd.track && cmd.track.id) {
+                        appState.queue.push(cmd.track);
+                        saveQueue();
+                        playIndex(appState.queue.length - 1);
+                        showSingleToast(`📱 Remoto puso: ${cmd.track.title}`, 'success');
+                    }
+                    break;
+                case 'enqueueTrack':
+                    if (cmd.track && cmd.track.id) {
+                        appState.queue.push(cmd.track);
+                        saveQueue();
+                        renderQueue();
+                        showSingleToast(`📱 Remoto agregó a cola: ${cmd.track.title}`, 'info');
+                    }
+                    break;
+            }
+            scheduleRemoteStatePublish();
+        }
+
+        function sendRemoteCmd(action, extra = {}) {
+            if (!cloudConnected || !fbCmdRef) {
+                showSingleToast('Conecta Firebase primero en ☁️ Nube', 'warn');
+                return;
+            }
+            fbCmdRef.set({
+                id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                action,
+                ...extra,
+                from: DEVICE_ID,
+                ts: Date.now()
+            }).then(() => {
+                if (action === 'playTrack') showSingleToast('Enviado a sonar en cabina', 'success');
+                else if (action === 'enqueueTrack') showSingleToast('Agregado a la cola de cabina', 'info');
+            }).catch(() => {
+                showSingleToast('Error enviando orden remota', 'warn');
+            });
+        }
+
+        function openRemoteModal() {
+            setNativePlayerCollapsed(true);
+            updateRemoteModalVisibility();
+            const modal = document.getElementById('remote-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRemoteModal() {
+            const modal = document.getElementById('remote-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
+        }
+
+        function updateRemoteModalVisibility() {
+            const noCloud = document.getElementById('remote-no-cloud-box');
+            const connectedBox = document.getElementById('remote-connected-box');
+            const roomBadge = document.getElementById('remote-room-name-badge');
+            if (!noCloud || !connectedBox) return;
+
+            noCloud.classList.toggle('hidden', cloudConnected);
+            connectedBox.classList.toggle('hidden', !cloudConnected);
+            if (roomBadge && cloudConfig) roomBadge.textContent = cloudConfig.room;
+
+            setRemoteRoleUI(appState.remoteRole);
+            if (appState.remoteRole === 'controller' && remoteLiveState) {
+                renderRemoteControllerState(remoteLiveState);
+            }
+        }
+
+        function setRemoteRole(role) {
+            appState.remoteRole = role === 'controller' ? 'controller' : 'player';
+            setRemoteRoleUI(appState.remoteRole);
+            updateCloudStatusUI(cloudConnected);
+
+            if (appState.remoteRole === 'controller') {
+                // Si este teléfono pasa a ser mando remoto, pausar su reproductor local para que no suene doble
+                if (appState.isPlaying) togglePlay();
+                if (remoteLiveState) renderRemoteControllerState(remoteLiveState);
+                showSingleToast('📱 Modo Mando Remoto activo', 'success');
+            } else {
+                scheduleRemoteStatePublish();
+                showSingleToast('📺 Modo Cabina (Receptor) activo', 'info');
+            }
+        }
+
+        function setRemoteRoleUI(role) {
+            const btnPlayer = document.getElementById('btn-role-player');
+            const btnCtrl = document.getElementById('btn-role-controller');
+            const viewPlayer = document.getElementById('remote-role-player-view');
+            const viewCtrl = document.getElementById('remote-role-controller-view');
+            const headerBtn = document.getElementById('btn-remote-header');
+
+            if (!btnPlayer || !btnCtrl) return;
+            if (role === 'controller') {
+                btnCtrl.className = 'py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5';
+                btnPlayer.className = 'py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5';
+                viewPlayer.classList.add('hidden');
+                viewCtrl.classList.remove('hidden');
+                if (headerBtn) headerBtn.classList.add('remote-active-btn');
+            } else {
+                btnPlayer.className = 'py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5';
+                btnCtrl.className = 'py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5';
+                viewCtrl.classList.add('hidden');
+                viewPlayer.classList.remove('hidden');
+                if (headerBtn) headerBtn.classList.remove('remote-active-btn');
+            }
+        }
+
+        function renderRemoteControllerState(st) {
+            const thumb = document.getElementById('remote-now-thumb');
+            const title = document.getElementById('remote-now-title');
+            const channel = document.getElementById('remote-now-channel');
+            const livePill = document.getElementById('remote-live-pill');
+            const playIcon = document.getElementById('remote-play-icon');
+            const playLabel = document.getElementById('remote-play-label');
+            const karaokeHint = document.getElementById('remote-karaoke-hint');
+
+            if (st.track && st.track.id) {
+                if (thumb) thumb.src = `https://i.ytimg.com/vi/${st.track.id}/mqdefault.jpg`;
+                if (title) title.textContent = st.track.title || 'Sin título';
+                if (channel) channel.textContent = st.track.channel || 'Cabina Principal';
+            }
+            if (livePill) {
+                livePill.textContent = st.isPlaying ? 'Sonando' : 'En Pausa';
+                livePill.className = st.isPlaying
+                    ? 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold uppercase'
+                    : 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold uppercase';
+            }
+            if (playIcon) playIcon.className = st.isPlaying ? 'fa-solid fa-pause text-base' : 'fa-solid fa-play text-base';
+            if (playLabel) playLabel.textContent = st.isPlaying ? 'Pausar' : 'Reproducir';
+            if (karaokeHint) karaokeHint.classList.toggle('hidden', !st.karaokeMode);
+
+            const qList = document.getElementById('remote-queue-list');
+            const qCount = document.getElementById('remote-queue-count');
+            const items = Array.isArray(st.queue) ? st.queue : [];
+            if (qCount) qCount.textContent = `${items.length} pistas`;
+            if (qList) {
+                qList.innerHTML = items.length === 0
+                    ? `<div class="text-[11px] text-zinc-500 py-2 text-center">Cola vacía en cabina.</div>`
+                    : items.map((t, i) => `
+                        <button onclick="sendRemoteCmd('playIndex', { index: ${i} })" class="w-full p-2 rounded-xl text-left flex items-center gap-2 transition border ${i === st.currentIndex ? 'brand-soft brand-border/60' : 'bg-[#121724] border-white/5 hover:bg-white/10'}">
+                            <span class="text-[10px] font-bold ${i === st.currentIndex ? 'brand-text' : 'text-zinc-500'} w-5 shrink-0">${i + 1}.</span>
+                            <span class="text-[11px] font-semibold truncate flex-1 ${i === st.currentIndex ? 'brand-text' : 'text-zinc-200'}">${t.title}</span>
+                            <i class="fa-solid fa-play text-[9px] text-zinc-400"></i>
+                        </button>
+                    `).join('');
+            }
+        }
+
+        async function handleRemoteSearchSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('remote-search-input');
+            const container = document.getElementById('remote-search-results');
+            const q = input.value.trim();
+            if (!q || !container) return;
+
+            const directId = extractYouTubeId(q);
+            container.innerHTML = `<div class="text-center py-3 text-[11px] text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin brand-text mr-1.5"></i>Buscando...</div>`;
+
+            let results = [];
+            if (directId) {
+                results = [await fetchNoEmbedTrack(directId)];
+            } else {
+                const wantK = !!(remoteLiveState && remoteLiveState.karaokeMode);
+                const effQ = wantK && !/karaoke/i.test(q) ? `${q} karaoke letra` : q;
+                results = await fetchYouTubeTracks(effQ, 8);
+                if (wantK) {
+                    const onlyK = results.filter(r => isKaraokeTitle(r.title));
+                    if (onlyK.length > 0) results = onlyK;
+                }
+            }
+
+            if (results.length === 0) {
+                container.innerHTML = `<div class="text-center py-3 text-[11px] text-zinc-500">No se encontraron resultados.</div>`;
+                return;
+            }
+
+            container.innerHTML = results.map(t => {
+                const enc = encodeURIComponent(JSON.stringify(t));
+                return `
+                    <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
+                        <img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" class="w-12 h-8 rounded-lg object-cover shrink-0" alt="">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[11px] font-bold text-white truncate">${t.title}</div>
+                            <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}</div>
+                        </div>
+                        <button onclick="sendRemoteTrackEncoded('playTrack', '${enc}')" class="px-2.5 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">▶</button>
+                        <button onclick="sendRemoteTrackEncoded('enqueueTrack', '${enc}')" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] shrink-0">+Cola</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function sendRemoteTrackEncoded(action, enc) {
+            const track = JSON.parse(decodeURIComponent(enc));
+            sendRemoteCmd(action, { track });
+        }
             if (fbApp) {
                 try { await fbApp.delete(); } catch (e) {}
                 fbApp = null;
@@ -1290,7 +2297,7 @@
 
         function initYouTubeIframeAPI() {
             if (IS_NATIVE_APK) return;
-            const firstId = appState.queue[0] ? appState.queue[0].id : 'C0w0f8DJbeE';
+            const firstId = appState.queue[0] ? appState.queue[0].id : 'qXOV5lNU8wM';
             const iframe = document.getElementById('yt-player-frame');
             if (iframe) iframe.src = buildEmbedUrl(firstId, true);
             const tag = document.createElement('script');
@@ -1338,6 +2345,7 @@
                 playNext();
             }
             renderQueue();
+            scheduleRemoteStatePublish();
         }
 
         function handlePlayerError(event) {
@@ -1428,14 +2436,33 @@
             appState.currentIndex = idx;
             const track = appState.queue[idx];
             addTrackToHistory(track);
+            loadSimilarTracks(track, false);
+            evaluateSmartVisualizerForTrack(track);
 
             if (IS_NATIVE_APK) {
                 setNativePlayerCollapsed(false);
                 window.AndroidBridge.loadVideo(track.id, track.title);
                 updateNowPlayingUI();
                 renderQueue();
+                scheduleRemoteStatePublish();
                 return;
             }
+
+            if (usingDirectFallback) {
+                const iframe = document.getElementById('yt-player-frame');
+                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
+            } else if (playerReady && player && player.loadVideoById) {
+                player.loadVideoById(track.id);
+                try { player.unMute(); player.setVolume(100); } catch (e) {}
+                configureIframeAttributes(player.getIframe());
+            } else {
+                const iframe = document.getElementById('yt-player-frame');
+                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
+            }
+            updateNowPlayingUI();
+            renderQueue();
+            scheduleRemoteStatePublish();
+        }
 
             if (usingDirectFallback) {
                 const iframe = document.getElementById('yt-player-frame');
@@ -1462,6 +2489,13 @@
             }
             if (appState.currentIndex < appState.queue.length - 1) {
                 playIndex(appState.currentIndex + 1);
+            } else if (appState.autoAddSimilar && appState.similarTracks.length > 0) {
+                // Auto-DJ: añade la primera sugerencia parecida que no esté ya en la cola
+                const nextSimilar = appState.similarTracks.find(s => !appState.queue.some(q => q.id === s.id)) || appState.similarTracks[0];
+                appState.queue.push(nextSimilar);
+                saveQueue();
+                playIndex(appState.queue.length - 1);
+                showSingleToast(`Auto-DJ agregó: ${nextSimilar.title}`, 'info');
             } else if (appState.repeat) {
                 playIndex(0);
             }
@@ -1482,7 +2516,7 @@
             document.getElementById('audio-mode-track').textContent = t.title;
         }
 
-        // Buscador estilo YouTube + Autocompletado + Búsqueda Nativa en APK
+        // Buscador estilo YouTube + Autocompletado + Modo Karaoke + Búsqueda Nativa en APK
         function handleSearchInput(val) {
             const clearBtn = document.getElementById('btn-clear-search');
             if (val.trim().length > 0) {
@@ -1495,7 +2529,8 @@
 
             clearTimeout(autocompleteTimer);
             autocompleteTimer = setTimeout(() => {
-                fetchYouTubeSuggestionsJSONP(val.trim());
+                const q = appState.karaokeMode && !/karaoke/i.test(val) ? `${val.trim()} karaoke` : val.trim();
+                fetchYouTubeSuggestionsJSONP(q);
             }, 180);
         }
 
@@ -1509,7 +2544,10 @@
 
         function showSuggestionsIfText() {
             const val = document.getElementById('yt-search-input').value.trim();
-            if (val.length > 0) fetchYouTubeSuggestionsJSONP(val);
+            if (val.length > 0) {
+                const q = appState.karaokeMode && !/karaoke/i.test(val) ? `${val} karaoke` : val;
+                fetchYouTubeSuggestionsJSONP(q);
+            }
         }
 
         function fetchYouTubeSuggestionsJSONP(query) {
@@ -1541,7 +2579,7 @@
                 const escaped = String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 return `
                     <button type="button" onclick="selectSuggestion('${escaped}')" class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm text-zinc-200 hover:bg-white/10 flex items-center gap-2.5 transition border-b border-white/5 last:border-0">
-                        <i class="fa-solid fa-magnifying-glass text-zinc-500 text-xs shrink-0"></i>
+                        <i class="fa-solid ${appState.karaokeMode ? 'fa-microphone-lines text-pink-400' : 'fa-magnifying-glass text-zinc-500'} text-xs shrink-0"></i>
                         <span class="truncate font-medium">${text}</span>
                     </button>
                 `;
@@ -1624,11 +2662,17 @@
             const grid = document.getElementById('search-results-grid');
             const fallbackBanner = document.getElementById('search-fallback-banner');
 
-            document.getElementById('search-term-label').textContent = `"${query}"`;
+            const directId = extractYouTubeId(query);
+            const effectiveQuery = (!directId && appState.karaokeMode && !/karaoke/i.test(query))
+                ? `${query} karaoke letra`
+                : query;
+
+            document.getElementById('search-term-label').textContent = appState.karaokeMode && !directId
+                ? `🎤 "${effectiveQuery}"`
+                : `"${query}"`;
             section.classList.remove('hidden');
             fallbackBanner.classList.add('hidden');
 
-            const directId = extractYouTubeId(query);
             if (directId) {
                 const track = await fetchNoEmbedTrack(directId);
                 renderSearchGrid([track]);
@@ -1638,83 +2682,30 @@
             grid.innerHTML = `
                 <div class="col-span-full py-7 flex flex-col items-center justify-center text-zinc-400 gap-2">
                     <i class="fa-solid fa-circle-notch fa-spin text-2xl brand-text"></i>
-                    <span class="text-xs">Buscando "${query}" directamente en YouTube...</span>
+                    <span class="text-xs">${appState.karaokeMode ? 'Buscando solo versiones Karaoke con letra...' : `Buscando "${query}" directamente en YouTube...`}</span>
                 </div>
             `;
 
-            let results = [];
+            let results = await fetchYouTubeTracks(effectiveQuery, 15);
 
-            if (IS_NATIVE_APK && window.AndroidBridge.searchYouTube) {
-                results = await searchNativeYouTube(query);
-            }
-
-            if (results.length === 0 && appState.brand.ytApiKey) {
-                try {
-                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(query)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
-                    const res = await fetch(apiUrl);
-                    if (res.ok) {
-                        const data = await res.json();
-                        results = (data.items || []).map(item => ({
-                            id: item.id.videoId,
-                            title: decodeHtmlEntities(item.snippet.title),
-                            channel: item.snippet.channelTitle,
-                            category: 'YouTube'
-                        }));
-                    }
-                } catch (err) {}
-            }
-
-            if (results.length === 0) {
-                const publicEndpoints = [
-                    `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
-                    `https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(query)}&type=video`
-                ];
-
-                for (const url of publicEndpoints) {
-                    try {
-                        const ctrl = new AbortController();
-                        const timer = setTimeout(() => ctrl.abort(), 3500);
-                        const resp = await fetch(url, { signal: ctrl.signal });
-                        clearTimeout(timer);
-                        if (!resp.ok) continue;
-
-                        const data = await resp.json();
-                        if (Array.isArray(data.items)) {
-                            results = data.items
-                                .filter(i => i.url && i.url.includes('v='))
-                                .slice(0, 12)
-                                .map(i => ({
-                                    id: i.url.split('v=')[1].substring(0, 11),
-                                    title: i.title,
-                                    channel: i.uploaderName || 'YouTube',
-                                    category: 'YouTube'
-                                }));
-                        } else if (Array.isArray(data)) {
-                            results = data
-                                .filter(i => i.videoId)
-                                .slice(0, 12)
-                                .map(i => ({
-                                    id: i.videoId,
-                                    title: i.title,
-                                    channel: i.author || 'YouTube',
-                                    category: 'YouTube'
-                                }));
-                        }
-                        if (results.length > 0) break;
-                    } catch (e) {}
+            // Si el Modo Karaoke está activo, filtrar estrictamente pistas Karaoke
+            if (appState.karaokeMode && results.length > 0) {
+                const karaokeOnly = results.filter(r => isKaraokeTitle(r.title));
+                if (karaokeOnly.length > 0) {
+                    results = karaokeOnly.map(r => ({ ...r, category: '🎤 Karaoke' }));
                 }
             }
 
             if (results.length === 0) {
                 if (!IS_NATIVE_APK) fallbackBanner.classList.remove('hidden');
-                const allLocal = Object.values(MUSIC_CATALOG).flat();
+                const pool = appState.karaokeMode ? MUSIC_CATALOG.karaoke : Object.values(MUSIC_CATALOG).flat();
                 const words = query.toLowerCase().split(/\s+/).filter(Boolean);
                 const unique = new Map();
-                allLocal.forEach(t => {
+                pool.forEach(t => {
                     const hay = `${t.title} ${t.channel} ${t.category}`.toLowerCase();
                     if (words.some(w => hay.includes(w))) unique.set(t.id, t);
                 });
-                if (unique.size === 0) allLocal.slice(0, 6).forEach(t => unique.set(t.id, t));
+                if (unique.size === 0) pool.slice(0, 6).forEach(t => unique.set(t.id, t));
                 results = Array.from(unique.values());
             }
 
@@ -1737,13 +2728,16 @@
 
         function resetHomeView() {
             closeSearchResults();
-            selectCategory('panama');
+            selectCategory('tendencias');
         }
 
         function renderVideoCardHTML(track) {
             const encoded = encodeURIComponent(JSON.stringify(track));
             const durationBadge = track.duration
                 ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white">${track.duration}</span>`
+                : '';
+            const karaokeBadge = isKaraokeTitle(track.title)
+                ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-pink-600/90 text-[9px] font-extrabold text-white uppercase tracking-wider">🎤 Karaoke</span>`
                 : '';
 
             return `
@@ -1755,6 +2749,7 @@
                             onerror="this.src='https://placehold.co/480x360/0f131c/00f0ff?text=DIVERSIONES+KEILER'"
                             class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         >
+                        ${karaokeBadge}
                         ${durationBadge}
                         <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                             <div class="w-11 h-11 rounded-full brand-bg text-zinc-950 flex items-center justify-center shadow-lg">
@@ -1830,8 +2825,52 @@
             showSingleToast(`Historial cargado (${appState.queue.length} canciones)`, 'success');
         }
 
+        function quickSearchKaraokeGenre(term) {
+            if (!appState.karaokeMode) toggleKaraokeMode();
+            document.getElementById('yt-search-input').value = term;
+            executeSearch(term);
+        }
+
         function renderCategoryContent(catKey) {
             const container = document.getElementById('category-content-area');
+
+            if (catKey === 'tendencias') {
+                const tracks = appState.liveTrends.length > 0 ? appState.liveTrends : MUSIC_CATALOG.tendencias;
+                container.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
+                        <div class="text-xs text-zinc-300">
+                            <span class="font-bold text-white">Éxitos individuales en tendencia</span> (Panamá & Global)
+                        </div>
+                        <button onclick="refreshLiveTrends()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1.5 transition">
+                            <i id="trends-refresh-icon" class="fa-solid fa-fire text-amber-400"></i>
+                            <span>Actualizar Tendencias en Vivo</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                        ${tracks.map(t => renderVideoCardHTML(t)).join('')}
+                    </div>
+                `;
+                return;
+            }
+
+            if (catKey === 'karaoke') {
+                const tracks = MUSIC_CATALOG.karaoke;
+                container.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button onclick="quickSearchKaraokeGenre('salsa romantica')" class="px-3 py-1.5 rounded-full bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/35 text-[11px] font-bold text-pink-200 transition">🎤 Salsa</button>
+                            <button onclick="quickSearchKaraokeGenre('baladas plancha')" class="px-3 py-1.5 rounded-full bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-[11px] font-bold text-purple-200 transition">🎤 Plancha</button>
+                            <button onclick="quickSearchKaraokeGenre('merengue')" class="px-3 py-1.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/35 text-[11px] font-bold text-cyan-200 transition">🎤 Merengue</button>
+                            <button onclick="quickSearchKaraokeGenre('reggaeton')" class="px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/35 text-[11px] font-bold text-amber-200 transition">🎤 Reggaetón</button>
+                            <button onclick="quickSearchKaraokeGenre('rancheras')" class="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 transition">🎤 Rancheras</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                        ${tracks.map(t => renderVideoCardHTML(t)).join('')}
+                    </div>
+                `;
+                return;
+            }
 
             if (catKey === 'historial') {
                 container.innerHTML = `
@@ -1928,7 +2967,9 @@
         }
 
         function playEntireActiveCategory() {
-            const tracks = MUSIC_CATALOG[appState.activeCategory] || [];
+            const tracks = appState.activeCategory === 'tendencias' && appState.liveTrends.length > 0
+                ? appState.liveTrends
+                : (MUSIC_CATALOG[appState.activeCategory] || []);
             if (tracks.length === 0) return;
             appState.queue = [...tracks];
             saveQueue();
@@ -2088,7 +3129,7 @@
             const modal = document.getElementById('playlist-modal');
             document.getElementById('pl-modal-title').textContent = 'Guardar Cola como Lista';
             document.getElementById('pl-modal-body').innerHTML = `
-                <input id="new-pl-name" type="text" placeholder="Ej: Boda Sábado, Quinceaños, Merengue..." class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
+                <input id="new-pl-name" type="text" placeholder="Ej: Boda Sábado, Quinceaños, Karaoke..." class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none">
                 <p class="text-[11px] text-zinc-400">Se guardarán las <strong>${appState.queue.length} canciones</strong> de la cola actual.</p>
                 <div class="flex justify-end gap-2 pt-2">
                     <button onclick="closePlaylistModal()" class="px-4 py-2 rounded-full bg-white/5 text-xs text-zinc-300">Cancelar</button>
@@ -2248,6 +3289,23 @@
                 curtain.classList.remove('flex');
                 setNativePlayerCollapsed(false);
             }
+            scheduleRemoteStatePublish();
+        }
+
+        function toggleAudioOnlyMode() {
+            const nextState = !appState.audioOnlyMode;
+            visualizerManualOverride = nextState;
+            clearTimeout(visualizerAutoTimer);
+
+            if (IS_NATIVE_APK && window.AndroidBridge.setDjMode) {
+                appState.audioOnlyMode = nextState;
+                window.AndroidBridge.setDjMode(nextState);
+                updateVisualizerButtonUI();
+                scheduleRemoteStatePublish();
+                return;
+            }
+
+            setWebVisualizerActive(nextState);
         }
 
         function toggleAudioOnlyMode() {
@@ -2307,6 +3365,8 @@
             document.getElementById('cfg-kiosk-pin').value = tempBrand.kioskPin || '1234';
             document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
+            document.getElementById('cfg-auto-visualizer').checked = tempBrand.autoVisualizer !== false;
+            document.getElementById('cfg-visualizer-idle').value = String(tempBrand.visualizerIdleSeconds || 8);
             document.getElementById('btn-remove-logo').classList.toggle('hidden', !tempBrand.customLogo);
             document.getElementById('cfg-logo-status').textContent = tempBrand.customLogo ? 'Logo propio guardado' : 'Ecualizador SVG activo';
 
@@ -2352,6 +3412,8 @@
             tempBrand.kioskPin = document.getElementById('cfg-kiosk-pin').value.trim() || '1234';
             tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
+            tempBrand.autoVisualizer = !!document.getElementById('cfg-auto-visualizer').checked;
+            tempBrand.visualizerIdleSeconds = Number(document.getElementById('cfg-visualizer-idle').value) || 8;
 
             appState.brand = { ...tempBrand };
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
@@ -2429,3 +3491,4 @@
     </script>
 </body>
 </html>
+```
