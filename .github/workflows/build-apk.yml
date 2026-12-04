@@ -1,1117 +1,1387 @@
 name: Compilar APK - Diversiones Keiler
-
-on:
-  push:
-    paths:
-      - '.github/workflows/build-apk.yml'
-      - 'logo.png'
-      - 'logo.jpg'
-      - 'logo.jpeg'
-      - 'logo.webp'
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
-
-      - name: Instalar Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Instalar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-
-      - name: Configurar proyecto Android y Gradle
-        run: |
-          mkdir -p app/src/main/java/com/keiler/player app/src/main/assets app/src/main/res/mipmap-xxxhdpi app/src/main/res/values
-          if [ -f index.html ]; then cp index.html app/src/main/assets/index.html; fi
-
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "DiversionesKeiler"
-          include ':app'
-          EOF
-
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.3.2' apply false
-          }
-          EOF
-
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.keiler.player'
-              compileSdk 34
-              defaultConfig {
-                  applicationId "com.keiler.player"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 8
-                  versionName "3.5"
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          EOF
-
-          cat << 'EOF' > app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Diversiones Keiler</string>
-          </resources>
-          EOF
-
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <application
-                  android:label="@string/app_name"
-                  android:icon="@mipmap/ic_launcher"
-                  android:roundIcon="@mipmap/ic_launcher_round"
-                  android:usesCleartextTraffic="true"
-                  android:hardwareAccelerated="true"
-                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-                  <activity
-                      android:name=".MainActivity"
-                      android:label="@string/app_name"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-      - name: Generar icono de la app
-        run: |
-          FOUND_LOGO=$(ls -1 | grep -iE '^logo\.(png|jpg|jpeg|webp)$' | head -n 1 || true)
-          if [ -n "$FOUND_LOGO" ]; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
-          fi
-
-          cat << 'PYEOF' > make_icon.py
-          import os, struct, zlib
-
-          out1 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'
-          out2 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png'
-
-          found = None
-          for fname in os.listdir('.'):
-              if fname.lower() in ('logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp'):
-                  found = fname
-                  break
-
-          if found:
-              from PIL import Image
-              img = Image.open(found).convert('RGBA')
-              side = max(img.size)
-              pad = int(side * 0.12)
-              canvas = Image.new('RGBA', (side + pad * 2, side + pad * 2), (7, 9, 14, 255))
-              canvas.paste(img, (pad + (side - img.width) // 2, pad + (side - img.height) // 2), img)
-              resamp = getattr(Image, 'Resampling', Image).LANCZOS
-              icon = canvas.resize((512, 512), resamp)
-              icon.save(out1, 'PNG')
-              icon.save(out2, 'PNG')
-          else:
-              size = 256
-              raw = bytearray()
-              bars = [
-                  (44, 78, 128, 210, (0, 240, 255, 255)),
-                  (92, 126, 62, 210, (168, 85, 247, 255)),
-                  (140, 174, 96, 210, (0, 240, 255, 255)),
-                  (188, 222, 146, 210, (245, 158, 11, 255)),
-              ]
-              for y in range(size):
-                  raw.append(0)
-                  for x in range(size):
-                      r, g, b, a = 7, 9, 14, 255
-                      if 12 <= x < size - 12 and 12 <= y < size - 12:
-                          if x < 18 or x >= size - 18 or y < 18 or y >= size - 18:
-                              r, g, b = 0, 240, 255
-                      for x0, x1, y0, y1, col in bars:
-                          if x0 <= x <= x1 and y0 <= y <= y1:
-                              r, g, b, a = col
-                              break
-                      raw.extend((r, g, b, a))
-
-              def chunk(tag, data):
-                  return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
-
-              ihdr = struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)
-              png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + chunk(b'IEND', b'')
-              with open(out1, 'wb') as f:
-                  f.write(png)
-              with open(out2, 'wb') as f:
-                  f.write(png)
-          PYEOF
-
-          python3 make_icon.py
-          rm -f make_icon.py
-
-      - name: Generar motor nativo de YouTube v3.5
-        run: |
-          cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
-          package com.keiler.player;
-
-          import android.animation.ObjectAnimator;
-          import android.animation.ValueAnimator;
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.content.res.Configuration;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.os.SystemClock;
-          import android.util.DisplayMetrics;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.ViewGroup;
-          import android.view.WindowManager;
-          import android.webkit.CookieManager;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.ValueCallback;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceError;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.Button;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-
-          import java.io.BufferedReader;
-          import java.io.InputStreamReader;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
-          import java.net.URLEncoder;
-          import java.util.HashSet;
-          import java.util.Iterator;
-
-          public class MainActivity extends Activity {
-              private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
-              private static final int FILE_CHOOSER_REQ = 1001;
-
-              private FrameLayout rootLayout;
-              private FrameLayout playerContainer;
-              private WebView ytWebView;
-              private WebChromeClient ytChromeClient;
-              private WebView uiWebView;
-              private LinearLayout djOverlay;
-              private TextView djBrandTitle;
-              private TextView djTrackTitle;
-              private TextView watermarkText;
-              private Button exitFsBtn;
-              private View customView;
-              private WebChromeClient.CustomViewCallback customViewCallback;
-              private ValueCallback<Uri[]> filePathCallback;
-
-              private final Handler mainHandler = new Handler(Looper.getMainLooper());
-              private Runnable pendingPlayStateTask;
-              private Runnable pendingResizeTask;
-              private boolean playerCollapsed = true;
-              private boolean playerFullscreen = false;
-              private boolean allowFullscreen = false;
-              private boolean loadedFallbackAsset = false;
-              private boolean hasLoadedFirstVideo = false;
-              private boolean isCurrentlyPlaying = false;
-              private int loadGeneration = 0;
-              private int lastRootW = 0;
-              private int lastRootH = 0;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-                  rootLayout = new FrameLayout(this);
-                  rootLayout.setBackgroundColor(Color.parseColor("#07090e"));
-
-                  playerContainer = new FrameLayout(this);
-                  playerContainer.setBackgroundColor(Color.BLACK);
-
-                  ytWebView = new WebView(this);
-                  ytWebView.setBackgroundColor(Color.BLACK);
-                  WebSettings ytS = ytWebView.getSettings();
-                  ytS.setJavaScriptEnabled(true);
-                  ytS.setDomStorageEnabled(true);
-                  ytS.setDatabaseEnabled(true);
-                  ytS.setMediaPlaybackRequiresUserGesture(false);
-                  ytS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  ytS.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
-
-                  CookieManager cm = CookieManager.getInstance();
-                  cm.setAcceptCookie(true);
-                  cm.setAcceptThirdPartyCookies(ytWebView, true);
-
-                  ytWebView.addJavascriptInterface(new PlayerInternalBridge(), "YTPlayerBridge");
-                  ytWebView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public void onPageCommitVisible(WebView view, String url) {
-                          super.onPageCommitVisible(view, url);
-                          if (url != null && url.contains("youtube.com")) {
-                              injectYouTubeCleaner();
-                          }
-                      }
-
-                      @Override
-                      public void onPageFinished(WebView view, String url) {
-                          super.onPageFinished(view, url);
-                          if (url != null && url.contains("youtube.com")) {
-                              injectYouTubeCleaner();
-                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 450);
-                          }
-                      }
-                  });
-
-                  ytChromeClient = new WebChromeClient() {
-                      @Override
-                      public void onShowCustomView(View view, CustomViewCallback callback) {
-                          if (!allowFullscreen) {
-                              if (callback != null) {
-                                  try { callback.onCustomViewHidden(); } catch (Exception ignored) {}
-                              }
-                              applyFullscreenRestrictionInYt();
-                              return;
-                          }
-                          if (customView != null) {
-                              rootLayout.removeView(customView);
-                          }
-                          customView = view;
-                          customViewCallback = callback;
-                          rootLayout.addView(customView, new FrameLayout.LayoutParams(-1, -1));
-                          exitFsBtn.setVisibility(View.VISIBLE);
-                          exitFsBtn.bringToFront();
-                      }
-
-                      @Override
-                      public void onHideCustomView() {
-                          if (customView != null) {
-                              rootLayout.removeView(customView);
-                              customView = null;
-                          }
-                          if (customViewCallback != null) {
-                              try { customViewCallback.onCustomViewHidden(); } catch (Exception ignored) {}
-                              customViewCallback = null;
-                          }
-                          if (!playerFullscreen) {
-                              exitFsBtn.setVisibility(View.GONE);
-                          }
-                          forceAudioResume();
-                      }
-                  };
-                  ytWebView.setWebChromeClient(ytChromeClient);
-                  playerContainer.addView(ytWebView, new FrameLayout.LayoutParams(-1, -1));
-
-                  LinearLayout watermark = new LinearLayout(this);
-                  watermark.setOrientation(LinearLayout.HORIZONTAL);
-                  watermark.setGravity(Gravity.CENTER_VERTICAL);
-                  GradientDrawable wmBg = new GradientDrawable();
-                  wmBg.setColor(Color.parseColor("#9907090e"));
-                  wmBg.setCornerRadius(16);
-                  wmBg.setStroke(1, Color.parseColor("#33ffffff"));
-                  watermark.setBackground(wmBg);
-                  watermark.setPadding(16, 8, 16, 8);
-                  watermark.addView(crearEcualizadorAnimado(10, 18));
-
-                  watermarkText = new TextView(this);
-                  watermarkText.setText("  DIVERSIONES KEILER • EN VIVO");
-                  watermarkText.setTextColor(Color.WHITE);
-                  watermarkText.setTextSize(10);
-                  watermarkText.setTypeface(null, Typeface.BOLD);
-                  watermark.addView(watermarkText);
-
-                  FrameLayout.LayoutParams wmLp = new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  wmLp.gravity = Gravity.TOP | Gravity.START;
-                  wmLp.setMargins(18, 16, 0, 0);
-                  playerContainer.addView(watermark, wmLp);
-
-                  djOverlay = new LinearLayout(this);
-                  djOverlay.setOrientation(LinearLayout.VERTICAL);
-                  djOverlay.setGravity(Gravity.CENTER);
-                  djOverlay.setBackgroundColor(Color.parseColor("#080c16"));
-                  djOverlay.setPadding(24, 16, 24, 16);
-                  djOverlay.setVisibility(View.GONE);
-
-                  djOverlay.addView(crearEcualizadorAnimado(28, 68));
-
-                  djBrandTitle = new TextView(this);
-                  djBrandTitle.setText("DIVERSIONES KEILER");
-                  djBrandTitle.setTextColor(Color.parseColor("#00f0ff"));
-                  djBrandTitle.setTextSize(19);
-                  djBrandTitle.setTypeface(null, Typeface.BOLD);
-                  djBrandTitle.setGravity(Gravity.CENTER);
-                  djBrandTitle.setPadding(0, 14, 0, 4);
-                  djOverlay.addView(djBrandTitle);
-
-                  djTrackTitle = new TextView(this);
-                  djTrackTitle.setText("Visualizador DJ Activo");
-                  djTrackTitle.setTextColor(Color.parseColor("#cbd5e1"));
-                  djTrackTitle.setTextSize(11);
-                  djTrackTitle.setMaxLines(1);
-                  djTrackTitle.setGravity(Gravity.CENTER);
-                  djOverlay.addView(djTrackTitle);
-
-                  Button btnShowVid = new Button(this);
-                  btnShowVid.setText("Mostrar Video");
-                  btnShowVid.setTextSize(10);
-                  btnShowVid.setAllCaps(false);
-                  btnShowVid.setTextColor(Color.WHITE);
-                  GradientDrawable svBg = new GradientDrawable();
-                  svBg.setColor(Color.parseColor("#26ffffff"));
-                  svBg.setCornerRadius(24);
-                  btnShowVid.setBackground(svBg);
-                  btnShowVid.setPadding(24, 6, 24, 6);
-                  LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
-                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  svLp.setMargins(0, 14, 0, 0);
-                  btnShowVid.setLayoutParams(svLp);
-                  btnShowVid.setOnClickListener(v -> {
-                      djOverlay.setVisibility(View.GONE);
-                      uiWebView.evaluateJavascript("if(window.__onNativeDjModeChanged) window.__onNativeDjModeChanged(false);", null);
-                  });
-                  djOverlay.addView(btnShowVid);
-                  playerContainer.addView(djOverlay, new FrameLayout.LayoutParams(-1, -1));
-
-                  uiWebView = new WebView(this);
-                  uiWebView.setBackgroundColor(Color.parseColor("#07090e"));
-                  WebSettings uiS = uiWebView.getSettings();
-                  uiS.setJavaScriptEnabled(true);
-                  uiS.setDomStorageEnabled(true);
-                  uiS.setDatabaseEnabled(true);
-                  uiS.setAllowFileAccess(true);
-                  uiS.setAllowContentAccess(true);
-                  uiS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  uiWebView.clearCache(true);
-
-                  uiWebView.addJavascriptInterface(new UiBridge(), "AndroidBridge");
-                  uiWebView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                          if (request != null && request.isForMainFrame() && !loadedFallbackAsset) {
-                              loadedFallbackAsset = true;
-                              view.loadUrl("file:///android_asset/index.html");
-                          }
-                      }
-                      @Override
-                      public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-                          if (request != null && request.isForMainFrame() && errorResponse.getStatusCode() >= 400 && !loadedFallbackAsset) {
-                              loadedFallbackAsset = true;
-                              view.loadUrl("file:///android_asset/index.html");
-                          }
-                      }
-                  });
-                  uiWebView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                          if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                          filePathCallback = callback;
-                          try {
-                              startActivityForResult(params.createIntent(), FILE_CHOOSER_REQ);
-                          } catch (Exception e) {
-                              filePathCallback = null;
-                              return false;
-                          }
-                          return true;
-                      }
-                  });
-
-                  FrameLayout.LayoutParams pInitLp = new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, getNormalPlayerHeight());
-                  pInitLp.gravity = Gravity.TOP;
-                  rootLayout.addView(playerContainer, pInitLp);
-
-                  FrameLayout.LayoutParams uInitLp = new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-                  rootLayout.addView(uiWebView, uInitLp);
-
-                  exitFsBtn = new Button(this);
-                  exitFsBtn.setText("✕  SALIR DE PANTALLA COMPLETA");
-                  exitFsBtn.setTextSize(13);
-                  exitFsBtn.setAllCaps(true);
-                  exitFsBtn.setTypeface(null, Typeface.BOLD);
-                  exitFsBtn.setTextColor(Color.WHITE);
-                  GradientDrawable fsBg = new GradientDrawable(
-                      GradientDrawable.Orientation.LEFT_RIGHT,
-                      new int[]{Color.parseColor("#EF4444"), Color.parseColor("#B91C1C")}
-                  );
-                  fsBg.setCornerRadius(44);
-                  fsBg.setStroke(4, Color.WHITE);
-                  exitFsBtn.setBackground(fsBg);
-                  exitFsBtn.setElevation(32f);
-                  exitFsBtn.setPadding(34, 16, 34, 16);
-                  exitFsBtn.setVisibility(View.GONE);
-                  exitFsBtn.setOnClickListener(v -> exitAllFullscreenModes());
-
-                  FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  fsLp.gravity = Gravity.TOP | Gravity.END;
-                  fsLp.setMargins(20, 26, 22, 0);
-                  rootLayout.addView(exitFsBtn, fsLp);
-
-                  rootLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                      int w = right - left;
-                      int h = bottom - top;
-                      if (w > 0 && h > 0 && (w != lastRootW || h != lastRootH)) {
-                          lastRootW = w;
-                          lastRootH = h;
-                          if (pendingResizeTask != null) mainHandler.removeCallbacks(pendingResizeTask);
-                          pendingResizeTask = () -> {
-                              applyPlayerLayout();
-                              notifyYouTubeResize();
-                          };
-                          mainHandler.postDelayed(pendingResizeTask, 80);
-                      }
-                  });
-
-                  setContentView(rootLayout);
-
-                  applyPlayerLayout();
-                  uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
-              }
-
-              private int getNormalPlayerHeight() {
-                  int rootW = rootLayout != null ? rootLayout.getWidth() : 0;
-                  int rootH = rootLayout != null ? rootLayout.getHeight() : 0;
-                  if (rootW <= 0 || rootH <= 0) {
-                      DisplayMetrics dm = getResources().getDisplayMetrics();
-                      rootW = dm.widthPixels;
-                      rootH = dm.heightPixels;
-                  }
-                  int ideal169 = (int) (rootW * 9f / 16f);
-                  int maxH = (int) (rootH * (rootW > rootH ? 0.45f : 0.38f));
-                  return Math.max(180, Math.min(ideal169, maxH));
-              }
-
-              private void notifyYouTubeResize() {
-                  ytWebView.evaluateJavascript(
-                      "(function(){"
-                      + "try{window.dispatchEvent(new Event('resize'));}catch(e){}"
-                      + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                      + "if(v){ v.style.width='100vw';v.style.height='100vh';v.style.top='0px';v.style.left='0px'; }"
-                      + "})();", null);
-              }
-
-              private void exitAllFullscreenModes() {
-                  if (customView != null) {
-                      ytChromeClient.onHideCustomView();
-                  }
-                  if (playerFullscreen) {
-                      applyPlayerFullscreen(false);
-                  } else {
-                      exitFsBtn.setVisibility(View.GONE);
-                      forceAudioResume();
-                  }
-              }
-
-              @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  if (requestCode == FILE_CHOOSER_REQ) {
-                      if (filePathCallback != null) {
-                          Uri[] res = (resultCode == RESULT_OK && data != null && data.getData() != null)
-                              ? new Uri[]{data.getData()} : null;
-                          filePathCallback.onReceiveValue(res);
-                          filePathCallback = null;
-                      }
-                  } else {
-                      super.onActivityResult(requestCode, resultCode, data);
-                  }
-              }
-
-              @Override
-              public void onConfigurationChanged(Configuration newConfig) {
-                  super.onConfigurationChanged(newConfig);
-                  mainHandler.postDelayed(() -> {
-                      applyPlayerLayout();
-                      notifyYouTubeResize();
-                  }, 180);
-              }
-
-              // Mantiene playerContainer siempre en su tamaño 16:9 real para evitar que YouTube pause al abrir modales
-              private void applyPlayerLayout() {
-                  int normalH = getNormalPlayerHeight();
-                  FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
-                  FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
-
-                  if (playerFullscreen) {
-                      if (pLp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
-                          pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                          playerContainer.setLayoutParams(pLp);
-                      }
-                      playerContainer.setAlpha(1f);
-                      playerContainer.bringToFront();
-                      exitFsBtn.setVisibility(View.VISIBLE);
-                      exitFsBtn.bringToFront();
-                  } else if (playerCollapsed) {
-                      if (pLp.height != normalH) {
-                          pLp.height = normalH;
-                          playerContainer.setLayoutParams(pLp);
-                      }
-                      playerContainer.setAlpha(1f);
-                      if (uLp.topMargin != 0) {
-                          uLp.topMargin = 0;
-                          uiWebView.setLayoutParams(uLp);
-                      }
-                      uiWebView.bringToFront();
-                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
-                  } else {
-                      if (pLp.height != normalH) {
-                          pLp.height = normalH;
-                          playerContainer.setLayoutParams(pLp);
-                      }
-                      playerContainer.setAlpha(1f);
-                      if (uLp.topMargin != normalH) {
-                          uLp.topMargin = normalH;
-                          uiWebView.setLayoutParams(uLp);
-                      }
-                      playerContainer.bringToFront();
-                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
-                  }
-              }
-
-              private void applyPlayerFullscreen(boolean fs) {
-                  if (fs && !allowFullscreen) return;
-                  playerFullscreen = fs;
-                  if (fs) playerCollapsed = false;
-                  applyPlayerLayout();
-                  mainHandler.postDelayed(this::notifyYouTubeResize, 120);
-                  if (!fs) {
-                      forceAudioResume();
-                  }
-              }
-
-              private void forceAudioResume() {
-                  Runnable r = () -> ytWebView.evaluateJavascript(
-                      "(function(){"
-                      + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                      + "var mp=document.getElementById('movie_player');"
-                      + "if(mp){try{if(typeof mp.isMuted==='function'&&mp.isMuted()&&typeof mp.unMute==='function')mp.unMute();if(typeof mp.setVolume==='function')mp.setVolume(100);}catch(e){}}"
-                      + "if(v){"
-                      + "  if(v.muted) v.muted=false;"
-                      + "  if(v.volume<1) v.volume=1.0;"
-                      + "  if(!window.__keilerUserPaused && v.paused && !v.ended){"
-                      + "    try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}"
-                      + "  }"
-                      + "}"
-                      + "})();", null);
-                  mainHandler.postDelayed(r, 200);
-                  mainHandler.postDelayed(r, 700);
-              }
-
-              private void applyFullscreenRestrictionInYt() {
-                  String css = allowFullscreen
-                      ? ""
-                      : ".ytp-fullscreen-button,button.fullscreen-icon,button[aria-label*='Pantalla completa'],button[aria-label*='pantalla completa'],button[aria-label*='Full screen'],button[aria-label*='full screen'],.icon-button.fullscreen-icon{display:none!important;pointer-events:none!important;visibility:hidden!important;}";
-                  String js = "(function(){"
-                      + "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
-                      + "try{"
-                      + "  var st=document.getElementById('keiler-fs-lock');"
-                      + "  if(!st){st=document.createElement('style');st.id='keiler-fs-lock';(document.head||document.documentElement).appendChild(st);}"
-                      + "  st.textContent=\"" + css + "\";"
-                      + "}catch(e){}"
-                      + "})();";
-                  ytWebView.evaluateJavascript(js, null);
-              }
-
-              private void injectYouTubeCleaner() {
-                  String js = "(function(){"
-                      + "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
-                      + "if(!window.__keilerFsPatched){"
-                      + "  window.__keilerFsPatched = true;"
-                      + "  try{"
-                      + "    var oReq = Element.prototype.requestFullscreen;"
-                      + "    if(oReq){ Element.prototype.requestFullscreen = function(){ if(!window.__keilerAllowFs) return Promise.resolve(); return oReq.apply(this, arguments); }; }"
-                      + "    var oWReq = Element.prototype.webkitRequestFullscreen;"
-                      + "    if(oWReq){ Element.prototype.webkitRequestFullscreen = function(){ if(!window.__keilerAllowFs) return; return oWReq.apply(this, arguments); }; }"
-                      + "    var oEnter = HTMLVideoElement.prototype.webkitEnterFullscreen;"
-                      + "    if(oEnter){ HTMLVideoElement.prototype.webkitEnterFullscreen = function(){ if(!window.__keilerAllowFs) return; return oEnter.apply(this, arguments); }; }"
-                      + "  }catch(e){}"
-                      + "}"
-                      + "try{"
-                      + "  if(!document.getElementById('keiler-yt-css')){"
-                      + "    var st = document.createElement('style');"
-                      + "    st.id = 'keiler-yt-css';"
-                      + "    st.textContent = 'ytm-mobile-topbar-renderer,header.mobile-topbar-header,.mobile-topbar-header,ytm-pivot-bar-renderer,ytm-item-section-renderer,ytm-watch-metadata,ytm-slim-video-metadata-section-renderer,ytm-comments-entry-point-header-renderer,ytm-app-banner,.open-in-app-button,.ytm-autonav-bar,.ytp-autonav-endscreen-upnext-container,.watch-below-the-player{display:none!important;opacity:0!important;pointer-events:none!important;}.ytp-unmute,.ytp-unmute-inner,.ytp-unmute-icon,.ytp-unmute-text,.ytm-unmute-button{opacity:0!important;}html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;}#player-container-id,.player-container{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-height:100vh!important;padding-top:0!important;z-index:9999!important;background:#000!important;}#movie_player,.html5-video-player,.html5-video-container{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;background:#000!important;}video.html5-main-video{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;}';"
-                      + "    (document.head || document.documentElement).appendChild(st);"
-                      + "  }"
-                      + "}catch(e){}"
-                      + "if(!window.__keilerPageInit){"
-                      + "  window.__keilerPageInit = true;"
-                      + "  window.__keilerEndedSent = false;"
-                      + "  window.__keilerUserPaused = false;"
-                      + "  window.__keilerAutoStarted = false;"
-                      + "  window.__keilerFading = null;"
-                      + "  window.__keilerFadeInDone = false;"
-                      + "  window.__keilerEndFading = false;"
-                      + "  window.__keilerNativeTapCount = 0;"
-                      + "  window.__keilerLastTapTime = 0;"
-                      + "  window.__keilerLastPlayKick = 0;"
-                      + "}"
-                      + "function findUnmuteBtn(){"
-                      + "  var sel = '.ytp-unmute,button.ytp-unmute,.ytm-unmute-button,button[aria-label*=\"Activar sonido\" i],button[aria-label*=\"activar el sonido\" i],button[aria-label*=\"Unmute\" i]';"
-                      + "  var list = document.querySelectorAll(sel);"
-                      + "  for(var i=0;i<list.length;i++){"
-                      + "    var r = list[i].getBoundingClientRect();"
-                      + "    if(r.width > 10 && r.height > 10) return list[i];"
-                      + "  }"
-                      + "  return null;"
-                      + "}"
-                      + "function startFadeIn(v, mp){"
-                      + "  if(window.__keilerFadeInDone || window.__keilerFading) return;"
-                      + "  window.__keilerFading = 'in';"
-                      + "  var steps = 20, step = 0;"
-                      + "  try{ v.muted = false; v.volume = 0.05; }catch(e){}"
-                      + "  if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(5); }catch(e){} }"
-                      + "  if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
-                      + "  window.__keilerFadeTimer = setInterval(function(){"
-                      + "    if(window.__keilerFading !== 'in'){ clearInterval(window.__keilerFadeTimer); return; }"
-                      + "    step++;"
-                      + "    var vol = Math.min(1.0, 0.05 + 0.95 * (step / steps));"
-                      + "    try{ v.muted = false; v.volume = vol; }catch(e){}"
-                      + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(vol * 100)); }catch(e){} }"
-                      + "    if(step >= steps){"
-                      + "      clearInterval(window.__keilerFadeTimer);"
-                      + "      window.__keilerFading = null;"
-                      + "      window.__keilerFadeInDone = true;"
-                      + "    }"
-                      + "  }, 50);"
-                      + "}"
-                      + "function checkAudioAndState(){"
-                      + "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
-                      + "  var mp = document.getElementById('movie_player');"
-                      + "  if(!v) return;"
-                      + "  var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
-                      + "  if(isAd){"
-                      + "    var sb = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');"
-                      + "    if(sb) sb.click();"
-                      + "    v.muted = true;"
-                      + "    if(isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.2){ v.currentTime = v.duration; } else { v.playbackRate = 16; }"
-                      + "    return;"
-                      + "  }"
-                      + "  if(v.playbackRate !== 1) v.playbackRate = 1;"
-                      + "  var isMpMuted = mp && typeof mp.isMuted === 'function' && mp.isMuted();"
-                      + "  if(v.muted || isMpMuted){"
-                      + "    var btn = findUnmuteBtn();"
-                      + "    if(btn){ try{ btn.click(); }catch(e){} }"
-                      + "    if(mp && typeof mp.unMute === 'function'){ try{ mp.unMute(); }catch(e){} }"
-                      + "    try{ v.muted = false; }catch(e){}"
-                      + "    if(btn){"
-                      + "      var now = Date.now();"
-                      + "      if(window.__keilerNativeTapCount < 3 && (now - window.__keilerLastTapTime) > 900){"
-                      + "        var rect = btn.getBoundingClientRect();"
-                      + "        if(rect.width > 10 && rect.height > 10 && window.innerWidth > 0 && window.innerHeight > 0){"
-                      + "          window.__keilerLastTapTime = now;"
-                      + "          window.__keilerNativeTapCount++;"
-                      + "          var rx = (rect.left + rect.width / 2) / window.innerWidth;"
-                      + "          var ry = (rect.top + rect.height / 2) / window.innerHeight;"
-                      + "          if(window.YTPlayerBridge && window.YTPlayerBridge.tapAt){ window.YTPlayerBridge.tapAt(rx, ry); }"
-                      + "        }"
-                      + "      }"
-                      + "    }"
-                      + "  }"
-                      + "  if(!window.__keilerFading && !window.__keilerEndFading && window.__keilerFadeInDone && v.volume < 0.99){"
-                      + "    try{ v.volume = 1.0; }catch(e){}"
-                      + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(100); }catch(e){} }"
-                      + "  }"
-                      + "  if(!v.paused && !v.ended && v.currentTime > 0.4){"
-                      + "    window.__keilerAutoStarted = true;"
-                      + "  }"
-                      + "  if(!window.__keilerAutoStarted && !window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 3){"
-                      + "    var tNow = Date.now();"
-                      + "    if(tNow - window.__keilerLastPlayKick > 1800){"
-                      + "      window.__keilerLastPlayKick = tNow;"
-                      + "      try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}"
-                      + "    }"
-                      + "  }"
-                      + "  if(!v.paused && !v.ended && !v.muted && !window.__keilerFadeInDone && !window.__keilerFading){"
-                      + "    startFadeIn(v, mp);"
-                      + "  }"
-                      + "  var playing = !v.paused && !v.ended;"
-                      + "  if(window.__keilerLastPlaying !== playing){"
-                      + "    window.__keilerLastPlaying = playing;"
-                      + "    if(window.YTPlayerBridge) window.YTPlayerBridge.onPlaybackState(playing);"
-                      + "  }"
-                      + "  if(isFinite(v.duration) && v.duration > 12){"
-                      + "    var rem = v.duration - v.currentTime;"
-                      + "    if(rem <= 2.8 && rem > 0.55 && window.__keilerFading !== 'out'){"
-                      + "      window.__keilerEndFading = true;"
-                      + "      var endVol = Math.max(0.02, Math.min(1.0, rem / 2.8));"
-                      + "      try{ v.volume = endVol; }catch(e){}"
-                      + "      if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(endVol * 100)); }catch(e){} }"
-                      + "    }"
-                      + "  }"
-                      + "  if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.55))){"
-                      + "    if(!window.__keilerEndedSent){"
-                      + "      window.__keilerEndedSent = true;"
-                      + "      try{ v.volume = 0; v.pause(); }catch(e){}"
-                      + "      if(window.YTPlayerBridge) window.YTPlayerBridge.onVideoEnded();"
-                      + "    }"
-                      + "  }"
-                      + "}"
-                      + "checkAudioAndState();"
-                      + "if(window.__keilerLoop) return;"
-                      + "window.__keilerLoop = setInterval(checkAudioAndState, 400);"
-                      + "})();";
-                  ytWebView.evaluateJavascript(js, null);
-                  applyFullscreenRestrictionInYt();
-              }
-
-              private LinearLayout crearEcualizadorAnimado(int anchoBarra, int altoMax) {
-                  LinearLayout eq = new LinearLayout(this);
-                  eq.setOrientation(LinearLayout.HORIZONTAL);
-                  eq.setGravity(Gravity.BOTTOM);
-                  String[] colores = {"#00f0ff", "#a855f7", "#00f0ff", "#f59e0b"};
-                  int[] duraciones = {420, 620, 510, 700};
-
-                  for (int i = 0; i < 4; i++) {
-                      View bar = new View(this);
-                      GradientDrawable gd = new GradientDrawable();
-                      gd.setColor(Color.parseColor(colores[i]));
-                      gd.setCornerRadius(6);
-                      bar.setBackground(gd);
-
-                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(5, anchoBarra / 2), altoMax);
-                      lp.setMargins(3, 0, 3, 0);
-                      bar.setLayoutParams(lp);
-                      bar.setPivotY(altoMax);
-
-                      ObjectAnimator anim = ObjectAnimator.ofFloat(bar, "scaleY", 0.22f, 1.0f);
-                      anim.setDuration(duraciones[i]);
-                      anim.setRepeatCount(ValueAnimator.INFINITE);
-                      anim.setRepeatMode(ValueAnimator.REVERSE);
-                      anim.start();
-                      eq.addView(bar);
-                  }
-                  return eq;
-              }
-
-              private class PlayerInternalBridge {
-                  @JavascriptInterface
-                  public void onPlaybackState(boolean playing) {
-                      mainHandler.post(() -> {
-                          isCurrentlyPlaying = playing;
-                          if (pendingPlayStateTask != null) mainHandler.removeCallbacks(pendingPlayStateTask);
-                          pendingPlayStateTask = () -> uiWebView.evaluateJavascript(
-                              "if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null);
-                          mainHandler.postDelayed(pendingPlayStateTask, 280);
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void onVideoEnded() {
-                      mainHandler.post(() -> {
-                          isCurrentlyPlaying = false;
-                          uiWebView.evaluateJavascript(
-                              "if(window.__onNativeVideoEnded) window.__onNativeVideoEnded();", null);
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void tapAt(float rx, float ry) {
-                      mainHandler.post(() -> {
-                          int w = ytWebView.getWidth();
-                          int h = ytWebView.getHeight();
-                          if (w <= 0 || h <= 0) return;
-                          float px = Math.max(2f, Math.min(w - 2f, rx * w));
-                          float py = Math.max(2f, Math.min(h - 2f, ry * h));
-                          long downTime = SystemClock.uptimeMillis();
-                          MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, px, py, 0);
-                          MotionEvent up = MotionEvent.obtain(downTime, downTime + 45, MotionEvent.ACTION_UP, px, py, 0);
-                          ytWebView.dispatchTouchEvent(down);
-                          mainHandler.postDelayed(() -> {
-                              ytWebView.dispatchTouchEvent(up);
-                              down.recycle();
-                              up.recycle();
-                          }, 45);
-                      });
-                  }
-              }
-
-              private class UiBridge {
-                  @JavascriptInterface
-                  public void loadVideo(String videoId, String title) {
-                      mainHandler.post(() -> {
-                          if (title != null && !title.isEmpty()) djTrackTitle.setText(title);
-                          final int gen = ++loadGeneration;
-                          if (!hasLoadedFirstVideo || !isCurrentlyPlaying) {
-                              hasLoadedFirstVideo = true;
-                              ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
-                              return;
-                          }
-                          String fadeJs = "(function(){"
-                              + "window.__keilerFading='out';"
-                              + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                              + "var mp=document.getElementById('movie_player');"
-                              + "if(!v||v.paused)return;"
-                              + "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
-                              + "var steps=15,step=0;"
-                              + "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
-                              + "window.__keilerFadeTimer=setInterval(function(){"
-                              + "  step++;"
-                              + "  var vol=Math.max(0,startVol*(1-step/steps));"
-                              + "  try{v.volume=vol;}catch(e){}"
-                              + "  if(mp&&typeof mp.setVolume==='function'){try{mp.setVolume(Math.round(vol*100));}catch(e){}}"
-                              + "  if(step>=steps){clearInterval(window.__keilerFadeTimer);try{v.pause();}catch(e){}}"
-                              + "},50);"
-                              + "})();";
-                          ytWebView.evaluateJavascript(fadeJs, null);
-                          mainHandler.postDelayed(() -> {
-                              if (gen == loadGeneration) {
-                                  ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
-                              }
-                          }, 780);
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void togglePlay() {
-                      mainHandler.post(() -> ytWebView.evaluateJavascript(
-                          "(function(){var v=document.querySelector('video.html5-main-video')||document.querySelector('video');var mp=document.getElementById('movie_player');if(v){if(v.paused){window.__keilerUserPaused=false;v.muted=false;v.volume=1;if(mp&&mp.unMute){try{mp.unMute();mp.setVolume(100);}catch(e){}}v.play();}else{window.__keilerUserPaused=true;v.pause();}}})();",
-                          null));
-                  }
-
-                  @JavascriptInterface
-                  public void setPlayerCollapsed(boolean collapsed) {
-                      mainHandler.post(() -> {
-                          playerCollapsed = collapsed;
-                          if (collapsed) playerFullscreen = false;
-                          applyPlayerLayout();
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void setAllowFullscreen(boolean allowed) {
-                      mainHandler.post(() -> {
-                          allowFullscreen = allowed;
-                          if (!allowed) {
-                              exitAllFullscreenModes();
-                          }
-                          applyFullscreenRestrictionInYt();
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void toggleFullscreen() {
-                      mainHandler.post(() -> {
-                          if (!allowFullscreen) return;
-                          applyPlayerFullscreen(!playerFullscreen);
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void setDjMode(boolean active) {
-                      mainHandler.post(() -> djOverlay.setVisibility(active ? View.VISIBLE : View.GONE));
-                  }
-
-                  @JavascriptInterface
-                  public void updateBrand(String name, String slogan, String colorHex) {
-                      mainHandler.post(() -> {
-                          if (name != null && !name.isEmpty()) {
-                              watermarkText.setText("  " + name.toUpperCase() + " • EN VIVO");
-                              djBrandTitle.setText(name.toUpperCase());
-                          }
-                          try {
-                              if (colorHex != null && colorHex.startsWith("#")) {
-                                  djBrandTitle.setTextColor(Color.parseColor(colorHex));
-                              }
-                          } catch (Exception ignored) {}
-                      });
-                  }
-
-                  @JavascriptInterface
-                  public void searchYouTube(String query, String callbackId) {
-                      new Thread(() -> {
-                          JSONArray results = fetchYouTubeSearchNative(query);
-                          String safeJson = results.toString().replace((char) 0x2028, ' ').replace((char) 0x2029, ' ');
-                          mainHandler.post(() -> uiWebView.evaluateJavascript(
-                              "if(window.__onNativeSearchResults) window.__onNativeSearchResults('" + callbackId + "', " + safeJson + ");",
-                              null));
-                      }).start();
-                  }
-              }
-
-              private JSONArray fetchYouTubeSearchNative(String query) {
-                  JSONArray out = new JSONArray();
-                  try {
-                      String urlStr = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8");
-                      HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                      conn.setConnectTimeout(7000);
-                      conn.setReadTimeout(7000);
-                      conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
-                      conn.setRequestProperty("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
-                      conn.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667");
-
-                      BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-                      StringBuilder sb = new StringBuilder();
-                      String line;
-                      while ((line = br.readLine()) != null) sb.append(line);
-                      br.close();
-
-                      String html = sb.toString();
-                      String marker = "var ytInitialData = ";
-                      int idx = html.indexOf(marker);
-                      if (idx < 0) {
-                          marker = "ytInitialData = ";
-                          idx = html.indexOf(marker);
-                      }
-                      if (idx < 0) return out;
-
-                      int start = html.indexOf('{', idx + marker.length());
-                      if (start < 0) return out;
-
-                      int depth = 0;
-                      boolean inStr = false;
-                      boolean esc = false;
-                      int end = -1;
-                      for (int i = start; i < html.length(); i++) {
-                          char c = html.charAt(i);
-                          if (esc) { esc = false; continue; }
-                          if (c == '\\' && inStr) { esc = true; continue; }
-                          if (c == '"') { inStr = !inStr; continue; }
-                          if (!inStr) {
-                              if (c == '{') depth++;
-                              else if (c == '}') {
-                                  depth--;
-                                  if (depth == 0) { end = i + 1; break; }
-                              }
-                          }
-                      }
-                      if (end > start) {
-                          JSONObject root = new JSONObject(html.substring(start, end));
-                          collectVideos(root, out, new HashSet<>());
-                      }
-                  } catch (Exception ignored) {}
-                  return out;
-              }
-
-              private void collectVideos(Object node, JSONArray out, HashSet<String> seen) {
-                  if (node == null || out.length() >= 18) return;
-                  if (node instanceof JSONObject) {
-                      JSONObject obj = (JSONObject) node;
-                      if (obj.has("videoRenderer")) {
-                          JSONObject vr = obj.optJSONObject("videoRenderer");
-                          if (vr != null) {
-                              String vid = vr.optString("videoId", "");
-                              if (vid.length() == 11 && !seen.contains(vid)) {
-                                  String title = extractText(vr.optJSONObject("title"));
-                                  String channel = extractText(vr.optJSONObject("ownerText"));
-                                  if (channel.isEmpty()) channel = extractText(vr.optJSONObject("longBylineText"));
-                                  if (channel.isEmpty()) channel = "YouTube";
-                                  String duration = extractText(vr.optJSONObject("lengthText"));
-                                  if (!title.isEmpty()) {
-                                      try {
-                                          JSONObject item = new JSONObject();
-                                          item.put("id", vid);
-                                          item.put("title", title);
-                                          item.put("channel", channel);
-                                          item.put("duration", duration);
-                                          item.put("category", "YouTube");
-                                          out.put(item);
-                                          seen.add(vid);
-                                      } catch (Exception ignored) {}
-                                  }
-                              }
-                          }
-                      }
-                      Iterator<String> keys = obj.keys();
-                      while (keys.hasNext() && out.length() < 18) {
-                          collectVideos(obj.opt(keys.next()), out, seen);
-                      }
-                  } else if (node instanceof JSONArray) {
-                      JSONArray arr = (JSONArray) node;
-                      for (int i = 0; i < arr.length() && out.length() < 18; i++) {
-                          collectVideos(arr.opt(i), out, seen);
-                      }
-                  }
-              }
-
-              private String extractText(JSONObject textObj) {
-                  if (textObj == null) return "";
-                  String simple = textObj.optString("simpleText", "");
-                  if (!simple.isEmpty()) return simple;
-                  JSONArray runs = textObj.optJSONArray("runs");
-                  if (runs != null && runs.length() > 0) {
-                      StringBuilder sb = new StringBuilder();
-                      for (int i = 0; i < runs.length(); i++) {
-                          JSONObject r = runs.optJSONObject(i);
-                          if (r != null) sb.append(r.optString("text", ""));
-                      }
-                      return sb.toString();
-                  }
-                  return "";
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (customView != null || playerFullscreen) {
-                      exitAllFullscreenModes();
-                      return;
-                  }
-                  uiWebView.evaluateJavascript("window.__handleNativeBack ? window.__handleNativeBack() : false", value -> {
-                      if (!"true".equals(value)) {
-                          MainActivity.super.onBackPressed();
-                      }
-                  });
-              }
-          }
-          EOF
-
-          OWNER_LOWER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
-          REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          LIVE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/"
-          sed -i "s|__LIVE_UI_URL__|${LIVE_URL}|g" app/src/main/java/com/keiler/player/MainActivity.java
-
-      - name: Compilar APK
-        run: |
-          gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk Diversiones-Keiler.apk
-
-      - name: Subir APK listo para descargar
-        uses: actions/upload-artifact@v4
-        with:
-          name: Diversiones-Keiler-APK
-          path: Diversiones-Keiler.apk
+​on:
+push:
+paths:
+- '.github/workflows/build-apk.yml'
+- 'logo.png'
+- 'logo.jpg'
+- 'logo.jpeg'
+- 'logo.webp'
+workflow_dispatch:
+​jobs:
+build:
+runs-on: ubuntu-latest
+steps:
+- name: Descargar repositorio
+uses: actions/checkout@v4
+​- name: Instalar Java 17
+uses: actions/setup-java@v4
+with:
+distribution: temurin
+java-version: 17
+​- name: Instalar Gradle
+uses: gradle/actions/setup-gradle@v4
+with:
+gradle-version: 8.7
+​- name: Configurar proyecto Android y Gradle
+run: |
+mkdir -p app/src/main/java/com/keiler/player app/src/main/assets app/src/main/res/mipmap-xxxhdpi app/src/main/res/values
+if [ -f index.html ]; then cp index.html app/src/main/assets/index.html; fi
+​cat << 'EOF' > settings.gradle
+pluginManagement {
+repositories {
+google()
+mavenCentral()
+gradlePluginPortal()
+}
+}
+dependencyResolutionManagement {
+repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+repositories {
+google()
+mavenCentral()
+}
+}
+rootProject.name = "DiversionesKeiler"
+include ':app'
+EOF
+​cat << 'EOF' > build.gradle
+plugins {
+id 'com.android.application' version '8.3.2' apply false
+}
+EOF
+​cat << 'EOF' > gradle.properties
+org.gradle.jvmargs=-Xmx2048m
+EOF
+​cat << 'EOF' > app/build.gradle
+plugins {
+id 'com.android.application'
+}
+android {
+namespace 'com.keiler.player'
+compileSdk 34
+defaultConfig {
+applicationId "com.keiler.player"
+minSdk 24
+targetSdk 34
+versionCode 9
+versionName "4.0"
+}
+compileOptions {
+sourceCompatibility JavaVersion.VERSION_17
+targetCompatibility JavaVersion.VERSION_17
+}
+}
+EOF
+​cat << 'EOF' > app/src/main/res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="app_name">Diversiones Keiler</string>
+</resources>
+EOF
+​cat << 'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET" />
+<application
+android:label="@string/app_name"
+android:icon="@mipmap/ic_launcher"
+android:roundIcon="@mipmap/ic_launcher_round"
+android:usesCleartextTraffic="true"
+android:hardwareAccelerated="true"
+android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+<activity
+android:name=".MainActivity"
+android:label="@string/app_name"
+android:exported="true"
+android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+</activity>
+</application>
+</manifest>
+EOF
+​- name: Generar icono de la app
+run: |
+FOUND_LOGO=(ls -1 \vert{} grep -iE '^logo\.(png\vert{}jpg\vert{}jpeg\vert{}webp)' | head -n 1 || true)
+if [ -n "$FOUND_LOGO" ]; then
+sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
+fi
+​cat << 'PYEOF' > make_icon.py
+import os, struct, zlib
+​out1 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'
+out2 = 'app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png'
+​found = None
+for fname in os.listdir('.'):
+if fname.lower() in ('logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp'):
+found = fname
+break
+​if found:
+from PIL import Image
+img = Image.open(found).convert('RGBA')
+side = max(img.size)
+pad = int(side * 0.12)
+canvas = Image.new('RGBA', (side + pad * 2, side + pad * 2), (7, 9, 14, 255))
+canvas.paste(img, (pad + (side - img.width) // 2, pad + (side - img.height) // 2), img)
+resamp = getattr(Image, 'Resampling', Image).LANCZOS
+icon = canvas.resize((512, 512), resamp)
+icon.save(out1, 'PNG')
+icon.save(out2, 'PNG')
+else:
+size = 256
+raw = bytearray()
+bars = [
+(44, 78, 128, 210, (0, 240, 255, 255)),
+(92, 126, 62, 210, (168, 85, 247, 255)),
+(140, 174, 96, 210, (0, 240, 255, 255)),
+(188, 222, 146, 210, (245, 158, 11, 255)),
+]
+for y in range(size):
+raw.append(0)
+for x in range(size):
+r, g, b, a = 7, 9, 14, 255
+if 12 <= x < size - 12 and 12 <= y < size - 12:
+if x < 18 or x >= size - 18 or y < 18 or y >= size - 18:
+r, g, b = 0, 240, 255
+for x0, x1, y0, y1, col in bars:
+if x0 <= x <= x1 and y0 <= y <= y1:
+r, g, b, a = col
+break
+raw.extend((r, g, b, a))
+​def chunk(tag, data):
+return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+​ihdr = struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)
+png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + chunk(b'IEND', b'')
+with open(out1, 'wb') as f:
+f.write(png)
+with open(out2, 'wb') as f:
+f.write(png)
+PYEOF
+​python3 make_icon.py
+rm -f make_icon.py
+​- name: Generar visualizador animado nativo (4 estilos)
+run: |
+cat << 'EOF' > app/src/main/java/com/keiler/player/SmartVisualizerView.java
+package com.keiler.player;
+​import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.view.View;
+​import java.util.Random;
+​/
+* Motor grafico nativo de 4 animaciones para musica sin video:
+* 0: Espectro Neon, 1: Ondas Laser, 2: Anillos Pulsar, 3: Hiperespacio
+*/
+public class SmartVisualizerView extends View {
+private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+private final Path wavePath = new Path();
+private final RectF barRect = new RectF();
+​private int primaryColor = Color.parseColor("#00f0ff");
+private final int purpleColor = Color.parseColor("#a855f7");
+private final int amberColor = Color.parseColor("#f59e0b");
+​private int styleIndex = 0;
+private boolean animating = false;
+private long startTimeMs = SystemClock.uptimeMillis();
+​private static final int PARTICLE_COUNT = 65;
+private final float[] px = new float[PARTICLE_COUNT];
+private final float[] py = new float[PARTICLE_COUNT];
+private final float[] pz = new float[PARTICLE_COUNT];
+private final float[] pvx = new float[PARTICLE_COUNT];
+private final float[] pvy = new float[PARTICLE_COUNT];
+private final int[] pHue = new int[PARTICLE_COUNT];
+private final Random rng = new Random();
+​public SmartVisualizerView(Context context) {
+super(context);
+fillPaint.setStyle(Paint.Style.FILL);
+strokePaint.setStyle(Paint.Style.STROKE);
+strokePaint.setStrokeCap(Paint.Cap.ROUND);
+initParticles();
+}
+​private void initParticles() {
+for (int i = 0; i < PARTICLE_COUNT; i++) {
+px[i] = rng.nextFloat();
+py[i] = rng.nextFloat();
+pz[i] = 0.25f + rng.nextFloat() * 1.4f;
+pvx[i] = (rng.nextFloat() - 0.5f) * 0.006f;
+pvy[i] = (rng.nextFloat() - 0.5f) * 0.006f;
+pHue[i] = i % 3;
+}
+}
+​public void setPrimaryColor(int color) {
+this.primaryColor = color;
+}
+​public void setStyleIndex(int idx) {
+this.styleIndex = ((idx % 4) + 4) % 4;
+if (animating) invalidate();
+}
+​public int getStyleIndex() {
+return styleIndex;
+}
+​public void setAnimating(boolean active) {
+if (this.animating == active) return;
+this.animating = active;
+if (active) {
+startTimeMs = SystemClock.uptimeMillis();
+invalidate();
+}
+}
+​private int colorBySlot(int slot) {
+int s = ((slot % 3) + 3) % 3;
+if (s == 0) return primaryColor;
+if (s == 1) return purpleColor;
+return amberColor;
+}
+​@Override
+protected void onDraw(Canvas canvas) {
+super.onDraw(canvas);
+int w = getWidth();
+int h = getHeight();
+if (w <= 0 || h <= 0) return;
+​canvas.drawColor(Color.parseColor("#060913"));
+​float t = (SystemClock.uptimeMillis() - startTimeMs) * 0.001f;
+float beat = (float) (0.65 + 0.35 * Math.sin(t * 6.0) * Math.cos(t * 2.3));
+​// Resplandor ambiental sutil en el centro
+fillPaint.setColor(primaryColor);
+fillPaint.setAlpha((int) (26 + 18 * beat));
+canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * (0.36f + 0.06f * beat), fillPaint);
+fillPaint.setAlpha(255);
+​if (styleIndex == 0) {
+drawNeonSpectrum(canvas, w, h, t, beat);
+} else if (styleIndex == 1) {
+drawLaserWaves(canvas, w, h, t, beat);
+} else if (styleIndex == 2) {
+drawPulsarRings(canvas, w, h, t, beat);
+} else {
+drawHyperspace(canvas, w, h, beat);
+}
+​if (animating && getVisibility() == VISIBLE) {
+postInvalidateDelayed(33);
+}
+}
+​private void drawNeonSpectrum(Canvas canvas, int w, int h, float t, float beat) {
+int bars = 30;
+float barW = (float) w / bars;
+for (int i = 0; i < bars; i++) {
+float n1 = (float) (Math.sin(t * 4.6 + i * 0.45) * 0.5 + 0.5);
+float n2 = (float) (Math.cos(t * 2.7 - i * 0.28) * 0.5 + 0.5);
+float amp = (0.14f + 0.72f * n1 * n2 * beat) * h * 0.62f;
+float left = i * barW + 3f;
+float right = Math.max(left + 3f, (i + 1) * barW - 3f);
+​fillPaint.setColor(colorBySlot(i));
+fillPaint.setAlpha(220);
+barRect.set(left, h - amp, right, h);
+canvas.drawRoundRect(barRect, 8f, 8f, fillPaint);
+​// Tope luminoso
+fillPaint.setColor(Color.WHITE);
+fillPaint.setAlpha(200);
+barRect.set(left, h - amp - 5f, right, h - amp + 2f);
+canvas.drawRoundRect(barRect, 4f, 4f, fillPaint);
+}
+fillPaint.setAlpha(255);
+}
+​private void drawLaserWaves(Canvas canvas, int w, int h, float t, float beat) {
+strokePaint.setStrokeWidth(6f);
+for (int l = 0; l < 3; l++) {
+wavePath.reset();
+strokePaint.setColor(colorBySlot(l));
+strokePaint.setAlpha(215);
+for (int x = 0; x <= w; x += 12) {
+double y = h * 0.5
++ Math.sin(x * 0.015 + t * (2.6 + l * 0.75) + l * 2.1)
+* (h * 0.24 * beat)
+* Math.cos(x * 0.005 - t * 0.9);
+if (x == 0) wavePath.moveTo(x, (float) y);
+else wavePath.lineTo(x, (float) y);
+}
+canvas.drawPath(wavePath, strokePaint);
+}
+strokePaint.setAlpha(255);
+}
+​private void drawPulsarRings(Canvas canvas, int w, int h, float t, float beat) {
+float cx = w * 0.5f;
+float cy = h * 0.5f;
+float maxR = Math.max(w, h) * 0.58f;
+strokePaint.setStrokeWidth(4.5f);
+​for (int r = 0; r < 5; r++) {
+float rad = ((t * 68f + r * (maxR / 5f)) % maxR) + 18f;
+int alpha = (int) Math.max(18, 225 * (1f - rad / maxR));
+strokePaint.setColor(colorBySlot(r));
+strokePaint.setAlpha(alpha);
+canvas.drawCircle(cx, cy, rad, strokePaint);
+}
+strokePaint.setAlpha(255);
+​for (int i = 0; i < PARTICLE_COUNT; i++) {
+px[i] = (px[i] + pvx[i] + 1f) % 1f;
+py[i] = (py[i] + pvy[i] + 1f) % 1f;
+fillPaint.setColor(colorBySlot(pHue[i]));
+fillPaint.setAlpha(210);
+canvas.drawCircle(px[i] * w, py[i] * h, 3.2f * pz[i] * beat, fillPaint);
+}
+fillPaint.setAlpha(255);
+}
+​private void drawHyperspace(Canvas canvas, int w, int h, float beat) {
+float cx = w * 0.5f;
+float cy = h * 0.5f;
+for (int i = 0; i < PARTICLE_COUNT; i++) {
+pz[i] -= 0.018f * (0.75f + beat * 0.75f);
+if (pz[i] <= 0.08f) {
+px[i] = rng.nextFloat() - 0.5f;
+py[i] = rng.nextFloat() - 0.5f;
+pz[i] = 1.65f;
+}
+float sx = cx + (px[i] / pz[i]) * w * 0.52f;
+float sy = cy + (py[i] / pz[i]) * h * 0.52f;
+float rad = Math.max(1.5f, (1.75f - pz[i]) * 3.8f);
+fillPaint.setColor(colorBySlot(pHue[i]));
+fillPaint.setAlpha((int) Math.min(255, Math.max(40, (1.7f - pz[i]) * 180)));
+canvas.drawCircle(sx, sy, rad, fillPaint);
+}
+fillPaint.setAlpha(255);
+}
+}
+EOF
+​- name: Generar motor nativo de YouTube v4.0
+run: |
+cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
+package com.keiler.player;
+​import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+​import org.json.JSONArray;
+import org.json.JSONObject;
+​import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.HashSet;
+import java.util.Iterator;
+​public class MainActivity extends Activity {
+private static final String LIVE_UI_URL = "LIVE_UI_URL";
+private static final int FILE_CHOOSER_REQ = 1001;
+private static final String[] VISUALIZER_STYLE_NAMES = {
+"Espectro Neón", "Ondas Láser", "Anillos Pulsar", "Hiperespacio"
+};
+​private FrameLayout rootLayout;
+private FrameLayout playerContainer;
+private WebView ytWebView;
+private WebChromeClient ytChromeClient;
+private WebView uiWebView;
+​// Visualizador nativo animado para musica sin video
+private FrameLayout djOverlay;
+private SmartVisualizerView smartVisualizerView;
+private TextView djBrandTitle;
+private TextView djTrackTitle;
+private TextView djStyleText;
+private TextView watermarkText;
+private Button exitFsBtn;
+private View customView;
+private WebChromeClient.CustomViewCallback customViewCallback;
+private ValueCallback<Uri[]> filePathCallback;
+​private final Handler mainHandler = new Handler(Looper.getMainLooper());
+private Runnable pendingPlayStateTask;
+private Runnable pendingResizeTask;
+private Runnable autoVisualizerTask;
+private Runnable styleRotateTask;
+​private boolean playerCollapsed = true;
+private boolean playerFullscreen = false;
+private boolean allowFullscreen = false;
+private boolean loadedFallbackAsset = false;
+private boolean hasLoadedFirstVideo = false;
+private boolean isCurrentlyPlaying = false;
+​// Configuracion de animaciones inteligentes
+private boolean autoVisualizerEnabled = true;
+private int visualizerIdleSeconds = 8;
+private boolean currentTrackIsAudioOnly = false;
+private boolean visualizerManualOff = false;
+​private int loadGeneration = 0;
+private int lastRootW = 0;
+private int lastRootH = 0;
+​@Override
+protected void onCreate(Bundle savedInstanceState) {
+super.onCreate(savedInstanceState);
+getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+​rootLayout = new FrameLayout(this);
+rootLayout.setBackgroundColor(Color.parseColor("#07090e"));
+​playerContainer = new FrameLayout(this);
+playerContainer.setBackgroundColor(Color.BLACK);
+​ytWebView = new WebView(this);
+ytWebView.setBackgroundColor(Color.BLACK);
+WebSettings ytS = ytWebView.getSettings();
+ytS.setJavaScriptEnabled(true);
+ytS.setDomStorageEnabled(true);
+ytS.setDatabaseEnabled(true);
+ytS.setMediaPlaybackRequiresUserGesture(false);
+ytS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+ytS.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
+​CookieManager cm = CookieManager.getInstance();
+cm.setAcceptCookie(true);
+cm.setAcceptThirdPartyCookies(ytWebView, true);
+​// Si el usuario toca el reproductor mientras la animacion esta oculta, reinicia el contador de inactividad
+ytWebView.setOnTouchListener((v, event) -> {
+if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP) {
+if (currentTrackIsAudioOnly && autoVisualizerEnabled && !visualizerManualOff && djOverlay.getVisibility() != View.VISIBLE) {
+scheduleAutoVisualizer(visualizerIdleSeconds * 1000L);
+}
+}
+return false;
+});
+​ytWebView.addJavascriptInterface(new PlayerInternalBridge(), "YTPlayerBridge");
+ytWebView.setWebViewClient(new WebViewClient() {
+@Override
+public void onPageCommitVisible(WebView view, String url) {
+super.onPageCommitVisible(view, url);
+if (url != null && url.contains("youtube.com")) {
+injectYouTubeCleaner();
+}
+}
+​@Override
+public void onPageFinished(WebView view, String url) {
+super.onPageFinished(view, url);
+if (url != null && url.contains("youtube.com")) {
+injectYouTubeCleaner();
+mainHandler.postDelayed(() -> injectYouTubeCleaner(), 450);
+}
+}
+});
+​ytChromeClient = new WebChromeClient() {
+@Override
+public void onShowCustomView(View view, CustomViewCallback callback) {
+if (!allowFullscreen) {
+if (callback != null) {
+try { callback.onCustomViewHidden(); } catch (Exception ignored) {}
+}
+applyFullscreenRestrictionInYt();
+return;
+}
+if (customView != null) {
+rootLayout.removeView(customView);
+}
+customView = view;
+customViewCallback = callback;
+rootLayout.addView(customView, new FrameLayout.LayoutParams(-1, -1));
+exitFsBtn.setVisibility(View.VISIBLE);
+exitFsBtn.bringToFront();
+}
+​@Override
+public void onHideCustomView() {
+if (customView != null) {
+rootLayout.removeView(customView);
+customView = null;
+}
+if (customViewCallback != null) {
+try { customViewCallback.onCustomViewHidden(); } catch (Exception ignored) {}
+customViewCallback = null;
+}
+if (!playerFullscreen) {
+exitFsBtn.setVisibility(View.GONE);
+}
+forceAudioResume();
+}
+};
+ytWebView.setWebChromeClient(ytChromeClient);
+playerContainer.addView(ytWebView, new FrameLayout.LayoutParams(-1, -1));
+​// Marca de agua discreta de la empresa
+LinearLayout watermark = new LinearLayout(this);
+watermark.setOrientation(LinearLayout.HORIZONTAL);
+watermark.setGravity(Gravity.CENTER_VERTICAL);
+GradientDrawable wmBg = new GradientDrawable();
+wmBg.setColor(Color.parseColor("#9907090e"));
+wmBg.setCornerRadius(16);
+wmBg.setStroke(1, Color.parseColor("#33ffffff"));
+watermark.setBackground(wmBg);
+watermark.setPadding(16, 8, 16, 8);
+watermark.addView(crearEcualizadorAnimado(10, 18));
+​watermarkText = new TextView(this);
+watermarkText.setText("  DIVERSIONES KEILER • EN VIVO");
+watermarkText.setTextColor(Color.WHITE);
+watermarkText.setTextSize(10);
+watermarkText.setTypeface(null, Typeface.BOLD);
+watermark.addView(watermarkText);
+​FrameLayout.LayoutParams wmLp = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+wmLp.gravity = Gravity.TOP | Gravity.START;
+wmLp.setMargins(18, 16, 0, 0);
+playerContainer.addView(watermark, wmLp);
+​// Contenedor del Visualizador Animado Inteligente (sobre el video)
+djOverlay = new FrameLayout(this);
+djOverlay.setBackgroundColor(Color.parseColor("#060913"));
+djOverlay.setVisibility(View.GONE);
+​smartVisualizerView = new SmartVisualizerView(this);
+djOverlay.addView(smartVisualizerView, new FrameLayout.LayoutParams(-1, -1));
+​// Info central sobre la animacion
+LinearLayout djCenter = new LinearLayout(this);
+djCenter.setOrientation(LinearLayout.VERTICAL);
+djCenter.setGravity(Gravity.CENTER);
+djCenter.setPadding(28, 16, 28, 16);
+​djCenter.addView(crearEcualizadorAnimado(24, 54));
+​djBrandTitle = new TextView(this);
+djBrandTitle.setText("DIVERSIONES KEILER");
+djBrandTitle.setTextColor(Color.parseColor("#00f0ff"));
+djBrandTitle.setTextSize(19);
+djBrandTitle.setTypeface(null, Typeface.BOLD);
+djBrandTitle.setGravity(Gravity.CENTER);
+djBrandTitle.setShadowLayer(12f, 0f, 0f, Color.BLACK);
+djBrandTitle.setPadding(0, 10, 0, 4);
+djCenter.addView(djBrandTitle);
+​djTrackTitle = new TextView(this);
+djTrackTitle.setText("Visualizador DJ Activo");
+djTrackTitle.setTextColor(Color.WHITE);
+djTrackTitle.setTextSize(11);
+djTrackTitle.setMaxLines(1);
+djTrackTitle.setGravity(Gravity.CENTER);
+GradientDrawable pillBg = new GradientDrawable();
+pillBg.setColor(Color.parseColor("#9905070e"));
+pillBg.setCornerRadius(28);
+pillBg.setStroke(1, Color.parseColor("#33ffffff"));
+djTrackTitle.setBackground(pillBg);
+djTrackTitle.setPadding(24, 7, 24, 7);
+djCenter.addView(djTrackTitle);
+​djStyleText = new TextView(this);
+djStyleText.setText("Espectro Neón • Toca para ver reproductor");
+djStyleText.setTextColor(Color.parseColor("#cbd5e1"));
+djStyleText.setTextSize(9.5f);
+djStyleText.setGravity(Gravity.CENTER);
+djStyleText.setPadding(0, 8, 0, 0);
+djCenter.addView(djStyleText);
+​djOverlay.addView(djCenter, new FrameLayout.LayoutParams(-1, -1));
+​// Boton rapido para cambiar estilo de animacion sin ocultar el visualizador
+Button btnNextStyle = new Button(this);
+btnNextStyle.setText("🎨 Cambiar Animación");
+btnNextStyle.setTextSize(10);
+btnNextStyle.setAllCaps(false);
+btnNextStyle.setTextColor(Color.WHITE);
+GradientDrawable stBtnBg = new GradientDrawable();
+stBtnBg.setColor(Color.parseColor("#B307090e"));
+stBtnBg.setCornerRadius(28);
+stBtnBg.setStroke(2, Color.parseColor("#44ffffff"));
+btnNextStyle.setBackground(stBtnBg);
+btnNextStyle.setPadding(24, 8, 24, 8);
+btnNextStyle.setMinimumHeight(0);
+btnNextStyle.setMinHeight(0);
+btnNextStyle.setOnClickListener(v -> cycleVisualizerStyleInternal());
+FrameLayout.LayoutParams stBtnLp = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+stBtnLp.gravity = Gravity.BOTTOM | Gravity.END;
+stBtnLp.setMargins(0, 0, 16, 14);
+djOverlay.addView(btnNextStyle, stBtnLp);
+​// Al tocar cualquier parte de la animacion, se oculta y vuelve sola tras X segundos si no tiene video
+djOverlay.setOnClickListener(v -> {
+setVisualizerVisible(false, true);
+if (currentTrackIsAudioOnly && autoVisualizerEnabled && !visualizerManualOff) {
+scheduleAutoVisualizer(visualizerIdleSeconds * 1000L);
+}
+});
+​playerContainer.addView(djOverlay, new FrameLayout.LayoutParams(-1, -1));
+​// WebView principal de tu interfaz index.html
+uiWebView = new WebView(this);
+uiWebView.setBackgroundColor(Color.parseColor("#07090e"));
+WebSettings uiS = uiWebView.getSettings();
+uiS.setJavaScriptEnabled(true);
+uiS.setDomStorageEnabled(true);
+uiS.setDatabaseEnabled(true);
+uiS.setAllowFileAccess(true);
+uiS.setAllowContentAccess(true);
+uiS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+uiWebView.clearCache(true);
+​uiWebView.addJavascriptInterface(new UiBridge(), "AndroidBridge");
+uiWebView.setWebViewClient(new WebViewClient() {
+@Override
+public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+if (request != null && request.isForMainFrame() && !loadedFallbackAsset) {
+loadedFallbackAsset = true;
+view.loadUrl("file:///android_asset/index.html");
+}
+}
+@Override
+public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+if (request != null && request.isForMainFrame() && errorResponse.getStatusCode() >= 400 && !loadedFallbackAsset) {
+loadedFallbackAsset = true;
+view.loadUrl("file:///android_asset/index.html");
+}
+}
+});
+uiWebView.setWebChromeClient(new WebChromeClient() {
+@Override
+public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+filePathCallback = callback;
+try {
+startActivityForResult(params.createIntent(), FILE_CHOOSER_REQ);
+} catch (Exception e) {
+filePathCallback = null;
+return false;
+}
+return true;
+}
+});
+​FrameLayout.LayoutParams pInitLp = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, getNormalPlayerHeight());
+pInitLp.gravity = Gravity.TOP;
+rootLayout.addView(playerContainer, pInitLp);
+​FrameLayout.LayoutParams uInitLp = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+rootLayout.addView(uiWebView, uInitLp);
+​exitFsBtn = new Button(this);
+exitFsBtn.setText("✕  SALIR DE PANTALLA COMPLETA");
+exitFsBtn.setTextSize(13);
+exitFsBtn.setAllCaps(true);
+exitFsBtn.setTypeface(null, Typeface.BOLD);
+exitFsBtn.setTextColor(Color.WHITE);
+GradientDrawable fsBg = new GradientDrawable(
+GradientDrawable.Orientation.LEFT_RIGHT,
+new int[]{Color.parseColor("#EF4444"), Color.parseColor("#B91C1C")}
+);
+fsBg.setCornerRadius(44);
+fsBg.setStroke(4, Color.WHITE);
+exitFsBtn.setBackground(fsBg);
+exitFsBtn.setElevation(32f);
+exitFsBtn.setPadding(34, 16, 34, 16);
+exitFsBtn.setVisibility(View.GONE);
+exitFsBtn.setOnClickListener(v -> exitAllFullscreenModes());
+​FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+fsLp.gravity = Gravity.TOP | Gravity.END;
+fsLp.setMargins(20, 26, 22, 0);
+rootLayout.addView(exitFsBtn, fsLp);
+​rootLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+int w = right - left;
+int h = bottom - top;
+if (w > 0 && h > 0 && (w != lastRootW || h != lastRootH)) {
+lastRootW = w;
+lastRootH = h;
+if (pendingResizeTask != null) mainHandler.removeCallbacks(pendingResizeTask);
+pendingResizeTask = () -> {
+applyPlayerLayout();
+notifyYouTubeResize();
+};
+mainHandler.postDelayed(pendingResizeTask, 80);
+}
+});
+​setContentView(rootLayout);
+​applyPlayerLayout();
+uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
+}
+​// Gestion del Visualizador Animado Inteligente
+private void setVisualizerVisible(boolean visible, boolean notifyJs) {
+if (visible) {
+djOverlay.setVisibility(View.VISIBLE);
+djOverlay.bringToFront();
+smartVisualizerView.setAnimating(true);
+startStyleAutoRotation();
+} else {
+djOverlay.setVisibility(View.GONE);
+smartVisualizerView.setAnimating(false);
+stopStyleAutoRotation();
+}
+if (notifyJs) {
+uiWebView.evaluateJavascript(
+"if(window.__onNativeDjModeChanged) window.__onNativeDjModeChanged(" + visible + ");", null);
+}
+}
+​private void cancelAutoVisualizerTimer() {
+if (autoVisualizerTask != null) {
+mainHandler.removeCallbacks(autoVisualizerTask);
+autoVisualizerTask = null;
+}
+}
+​private void scheduleAutoVisualizer(long delayMs) {
+cancelAutoVisualizerTimer();
+if (!autoVisualizerEnabled || !currentTrackIsAudioOnly || visualizerManualOff) return;
+autoVisualizerTask = () -> {
+if (currentTrackIsAudioOnly && autoVisualizerEnabled && !visualizerManualOff && !playerCollapsed) {
+setVisualizerVisible(true, true);
+}
+};
+mainHandler.postDelayed(autoVisualizerTask, Math.max(1500L, delayMs));
+}
+​private void startStyleAutoRotation() {
+stopStyleAutoRotation();
+styleRotateTask = new Runnable() {
+@Override
+public void run() {
+if (djOverlay.getVisibility() == View.VISIBLE) {
+cycleVisualizerStyleInternal();
+mainHandler.postDelayed(this, 14000L);
+}
+}
+};
+mainHandler.postDelayed(styleRotateTask, 14000L);
+}
+​private void stopStyleAutoRotation() {
+if (styleRotateTask != null) {
+mainHandler.removeCallbacks(styleRotateTask);
+styleRotateTask = null;
+}
+}
+​private void cycleVisualizerStyleInternal() {
+int nextIdx = (smartVisualizerView.getStyleIndex() + 1) % VISUALIZER_STYLE_NAMES.length;
+applyVisualizerStyleIndex(nextIdx, true);
+}
+​private void applyVisualizerStyleIndex(int idx, boolean notifyJs) {
+int cleanIdx = ((idx % VISUALIZER_STYLE_NAMES.length) + VISUALIZER_STYLE_NAMES.length) % VISUALIZER_STYLE_NAMES.length;
+smartVisualizerView.setStyleIndex(cleanIdx);
+djStyleText.setText(VISUALIZER_STYLE_NAMES[cleanIdx] + " • Toca para ver reproductor");
+if (notifyJs) {
+uiWebView.evaluateJavascript(
+"if(window.__onNativeVisualizerStyleChanged) window.__onNativeVisualizerStyleChanged(" + cleanIdx + ");", null);
+}
+}
+​@Override
+protected void onPause() {
+super.onPause();
+if (smartVisualizerView != null) smartVisualizerView.setAnimating(false);
+stopStyleAutoRotation();
+}
+​@Override
+protected void onResume() {
+super.onResume();
+if (djOverlay != null && djOverlay.getVisibility() == View.VISIBLE) {
+smartVisualizerView.setAnimating(true);
+startStyleAutoRotation();
+}
+}
+​@Override
+protected void onDestroy() {
+cancelAutoVisualizerTimer();
+stopStyleAutoRotation();
+super.onDestroy();
+}
+​private int getNormalPlayerHeight() {
+int rootW = rootLayout != null ? rootLayout.getWidth() : 0;
+int rootH = rootLayout != null ? rootLayout.getHeight() : 0;
+if (rootW <= 0 || rootH <= 0) {
+DisplayMetrics dm = getResources().getDisplayMetrics();
+rootW = dm.widthPixels;
+rootH = dm.heightPixels;
+}
+int ideal169 = (int) (rootW * 9f / 16f);
+int maxH = (int) (rootH * (rootW > rootH ? 0.45f : 0.38f));
+return Math.max(180, Math.min(ideal169, maxH));
+}
+​private void notifyYouTubeResize() {
+ytWebView.evaluateJavascript(
+"(function(){"
++ "try{window.dispatchEvent(new Event('resize'));}catch(e){}"
++ "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
++ "if(v){ v.style.width='100vw';v.style.height='100vh';v.style.top='0px';v.style.left='0px'; }"
++ "})();", null);
+}
+​private void exitAllFullscreenModes() {
+if (customView != null) {
+ytChromeClient.onHideCustomView();
+}
+if (playerFullscreen) {
+applyPlayerFullscreen(false);
+} else {
+exitFsBtn.setVisibility(View.GONE);
+forceAudioResume();
+}
+}
+​@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+if (requestCode == FILE_CHOOSER_REQ) {
+if (filePathCallback != null) {
+Uri[] res = (resultCode == RESULT_OK && data != null && data.getData() != null)
+? new Uri[]{data.getData()} : null;
+filePathCallback.onReceiveValue(res);
+filePathCallback = null;
+}
+} else {
+super.onActivityResult(requestCode, resultCode, data);
+}
+}
+​@Override
+public void onConfigurationChanged(Configuration newConfig) {
+super.onConfigurationChanged(newConfig);
+mainHandler.postDelayed(() -> {
+applyPlayerLayout();
+notifyYouTubeResize();
+}, 180);
+}
+​// Mantiene playerContainer siempre en su tamaño 16:9 real para evitar pausas al abrir modales
+private void applyPlayerLayout() {
+int normalH = getNormalPlayerHeight();
+FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
+FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
+​if (playerFullscreen) {
+if (pLp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
+pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+playerContainer.setLayoutParams(pLp);
+}
+playerContainer.setAlpha(1f);
+playerContainer.bringToFront();
+exitFsBtn.setVisibility(View.VISIBLE);
+exitFsBtn.bringToFront();
+} else if (playerCollapsed) {
+if (pLp.height != normalH) {
+pLp.height = normalH;
+playerContainer.setLayoutParams(pLp);
+}
+playerContainer.setAlpha(1f);
+if (uLp.topMargin != 0) {
+uLp.topMargin = 0;
+uiWebView.setLayoutParams(uLp);
+}
+uiWebView.bringToFront();
+if (customView == null) exitFsBtn.setVisibility(View.GONE);
+} else {
+if (pLp.height != normalH) {
+pLp.height = normalH;
+playerContainer.setLayoutParams(pLp);
+}
+playerContainer.setAlpha(1f);
+if (uLp.topMargin != normalH) {
+uLp.topMargin = normalH;
+uiWebView.setLayoutParams(uLp);
+}
+playerContainer.bringToFront();
+if (customView == null) exitFsBtn.setVisibility(View.GONE);
+}
+}
+​private void applyPlayerFullscreen(boolean fs) {
+if (fs && !allowFullscreen) return;
+playerFullscreen = fs;
+if (fs) playerCollapsed = false;
+applyPlayerLayout();
+mainHandler.postDelayed(this::notifyYouTubeResize, 120);
+if (!fs) {
+forceAudioResume();
+}
+}
+​private void forceAudioResume() {
+Runnable r = () -> ytWebView.evaluateJavascript(
+"(function(){"
++ "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
++ "var mp=document.getElementById('movie_player');"
++ "if(mp){try{if(typeof mp.isMuted==='function'&&mp.isMuted()&&typeof mp.unMute==='function')mp.unMute();if(typeof mp.setVolume==='function')mp.setVolume(100);}catch(e){}}"
++ "if(v){"
++ "  if(v.muted) v.muted=false;"
++ "  if(v.volume<1) v.volume=1.0;"
++ "  if(!window.__keilerUserPaused && v.paused && !v.ended){"
++ "    try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}"
++ "  }"
++ "}"
++ "})();", null);
+mainHandler.postDelayed(r, 200);
+mainHandler.postDelayed(r, 700);
+}
+​private void applyFullscreenRestrictionInYt() {
+String css = allowFullscreen
+? ""
+: ".ytp-fullscreen-button,button.fullscreen-icon,button[aria-label*='Pantalla completa'],button[aria-label*='pantalla completa'],button[aria-label*='Full screen'],button[aria-label*='full screen'],.icon-button.fullscreen-icon{display:none!important;pointer-events:none!important;visibility:hidden!important;}";
+String js = "(function(){"
++ "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
++ "try{"
++ "  var st=document.getElementById('keiler-fs-lock');"
++ "  if(!st){st=document.createElement('style');st.id='keiler-fs-lock';(document.head||document.documentElement).appendChild(st);}"
++ "  st.textContent="" + css + "";"
++ "}catch(e){}"
++ "})();";
+ytWebView.evaluateJavascript(js, null);
+}
+​private void injectYouTubeCleaner() {
+String js = "(function(){"
++ "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
++ "if(!window.__keilerFsPatched){"
++ "  window.__keilerFsPatched = true;"
++ "  try{"
++ "    var oReq = Element.prototype.requestFullscreen;"
++ "    if(oReq){ Element.prototype.requestFullscreen = function(){ if(!window.__keilerAllowFs) return Promise.resolve(); return oReq.apply(this, arguments); }; }"
++ "    var oWReq = Element.prototype.webkitRequestFullscreen;"
++ "    if(oWReq){ Element.prototype.webkitRequestFullscreen = function(){ if(!window.__keilerAllowFs) return; return oWReq.apply(this, arguments); }; }"
++ "    var oEnter = HTMLVideoElement.prototype.webkitEnterFullscreen;"
++ "    if(oEnter){ HTMLVideoElement.prototype.webkitEnterFullscreen = function(){ if(!window.__keilerAllowFs) return; return oEnter.apply(this, arguments); }; }"
++ "  }catch(e){}"
++ "}"
++ "try{"
++ "  if(!document.getElementById('keiler-yt-css')){"
++ "    var st = document.createElement('style');"
++ "    st.id = 'keiler-yt-css';"
++ "    st.textContent = 'ytm-mobile-topbar-renderer,header.mobile-topbar-header,.mobile-topbar-header,ytm-pivot-bar-renderer,ytm-item-section-renderer,ytm-watch-metadata,ytm-slim-video-metadata-section-renderer,ytm-comments-entry-point-header-renderer,ytm-app-banner,.open-in-app-button,.ytm-autonav-bar,.ytp-autonav-endscreen-upnext-container,.watch-below-the-player{display:none!important;opacity:0!important;pointer-events:none!important;}.ytp-unmute,.ytp-unmute-inner,.ytp-unmute-icon,.ytp-unmute-text,.ytm-unmute-button{opacity:0!important;}html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;}#player-container-id,.player-container{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-height:100vh!important;padding-top:0!important;z-index:9999!important;background:#000!important;}#movie_player,.html5-video-player,.html5-video-container{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;background:#000!important;}video.html5-main-video{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;}';"
++ "    (document.head || document.documentElement).appendChild(st);"
++ "  }"
++ "}catch(e){}"
++ "if(!window.__keilerPageInit){"
++ "  window.__keilerPageInit = true;"
++ "  window.__keilerEndedSent = false;"
++ "  window.__keilerUserPaused = false;"
++ "  window.__keilerAutoStarted = false;"
++ "  window.__keilerFading = null;"
++ "  window.__keilerFadeInDone = false;"
++ "  window.__keilerEndFading = false;"
++ "  window.__keilerNativeTapCount = 0;"
++ "  window.__keilerLastTapTime = 0;"
++ "  window.__keilerLastPlayKick = 0;"
++ "}"
++ "function findUnmuteBtn(){"
++ "  var sel = '.ytp-unmute,button.ytp-unmute,.ytm-unmute-button,button[aria-label*="Activar sonido" i],button[aria-label*="activar el sonido" i],button[aria-label*="Unmute" i]';"
++ "  var list = document.querySelectorAll(sel);"
++ "  for(var i=0;i<list.length;i++){"
++ "    var r = list[i].getBoundingClientRect();"
++ "    if(r.width > 10 && r.height > 10) return list[i];"
++ "  }"
++ "  return null;"
++ "}"
++ "function startFadeIn(v, mp){"
++ "  if(window.__keilerFadeInDone || window.__keilerFading) return;"
++ "  window.__keilerFading = 'in';"
++ "  var steps = 20, step = 0;"
++ "  try{ v.muted = false; v.volume = 0.05; }catch(e){}"
++ "  if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(5); }catch(e){} }"
++ "  if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
++ "  window.__keilerFadeTimer = setInterval(function(){"
++ "    if(window.__keilerFading !== 'in'){ clearInterval(window.__keilerFadeTimer); return; }"
++ "    step++;"
++ "    var vol = Math.min(1.0, 0.05 + 0.95 * (step / steps));"
++ "    try{ v.muted = false; v.volume = vol; }catch(e){}"
++ "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(vol * 100)); }catch(e){} }"
++ "    if(step >= steps){"
++ "      clearInterval(window.__keilerFadeTimer);"
++ "      window.__keilerFading = null;"
++ "      window.__keilerFadeInDone = true;"
++ "    }"
++ "  }, 50);"
++ "}"
++ "function checkAudioAndState(){"
++ "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
++ "  var mp = document.getElementById('movie_player');"
++ "  if(!v) return;"
++ "  var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
++ "  if(isAd){"
++ "    var sb = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');"
++ "    if(sb) sb.click();"
++ "    v.muted = true;"
++ "    if(isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.2){ v.currentTime = v.duration; } else { v.playbackRate = 16; }"
++ "    return;"
++ "  }"
++ "  if(v.playbackRate !== 1) v.playbackRate = 1;"
++ "  var isMpMuted = mp && typeof mp.isMuted === 'function' && mp.isMuted();"
++ "  if(v.muted || isMpMuted){"
++ "    var btn = findUnmuteBtn();"
++ "    if(btn){ try{ btn.click(); }catch(e){} }"
++ "    if(mp && typeof mp.unMute === 'function'){ try{ mp.unMute(); }catch(e){} }"
++ "    try{ v.muted = false; }catch(e){}"
++ "    if(btn){"
++ "      var now = Date.now();"
++ "      if(window.__keilerNativeTapCount < 3 && (now - window.__keilerLastTapTime) > 900){"
++ "        var rect = btn.getBoundingClientRect();"
++ "        if(rect.width > 10 && rect.height > 10 && window.innerWidth > 0 && window.innerHeight > 0){"
++ "          window.__keilerLastTapTime = now;"
++ "          window.__keilerNativeTapCount++;"
++ "          var rx = (rect.left + rect.width / 2) / window.innerWidth;"
++ "          var ry = (rect.top + rect.height / 2) / window.innerHeight;"
++ "          if(window.YTPlayerBridge && window.YTPlayerBridge.tapAt){ window.YTPlayerBridge.tapAt(rx, ry); }"
++ "        }"
++ "      }"
++ "    }"
++ "  }"
++ "  if(!window.__keilerFading && !window.__keilerEndFading && window.__keilerFadeInDone && v.volume < 0.99){"
++ "    try{ v.volume = 1.0; }catch(e){}"
++ "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(100); }catch(e){} }"
++ "  }"
++ "  if(!v.paused && !v.ended && v.currentTime > 0.4){"
++ "    window.__keilerAutoStarted = true;"
++ "  }"
++ "  if(!window.__keilerAutoStarted && !window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 3){"
++ "    var tNow = Date.now();"
++ "    if(tNow - window.__keilerLastPlayKick > 1800){"
++ "      window.__keilerLastPlayKick = tNow;"
++ "      try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}"
++ "    }"
++ "  }"
++ "  if(!v.paused && !v.ended && !v.muted && !window.__keilerFadeInDone && !window.__keilerFading){"
++ "    startFadeIn(v, mp);"
++ "  }"
++ "  var playing = !v.paused && !v.ended;"
++ "  if(window.__keilerLastPlaying !== playing){"
++ "    window.__keilerLastPlaying = playing;"
++ "    if(window.YTPlayerBridge) window.YTPlayerBridge.onPlaybackState(playing);"
++ "  }"
++ "  if(isFinite(v.duration) && v.duration > 12){"
++ "    var rem = v.duration - v.currentTime;"
++ "    if(rem <= 2.8 && rem > 0.55 && window.__keilerFading !== 'out'){"
++ "      window.__keilerEndFading = true;"
++ "      var endVol = Math.max(0.02, Math.min(1.0, rem / 2.8));"
++ "      try{ v.volume = endVol; }catch(e){}"
++ "      if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(endVol * 100)); }catch(e){} }"
++ "    }"
++ "  }"
++ "  if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.55))){"
++ "    if(!window.__keilerEndedSent){"
++ "      window.__keilerEndedSent = true;"
++ "      try{ v.volume = 0; v.pause(); }catch(e){}"
++ "      if(window.YTPlayerBridge) window.YTPlayerBridge.onVideoEnded();"
++ "    }"
++ "  }"
++ "}"
++ "checkAudioAndState();"
++ "if(window.__keilerLoop) return;"
++ "window.__keilerLoop = setInterval(checkAudioAndState, 400);"
++ "})();";
+ytWebView.evaluateJavascript(js, null);
+applyFullscreenRestrictionInYt();
+}
+​private LinearLayout crearEcualizadorAnimado(int anchoBarra, int altoMax) {
+LinearLayout eq = new LinearLayout(this);
+eq.setOrientation(LinearLayout.HORIZONTAL);
+eq.setGravity(Gravity.BOTTOM);
+String[] colores = {"#00f0ff", "#a855f7", "#00f0ff", "#f59e0b"};
+int[] duraciones = {420, 620, 510, 700};
+​for (int i = 0; i < 4; i++) {
+View bar = new View(this);
+GradientDrawable gd = new GradientDrawable();
+gd.setColor(Color.parseColor(colores[i]));
+gd.setCornerRadius(6);
+bar.setBackground(gd);
+​LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(5, anchoBarra / 2), altoMax);
+lp.setMargins(3, 0, 3, 0);
+bar.setLayoutParams(lp);
+bar.setPivotY(altoMax);
+​ObjectAnimator anim = ObjectAnimator.ofFloat(bar, "scaleY", 0.22f, 1.0f);
+anim.setDuration(duraciones[i]);
+anim.setRepeatCount(ValueAnimator.INFINITE);
+anim.setRepeatMode(ValueAnimator.REVERSE);
+anim.start();
+eq.addView(bar);
+}
+return eq;
+}
+​private class PlayerInternalBridge {
+@JavascriptInterface
+public void onPlaybackState(boolean playing) {
+mainHandler.post(() -> {
+isCurrentlyPlaying = playing;
+if (pendingPlayStateTask != null) mainHandler.removeCallbacks(pendingPlayStateTask);
+pendingPlayStateTask = () -> uiWebView.evaluateJavascript(
+"if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null);
+mainHandler.postDelayed(pendingPlayStateTask, 280);
+});
+}
+​@JavascriptInterface
+public void onVideoEnded() {
+mainHandler.post(() -> {
+isCurrentlyPlaying = false;
+uiWebView.evaluateJavascript(
+"if(window.__onNativeVideoEnded) window.__onNativeVideoEnded();", null);
+});
+}
+​@JavascriptInterface
+public void tapAt(float rx, float ry) {
+mainHandler.post(() -> {
+int w = ytWebView.getWidth();
+int h = ytWebView.getHeight();
+if (w <= 0 || h <= 0) return;
+float px = Math.max(2f, Math.min(w - 2f, rx * w));
+float py = Math.max(2f, Math.min(h - 2f, ry * h));
+long downTime = SystemClock.uptimeMillis();
+MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, px, py, 0);
+MotionEvent up = MotionEvent.obtain(downTime, downTime + 45, MotionEvent.ACTION_UP, px, py, 0);
+ytWebView.dispatchTouchEvent(down);
+mainHandler.postDelayed(() -> {
+ytWebView.dispatchTouchEvent(up);
+down.recycle();
+up.recycle();
+}, 45);
+});
+}
+}
+​private class UiBridge {
+@JavascriptInterface
+public void loadVideo(String videoId, String title) {
+mainHandler.post(() -> {
+if (title != null && !title.isEmpty()) djTrackTitle.setText(title);
+final int gen = ++loadGeneration;
+if (!hasLoadedFirstVideo || !isCurrentlyPlaying) {
+hasLoadedFirstVideo = true;
+ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+return;
+}
+String fadeJs = "(function(){"
++ "window.__keilerFading='out';"
++ "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
++ "var mp=document.getElementById('movie_player');"
++ "if(!v||v.paused)return;"
++ "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
++ "var steps=15,step=0;"
++ "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
++ "window.__keilerFadeTimer=setInterval(function(){"
++ "  step++;"
++ "  var vol=Math.max(0,startVol*(1-step/steps));"
++ "  try{v.volume=vol;}catch(e){}"
++ "  if(mp&&typeof mp.setVolume==='function'){try{mp.setVolume(Math.round(vol*100));}catch(e){}}"
++ "  if(step>=steps){clearInterval(window.__keilerFadeTimer);try{v.pause();}catch(e){}}"
++ "},50);"
++ "})();";
+ytWebView.evaluateJavascript(fadeJs, null);
+mainHandler.postDelayed(() -> {
+if (gen == loadGeneration) {
+ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+}
+}, 780);
+});
+}
+​@JavascriptInterface
+public void togglePlay() {
+mainHandler.post(() -> ytWebView.evaluateJavascript(
+"(function(){var v=document.querySelector('video.html5-main-video')||document.querySelector('video');var mp=document.getElementById('movie_player');if(v){if(v.paused){window.__keilerUserPaused=false;v.muted=false;v.volume=1;if(mp&&mp.unMute){try{mp.unMute();mp.setVolume(100);}catch(e){}}v.play();}else{window.__keilerUserPaused=true;v.pause();}}})();",
+null));
+}
+​@JavascriptInterface
+public void setPlayerCollapsed(boolean collapsed) {
+mainHandler.post(() -> {
+playerCollapsed = collapsed;
+if (collapsed) playerFullscreen = false;
+applyPlayerLayout();
+});
+}
+​@JavascriptInterface
+public void setAllowFullscreen(boolean allowed) {
+mainHandler.post(() -> {
+allowFullscreen = allowed;
+if (!allowed) {
+exitAllFullscreenModes();
+}
+applyFullscreenRestrictionInYt();
+});
+}
+​@JavascriptInterface
+public void toggleFullscreen() {
+mainHandler.post(() -> {
+if (!allowFullscreen) return;
+applyPlayerFullscreen(!playerFullscreen);
+});
+}
+​@JavascriptInterface
+public void setDjMode(boolean active) {
+mainHandler.post(() -> {
+cancelAutoVisualizerTimer();
+visualizerManualOff = !active;
+setVisualizerVisible(active, false);
+});
+}
+​@JavascriptInterface
+public void setSmartVisualizerConfig(boolean autoEnabled, int idleSeconds) {
+mainHandler.post(() -> {
+autoVisualizerEnabled = autoEnabled;
+visualizerIdleSeconds = Math.max(3, Math.min(60, idleSeconds));
+if (!autoEnabled && currentTrackIsAudioOnly && djOverlay.getVisibility() == View.VISIBLE) {
+cancelAutoVisualizerTimer();
+}
+});
+}
+​@JavascriptInterface
+public void setTrackAudioOnly(boolean isAudioOnly, String title, String channel) {
+mainHandler.post(() -> {
+cancelAutoVisualizerTimer();
+currentTrackIsAudioOnly = isAudioOnly;
+visualizerManualOff = false;
+if (title != null && !title.isEmpty()) {
+djTrackTitle.setText(title);
+}
+if (isAudioOnly && autoVisualizerEnabled) {
+scheduleAutoVisualizer(3000L);
+} else {
+setVisualizerVisible(false, true);
+}
+});
+}
+​@JavascriptInterface
+public void setVisualizerStyle(int styleIdx) {
+mainHandler.post(() -> applyVisualizerStyleIndex(styleIdx, false));
+}
+​@JavascriptInterface
+public void updateBrand(String name, String slogan, String colorHex) {
+mainHandler.post(() -> {
+if (name != null && !name.isEmpty()) {
+watermarkText.setText("  " + name.toUpperCase() + " • EN VIVO");
+djBrandTitle.setText(name.toUpperCase());
+}
+try {
+if (colorHex != null && colorHex.startsWith("#")) {
+int c = Color.parseColor(colorHex);
+djBrandTitle.setTextColor(c);
+smartVisualizerView.setPrimaryColor(c);
+}
+} catch (Exception ignored) {}
+});
+}
+​@JavascriptInterface
+public void searchYouTube(String query, String callbackId) {
+new Thread(() -> {
+JSONArray results = fetchYouTubeSearchNative(query);
+String safeJson = results.toString().replace((char) 0x2028, ' ').replace((char) 0x2029, ' ');
+mainHandler.post(() -> uiWebView.evaluateJavascript(
+"if(window.__onNativeSearchResults) window.__onNativeSearchResults('" + callbackId + "', " + safeJson + ");",
+null));
+}).start();
+}
+}
+​private JSONArray fetchYouTubeSearchNative(String query) {
+JSONArray out = new JSONArray();
+try {
+String urlStr = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8");
+HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+conn.setConnectTimeout(7000);
+conn.setReadTimeout(7000);
+conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+conn.setRequestProperty("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
+conn.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667");
+​BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+StringBuilder sb = new StringBuilder();
+String line;
+while ((line = br.readLine()) != null) sb.append(line);
+br.close();
+​String html = sb.toString();
+String marker = "var ytInitialData = ";
+int idx = html.indexOf(marker);
+if (idx < 0) {
+marker = "ytInitialData = ";
+idx = html.indexOf(marker);
+}
+if (idx < 0) return out;
+​int start = html.indexOf('{', idx + marker.length());
+if (start < 0) return out;
+​int depth = 0;
+boolean inStr = false;
+boolean esc = false;
+int end = -1;
+for (int i = start; i < html.length(); i++) {
+char c = html.charAt(i);
+if (esc) { esc = false; continue; }
+if (c == '\' && inStr) { esc = true; continue; }
+if (c == '"') { inStr = !inStr; continue; }
+if (!inStr) {
+if (c == '{') depth++;
+else if (c == '}') {
+depth--;
+if (depth == 0) { end = i + 1; break; }
+}
+}
+}
+if (end > start) {
+JSONObject root = new JSONObject(html.substring(start, end));
+collectVideos(root, out, new HashSet<>());
+}
+} catch (Exception ignored) {}
+return out;
+}
+​private void collectVideos(Object node, JSONArray out, HashSet<String> seen) {
+if (node == null || out.length() >= 18) return;
+if (node instanceof JSONObject) {
+JSONObject obj = (JSONObject) node;
+if (obj.has("videoRenderer")) {
+JSONObject vr = obj.optJSONObject("videoRenderer");
+if (vr != null) {
+String vid = vr.optString("videoId", "");
+if (vid.length() == 11 && !seen.contains(vid)) {
+String title = extractText(vr.optJSONObject("title"));
+String channel = extractText(vr.optJSONObject("ownerText"));
+if (channel.isEmpty()) channel = extractText(vr.optJSONObject("longBylineText"));
+if (channel.isEmpty()) channel = "YouTube";
+String duration = extractText(vr.optJSONObject("lengthText"));
+if (!title.isEmpty()) {
+try {
+JSONObject item = new JSONObject();
+item.put("id", vid);
+item.put("title", title);
+item.put("channel", channel);
+item.put("duration", duration);
+item.put("category", "YouTube");
+out.put(item);
+seen.add(vid);
+} catch (Exception ignored) {}
+}
+}
+}
+}
+Iterator<String> keys = obj.keys();
+while (keys.hasNext() && out.length() < 18) {
+collectVideos(obj.opt(keys.next()), out, seen);
+}
+} else if (node instanceof JSONArray) {
+JSONArray arr = (JSONArray) node;
+for (int i = 0; i < arr.length() && out.length() < 18; i++) {
+collectVideos(arr.opt(i), out, seen);
+}
+}
+}
+​private String extractText(JSONObject textObj) {
+if (textObj == null) return "";
+String simple = textObj.optString("simpleText", "");
+if (!simple.isEmpty()) return simple;
+JSONArray runs = textObj.optJSONArray("runs");
+if (runs != null && runs.length() > 0) {
+StringBuilder sb = new StringBuilder();
+for (int i = 0; i < runs.length(); i++) {
+JSONObject r = runs.optJSONObject(i);
+if (r != null) sb.append(r.optString("text", ""));
+}
+return sb.toString();
+}
+return "";
+}
+​@Override
+public void onBackPressed() {
+if (customView != null || playerFullscreen) {
+exitAllFullscreenModes();
+return;
+}
+uiWebView.evaluateJavascript("window.__handleNativeBack ? window.__handleNativeBack() : false", value -> {
+if (!"true".equals(value)) {
+MainActivity.super.onBackPressed();
+}
+});
+}
+}
+EOF
+​OWNER_LOWER=(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+REPO_NAME="${GITHUB_REPOSITORY#*/}"
+LIVE_URL="https://{OWNER_LOWER}.github.io/{REPO_NAME}/"
+sed -i "s|__LIVE_UI_URL__|{LIVE_URL}|g" app/src/main/java/com/keiler/player/MainActivity.java
+​- name: Compilar APK
+run: |
+gradle assembleDebug
+cp app/build/outputs/apk/debug/app-debug.apk Diversiones-Keiler.apk
+​- name: Subir APK listo para descargar
+uses: actions/upload-artifact@v4
+with:
+name: Diversiones-Keiler-APK
+path: Diversiones-Keiler.apk
