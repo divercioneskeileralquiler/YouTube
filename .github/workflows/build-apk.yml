@@ -69,8 +69,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 3
-                  versionName "3.0"
+                  versionCode 5
+                  versionName "3.2"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -101,7 +101,7 @@ jobs:
           </manifest>
           EOF
 
-      - name: Generar motor nativo de YouTube
+      - name: Generar motor nativo de YouTube v3.2
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -118,8 +118,10 @@ jobs:
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
+          import android.os.SystemClock;
           import android.util.DisplayMetrics;
           import android.view.Gravity;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.view.ViewGroup;
           import android.view.WindowManager;
@@ -171,7 +173,11 @@ jobs:
               private final Handler mainHandler = new Handler(Looper.getMainLooper());
               private boolean playerCollapsed = true;
               private boolean playerFullscreen = false;
+              private boolean allowFullscreen = false;
               private boolean loadedFallbackAsset = false;
+              private boolean hasLoadedFirstVideo = false;
+              private boolean isCurrentlyPlaying = false;
+              private int loadGeneration = 0;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -204,11 +210,20 @@ jobs:
                   ytWebView.addJavascriptInterface(new PlayerInternalBridge(), "YTPlayerBridge");
                   ytWebView.setWebViewClient(new WebViewClient() {
                       @Override
+                      public void onPageCommitVisible(WebView view, String url) {
+                          super.onPageCommitVisible(view, url);
+                          if (url != null && url.contains("youtube.com")) {
+                              injectYouTubeCleaner();
+                          }
+                      }
+
+                      @Override
                       public void onPageFinished(WebView view, String url) {
                           super.onPageFinished(view, url);
                           if (url != null && url.contains("youtube.com")) {
                               injectYouTubeCleaner();
-                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 900);
+                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 400);
+                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 1100);
                           }
                       }
                   });
@@ -216,17 +231,38 @@ jobs:
                   ytChromeClient = new WebChromeClient() {
                       @Override
                       public void onShowCustomView(View view, CustomViewCallback callback) {
+                          if (!allowFullscreen) {
+                              if (callback != null) {
+                                  try { callback.onCustomViewHidden(); } catch (Exception ignored) {}
+                              }
+                              applyFullscreenRestrictionInYt();
+                              forceAudioResume();
+                              return;
+                          }
+                          if (customView != null) {
+                              rootLayout.removeView(customView);
+                          }
                           customView = view;
                           customViewCallback = callback;
                           rootLayout.addView(customView, new FrameLayout.LayoutParams(-1, -1));
+                          exitFsBtn.setVisibility(View.VISIBLE);
+                          exitFsBtn.bringToFront();
                       }
+
                       @Override
                       public void onHideCustomView() {
                           if (customView != null) {
                               rootLayout.removeView(customView);
                               customView = null;
                           }
-                          if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+                          if (customViewCallback != null) {
+                              try { customViewCallback.onCustomViewHidden(); } catch (Exception ignored) {}
+                              customViewCallback = null;
+                          }
+                          if (!playerFullscreen) {
+                              exitFsBtn.setVisibility(View.GONE);
+                          }
+                          forceAudioResume();
                       }
                   };
                   ytWebView.setWebChromeClient(ytChromeClient);
@@ -255,25 +291,6 @@ jobs:
                   wmLp.gravity = Gravity.TOP | Gravity.START;
                   wmLp.setMargins(18, 16, 0, 0);
                   playerContainer.addView(watermark, wmLp);
-
-                  exitFsBtn = new Button(this);
-                  exitFsBtn.setText("✕ Salir");
-                  exitFsBtn.setTextSize(11);
-                  exitFsBtn.setAllCaps(false);
-                  exitFsBtn.setTextColor(Color.WHITE);
-                  GradientDrawable fsBg = new GradientDrawable();
-                  fsBg.setColor(Color.parseColor("#B307090e"));
-                  fsBg.setCornerRadius(24);
-                  fsBg.setStroke(2, Color.parseColor("#00f0ff"));
-                  exitFsBtn.setBackground(fsBg);
-                  exitFsBtn.setPadding(24, 8, 24, 8);
-                  exitFsBtn.setVisibility(View.GONE);
-                  exitFsBtn.setOnClickListener(v -> applyPlayerFullscreen(false));
-                  FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  fsLp.gravity = Gravity.TOP | Gravity.END;
-                  fsLp.setMargins(0, 16, 18, 0);
-                  playerContainer.addView(exitFsBtn, fsLp);
 
                   djOverlay = new LinearLayout(this);
                   djOverlay.setOrientation(LinearLayout.VERTICAL);
@@ -368,10 +385,47 @@ jobs:
                   mainColumn.addView(playerContainer, new LinearLayout.LayoutParams(-1, 1));
                   mainColumn.addView(uiWebView, new LinearLayout.LayoutParams(-1, 0, 1f));
                   rootLayout.addView(mainColumn, new FrameLayout.LayoutParams(-1, -1));
+
+                  exitFsBtn = new Button(this);
+                  exitFsBtn.setText("✕  SALIR DE PANTALLA COMPLETA");
+                  exitFsBtn.setTextSize(13);
+                  exitFsBtn.setAllCaps(true);
+                  exitFsBtn.setTypeface(null, Typeface.BOLD);
+                  exitFsBtn.setTextColor(Color.WHITE);
+                  GradientDrawable fsBg = new GradientDrawable(
+                      GradientDrawable.Orientation.LEFT_RIGHT,
+                      new int[]{Color.parseColor("#EF4444"), Color.parseColor("#B91C1C")}
+                  );
+                  fsBg.setCornerRadius(44);
+                  fsBg.setStroke(4, Color.WHITE);
+                  exitFsBtn.setBackground(fsBg);
+                  exitFsBtn.setElevation(32f);
+                  exitFsBtn.setPadding(34, 16, 34, 16);
+                  exitFsBtn.setVisibility(View.GONE);
+                  exitFsBtn.setOnClickListener(v -> exitAllFullscreenModes());
+
+                  FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  fsLp.gravity = Gravity.TOP | Gravity.END;
+                  fsLp.setMargins(20, 26, 22, 0);
+                  rootLayout.addView(exitFsBtn, fsLp);
+
                   setContentView(rootLayout);
 
                   applyPlayerLayout();
                   uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
+              }
+
+              private void exitAllFullscreenModes() {
+                  if (customView != null) {
+                      ytChromeClient.onHideCustomView();
+                  }
+                  if (playerFullscreen) {
+                      applyPlayerFullscreen(false);
+                  } else {
+                      exitFsBtn.setVisibility(View.GONE);
+                      forceAudioResume();
+                  }
               }
 
               @Override
@@ -405,13 +459,14 @@ jobs:
                       uLp.height = 0;
                       uLp.weight = 0f;
                       exitFsBtn.setVisibility(View.VISIBLE);
+                      exitFsBtn.bringToFront();
                   } else if (playerCollapsed) {
                       pLp.height = 1;
                       pLp.weight = 0f;
                       playerContainer.setAlpha(0f);
                       uLp.height = 0;
                       uLp.weight = 1f;
-                      exitFsBtn.setVisibility(View.GONE);
+                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
                   } else {
                       DisplayMetrics dm = getResources().getDisplayMetrics();
                       int ideal169 = (int) (dm.widthPixels * 9f / 16f);
@@ -421,27 +476,168 @@ jobs:
                       playerContainer.setAlpha(1f);
                       uLp.height = 0;
                       uLp.weight = 1f;
-                      exitFsBtn.setVisibility(View.GONE);
+                      if (customView == null) exitFsBtn.setVisibility(View.GONE);
                   }
                   playerContainer.setLayoutParams(pLp);
                   uiWebView.setLayoutParams(uLp);
               }
 
               private void applyPlayerFullscreen(boolean fs) {
+                  if (fs && !allowFullscreen) return;
                   playerFullscreen = fs;
                   if (fs) playerCollapsed = false;
                   applyPlayerLayout();
+                  if (!fs) {
+                      forceAudioResume();
+                  }
+              }
+
+              private void forceAudioResume() {
+                  Runnable r = () -> {
+                      ytWebView.onResume();
+                      ytWebView.resumeTimers();
+                      ytWebView.evaluateJavascript(
+                          "(function(){"
+                          + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                          + "var mp=document.getElementById('movie_player');"
+                          + "if(mp){try{if(typeof mp.unMute==='function')mp.unMute();if(typeof mp.setVolume==='function')mp.setVolume(100);}catch(e){}}"
+                          + "if(v){"
+                          + "  v.muted=false;v.volume=1.0;"
+                          + "  if(!window.__keilerUserPaused){"
+                          + "    try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}"
+                          + "    if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e){}}"
+                          + "  }"
+                          + "}"
+                          + "})();", null);
+                  };
+                  mainHandler.postDelayed(r, 150);
+                  mainHandler.postDelayed(r, 550);
+                  mainHandler.postDelayed(r, 1100);
+              }
+
+              private void applyFullscreenRestrictionInYt() {
+                  String css = allowFullscreen
+                      ? ""
+                      : ".ytp-fullscreen-button,button.fullscreen-icon,button[aria-label*='Pantalla completa'],button[aria-label*='pantalla completa'],button[aria-label*='Full screen'],button[aria-label*='full screen'],.icon-button.fullscreen-icon{display:none!important;pointer-events:none!important;visibility:hidden!important;}";
+                  String js = "(function(){"
+                      + "try{"
+                      + "  var st=document.getElementById('keiler-fs-lock');"
+                      + "  if(!st){st=document.createElement('style');st.id='keiler-fs-lock';(document.head||document.documentElement).appendChild(st);}"
+                      + "  st.textContent=\"" + css + "\";"
+                      + "}catch(e){}"
+                      + "})();";
+                  ytWebView.evaluateJavascript(js, null);
               }
 
               private void injectYouTubeCleaner() {
                   String js = "(function(){"
-                      + "window.__keilerEndedSent = false;"
-                      + "if(!document.getElementById('keiler-yt-css')){"
-                      + "  var st = document.createElement('style');"
-                      + "  st.id = 'keiler-yt-css';"
-                      + "  st.innerHTML = 'ytm-mobile-topbar-renderer,.mobile-topbar-header,ytm-pivot-bar-renderer,ytm-item-section-renderer,ytm-watch-metadata,ytm-slim-video-metadata-section-renderer,ytm-comments-entry-point-header-renderer,ytm-app-banner,.open-in-app-button,.ytp-unmute,.ytp-unmute-inner,.ytp-unmute-icon,.ytp-unmute-text,.ytm-autonav-bar,.ytp-autonav-endscreen-upnext-container{display:none!important;opacity:0!important;pointer-events:none!important;}html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;}#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-height:100vh!important;padding-top:0!important;z-index:9999!important;background:#000!important;}#movie_player,.html5-video-player,video.html5-main-video{width:100vw!important;height:100vh!important;top:0!important;left:0!important;}';"
-                      + "  document.head.appendChild(st);"
+                      + "try{"
+                      + "  if(!document.getElementById('keiler-yt-css')){"
+                      + "    var st = document.createElement('style');"
+                      + "    st.id = 'keiler-yt-css';"
+                      + "    st.textContent = 'ytm-mobile-topbar-renderer,header.mobile-topbar-header,.mobile-topbar-header,ytm-pivot-bar-renderer,ytm-item-section-renderer,ytm-watch-metadata,ytm-slim-video-metadata-section-renderer,ytm-comments-entry-point-header-renderer,ytm-app-banner,.open-in-app-button,.ytm-autonav-bar,.ytp-autonav-endscreen-upnext-container,.watch-below-the-player{display:none!important;opacity:0!important;pointer-events:none!important;}.ytp-unmute,.ytp-unmute-inner,.ytp-unmute-icon,.ytp-unmute-text,.ytm-unmute-button{opacity:0!important;}html,body{background:#000!important;overflow:hidden!important;margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;}#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-height:100vh!important;padding-top:0!important;z-index:9999!important;background:#000!important;}#movie_player,.html5-video-player,video.html5-main-video{width:100vw!important;height:100vh!important;top:0!important;left:0!important;object-fit:contain!important;}';"
+                      + "    (document.head || document.documentElement).appendChild(st);"
+                      + "  }"
+                      + "}catch(e){}"
+                      + "if(!window.__keilerPageInit){"
+                      + "  window.__keilerPageInit = true;"
+                      + "  window.__keilerEndedSent = false;"
+                      + "  window.__keilerUserPaused = false;"
+                      + "  window.__keilerFading = null;"
+                      + "  window.__keilerFadeInDone = false;"
+                      + "  window.__keilerEndFading = false;"
+                      + "  window.__keilerNativeTapCount = 0;"
+                      + "  window.__keilerLastTapTime = 0;"
                       + "}"
+                      + "function findUnmuteBtn(){"
+                      + "  var sel = '.ytp-unmute,button.ytp-unmute,.ytm-unmute-button,button[aria-label*=\"Activar sonido\" i],button[aria-label*=\"activar el sonido\" i],button[aria-label*=\"Unmute\" i]';"
+                      + "  var list = document.querySelectorAll(sel);"
+                      + "  for(var i=0;i<list.length;i++){"
+                      + "    var r = list[i].getBoundingClientRect();"
+                      + "    if(r.width > 10 && r.height > 10) return list[i];"
+                      + "  }"
+                      + "  var btns = document.querySelectorAll('button');"
+                      + "  for(var j=0;j<btns.length;j++){"
+                      + "    var txt = (btns[j].textContent || '').toUpperCase();"
+                      + "    if(txt.indexOf('ACTIVAR SONIDO') !== -1 || txt.indexOf('UNMUTE') !== -1){"
+                      + "      var r2 = btns[j].getBoundingClientRect();"
+                      + "      if(r2.width > 10 && r2.height > 10) return btns[j];"
+                      + "    }"
+                      + "  }"
+                      + "  return null;"
+                      + "}"
+                      + "function startFadeIn(v, mp){"
+                      + "  if(window.__keilerFadeInDone || window.__keilerFading) return;"
+                      + "  window.__keilerFading = 'in';"
+                      + "  var steps = 20, step = 0;"
+                      + "  try{ v.muted = false; v.volume = 0.05; }catch(e){}"
+                      + "  if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(5); }catch(e){} }"
+                      + "  if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
+                      + "  window.__keilerFadeTimer = setInterval(function(){"
+                      + "    if(window.__keilerFading !== 'in'){ clearInterval(window.__keilerFadeTimer); return; }"
+                      + "    step++;"
+                      + "    var vol = Math.min(1.0, 0.05 + 0.95 * (step / steps));"
+                      + "    try{ v.muted = false; v.volume = vol; }catch(e){}"
+                      + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(vol * 100)); }catch(e){} }"
+                      + "    if(step >= steps){"
+                      + "      clearInterval(window.__keilerFadeTimer);"
+                      + "      window.__keilerFading = null;"
+                      + "      window.__keilerFadeInDone = true;"
+                      + "    }"
+                      + "  }, 50);"
+                      + "}"
+                      + "function forceUnmuteNow(){"
+                      + "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
+                      + "  var mp = document.getElementById('movie_player');"
+                      + "  var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
+                      + "  if(isAd) return;"
+                      + "  var btn = findUnmuteBtn();"
+                      + "  if(btn){ try{ btn.click(); }catch(e){} }"
+                      + "  if(mp){"
+                      + "    try{"
+                      + "      if(typeof mp.unMute === 'function') mp.unMute();"
+                      + "      if(!window.__keilerFading && !window.__keilerEndFading && window.__keilerFadeInDone && typeof mp.setVolume === 'function') mp.setVolume(100);"
+                      + "    }catch(e){}"
+                      + "  }"
+                      + "  if(v){"
+                      + "    if(v.muted){ try{ v.muted = false; }catch(e){} }"
+                      + "    if(!window.__keilerFading && !window.__keilerEndFading && window.__keilerFadeInDone && v.volume < 0.99){"
+                      + "      try{ v.volume = 1.0; }catch(e){}"
+                      + "    }"
+                      + "    if(!window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 2){"
+                      + "      try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}"
+                      + "    }"
+                      + "    var stillMuted = v.muted || (mp && typeof mp.isMuted === 'function' && mp.isMuted());"
+                      + "    if((stillMuted || btn) && btn){"
+                      + "      var now = Date.now();"
+                      + "      if(window.__keilerNativeTapCount < 4 && (now - window.__keilerLastTapTime) > 850){"
+                      + "        var rect = btn.getBoundingClientRect();"
+                      + "        if(rect.width > 10 && rect.height > 10 && window.innerWidth > 0 && window.innerHeight > 0){"
+                      + "          window.__keilerLastTapTime = now;"
+                      + "          window.__keilerNativeTapCount++;"
+                      + "          var rx = (rect.left + rect.width / 2) / window.innerWidth;"
+                      + "          var ry = (rect.top + rect.height / 2) / window.innerHeight;"
+                      + "          if(window.YTPlayerBridge && window.YTPlayerBridge.tapAt){ window.YTPlayerBridge.tapAt(rx, ry); }"
+                      + "        }"
+                      + "      }"
+                      + "    }"
+                      + "    if(!v.paused && !v.ended && !v.muted && !window.__keilerFadeInDone && !window.__keilerFading){"
+                      + "      startFadeIn(v, mp);"
+                      + "    }"
+                      + "    if(!v.__keilerVolGuard){"
+                      + "      v.__keilerVolGuard = true;"
+                      + "      v.addEventListener('volumechange', function(){"
+                      + "        var m = document.getElementById('movie_player');"
+                      + "        var adNow = m && (m.classList.contains('ad-showing') || m.classList.contains('ad-interrupting'));"
+                      + "        if(!adNow && v.muted){"
+                      + "          try{ v.muted = false; }catch(e){}"
+                      + "          if(m && typeof m.unMute === 'function'){ try{ m.unMute(); }catch(e){} }"
+                      + "        }"
+                      + "      });"
+                      + "    }"
+                      + "  }"
+                      + "}"
+                      + "forceUnmuteNow();"
                       + "if(window.__keilerLoop) return;"
                       + "window.__keilerLoop = setInterval(function(){"
                       + "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
@@ -453,28 +649,35 @@ jobs:
                       + "    if(v){ v.muted = true; if(isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.2){ v.currentTime = v.duration; } else { v.playbackRate = 16; } }"
                       + "    return;"
                       + "  }"
-                      + "  var ubs = document.querySelectorAll('.ytp-unmute,.ytp-unmute-inner,button[aria-label*=\"Activar sonido\"],button[aria-label*=\"Unmute\"]');"
-                      + "  for(var i=0;i<ubs.length;i++){ ubs[i].click(); }"
+                      + "  forceUnmuteNow();"
                       + "  if(v){"
                       + "    if(v.playbackRate !== 1) v.playbackRate = 1;"
-                      + "    if(v.muted) v.muted = false;"
-                      + "    if(v.volume < 1) v.volume = 1.0;"
                       + "    var playing = !v.paused && !v.ended;"
                       + "    if(window.__keilerLastPlaying !== playing){"
                       + "      window.__keilerLastPlaying = playing;"
                       + "      if(window.YTPlayerBridge) window.YTPlayerBridge.onPlaybackState(playing);"
                       + "    }"
-                      + "    if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.6))){"
+                      + "    if(isFinite(v.duration) && v.duration > 12){"
+                      + "      var rem = v.duration - v.currentTime;"
+                      + "      if(rem <= 2.8 && rem > 0.55 && window.__keilerFading !== 'out'){"
+                      + "        window.__keilerEndFading = true;"
+                      + "        var endVol = Math.max(0.02, Math.min(1.0, rem / 2.8));"
+                      + "        try{ v.volume = endVol; }catch(e){}"
+                      + "        if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(endVol * 100)); }catch(e){} }"
+                      + "      }"
+                      + "    }"
+                      + "    if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.55))){"
                       + "      if(!window.__keilerEndedSent){"
                       + "        window.__keilerEndedSent = true;"
-                      + "        v.pause();"
+                      + "        try{ v.volume = 0; v.pause(); }catch(e){}"
                       + "        if(window.YTPlayerBridge) window.YTPlayerBridge.onVideoEnded();"
                       + "      }"
                       + "    }"
                       + "  }"
-                      + "}, 250);"
+                      + "}, 200);"
                       + "})();";
                   ytWebView.evaluateJavascript(js, null);
+                  applyFullscreenRestrictionInYt();
               }
 
               private LinearLayout crearEcualizadorAnimado(int anchoBarra, int altoMax) {
@@ -509,14 +712,40 @@ jobs:
               private class PlayerInternalBridge {
                   @JavascriptInterface
                   public void onPlaybackState(boolean playing) {
-                      mainHandler.post(() -> uiWebView.evaluateJavascript(
-                          "if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null));
+                      mainHandler.post(() -> {
+                          isCurrentlyPlaying = playing;
+                          uiWebView.evaluateJavascript(
+                              "if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null);
+                      });
                   }
 
                   @JavascriptInterface
                   public void onVideoEnded() {
-                      mainHandler.post(() -> uiWebView.evaluateJavascript(
-                          "if(window.__onNativeVideoEnded) window.__onNativeVideoEnded();", null));
+                      mainHandler.post(() -> {
+                          isCurrentlyPlaying = false;
+                          uiWebView.evaluateJavascript(
+                              "if(window.__onNativeVideoEnded) window.__onNativeVideoEnded();", null);
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void tapAt(float rx, float ry) {
+                      mainHandler.post(() -> {
+                          int w = ytWebView.getWidth();
+                          int h = ytWebView.getHeight();
+                          if (w <= 0 || h <= 0) return;
+                          float px = Math.max(2f, Math.min(w - 2f, rx * w));
+                          float py = Math.max(2f, Math.min(h - 2f, ry * h));
+                          long downTime = SystemClock.uptimeMillis();
+                          MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, px, py, 0);
+                          MotionEvent up = MotionEvent.obtain(downTime, downTime + 45, MotionEvent.ACTION_UP, px, py, 0);
+                          ytWebView.dispatchTouchEvent(down);
+                          mainHandler.postDelayed(() -> {
+                              ytWebView.dispatchTouchEvent(up);
+                              down.recycle();
+                              up.recycle();
+                          }, 45);
+                      });
                   }
               }
 
@@ -525,14 +754,41 @@ jobs:
                   public void loadVideo(String videoId, String title) {
                       mainHandler.post(() -> {
                           if (title != null && !title.isEmpty()) djTrackTitle.setText(title);
-                          ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+                          final int gen = ++loadGeneration;
+                          if (!hasLoadedFirstVideo || !isCurrentlyPlaying) {
+                              hasLoadedFirstVideo = true;
+                              ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+                              return;
+                          }
+                          String fadeJs = "(function(){"
+                              + "window.__keilerFading='out';"
+                              + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                              + "var mp=document.getElementById('movie_player');"
+                              + "if(!v||v.paused)return;"
+                              + "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
+                              + "var steps=15,step=0;"
+                              + "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
+                              + "window.__keilerFadeTimer=setInterval(function(){"
+                              + "  step++;"
+                              + "  var vol=Math.max(0,startVol*(1-step/steps));"
+                              + "  try{v.volume=vol;}catch(e){}"
+                              + "  if(mp&&typeof mp.setVolume==='function'){try{mp.setVolume(Math.round(vol*100));}catch(e){}}"
+                              + "  if(step>=steps){clearInterval(window.__keilerFadeTimer);try{v.pause();}catch(e){}}"
+                              + "},50);"
+                              + "})();";
+                          ytWebView.evaluateJavascript(fadeJs, null);
+                          mainHandler.postDelayed(() -> {
+                              if (gen == loadGeneration) {
+                                  ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+                              }
+                          }, 780);
                       });
                   }
 
                   @JavascriptInterface
                   public void togglePlay() {
                       mainHandler.post(() -> ytWebView.evaluateJavascript(
-                          "(function(){var v=document.querySelector('video.html5-main-video')||document.querySelector('video');if(v){if(v.paused){v.muted=false;v.volume=1;v.play();}else{v.pause();}}})();",
+                          "(function(){var v=document.querySelector('video.html5-main-video')||document.querySelector('video');var mp=document.getElementById('movie_player');if(v){if(v.paused){window.__keilerUserPaused=false;v.muted=false;v.volume=1;if(mp&&mp.unMute){try{mp.unMute();mp.setVolume(100);}catch(e){}}v.play();}else{window.__keilerUserPaused=true;v.pause();}}})();",
                           null));
                   }
 
@@ -546,8 +802,22 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public void setAllowFullscreen(boolean allowed) {
+                      mainHandler.post(() -> {
+                          allowFullscreen = allowed;
+                          if (!allowed) {
+                              exitAllFullscreenModes();
+                          }
+                          applyFullscreenRestrictionInYt();
+                      });
+                  }
+
+                  @JavascriptInterface
                   public void toggleFullscreen() {
-                      mainHandler.post(() -> applyPlayerFullscreen(!playerFullscreen));
+                      mainHandler.post(() -> {
+                          if (!allowFullscreen) return;
+                          applyPlayerFullscreen(!playerFullscreen);
+                      });
                   }
 
                   @JavascriptInterface
@@ -695,12 +965,8 @@ jobs:
 
               @Override
               public void onBackPressed() {
-                  if (customView != null) {
-                      ytChromeClient.onHideCustomView();
-                      return;
-                  }
-                  if (playerFullscreen) {
-                      applyPlayerFullscreen(false);
+                  if (customView != null || playerFullscreen) {
+                      exitAllFullscreenModes();
                       return;
                   }
                   uiWebView.evaluateJavascript("window.__handleNativeBack ? window.__handleNativeBack() : false", value -> {
