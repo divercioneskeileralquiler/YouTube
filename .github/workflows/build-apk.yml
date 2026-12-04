@@ -174,11 +174,7 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.View;
 ​import java.util.Random;
-​/
-* Motor grafico nativo de 4 animaciones para musica sin video:
-* 0: Espectro Neon, 1: Ondas Laser, 2: Anillos Pulsar, 3: Hiperespacio
-*/
-public class SmartVisualizerView extends View {
+​public class SmartVisualizerView extends View {
 private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 private final Path wavePath = new Path();
