@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -62,7 +61,6 @@
         .brand-shadow { box-shadow: 0 0 26px var(--brand-glow); }
         .brand-shadow-sm { box-shadow: 0 0 12px var(--brand-glow); }
 
-        /* Animaciones del ecualizador neón */
         @keyframes eq-dance {
             0%, 100% { transform: scaleY(0.2); }
             50% { transform: scaleY(1); }
@@ -104,7 +102,6 @@
             animation: text-gradient-flow 6s ease infinite;
         }
 
-        /* Splash screen fade */
         #splash-screen {
             transition: opacity 0.45s ease, visibility 0.45s ease;
         }
@@ -114,7 +111,6 @@
             pointer-events: none;
         }
 
-        /* Scrollbars */
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: #07090e; }
         ::-webkit-scrollbar-thumb { background: #222a3d; border-radius: 999px; }
@@ -122,15 +118,22 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-        /* Modo Evento (Kiosko): oculta controles de administración */
         body.kiosk-mode .admin-only {
+            display: none !important;
+        }
+
+        /* Dentro del APK el video se reproduce en el motor nativo superior sin Error 150 */
+        body.apk-mode #player-stage {
+            display: none !important;
+        }
+        body.apk-mode #btn-api-header {
             display: none !important;
         }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
 
-    <!-- PANTALLA SPLASH INICIAL (1.5s) -->
+    <!-- PANTALLA SPLASH INICIAL (1.4s) -->
     <div id="splash-screen" class="fixed inset-0 z-[120] bg-[#05070b] flex flex-col items-center justify-center p-6 text-center">
         <div class="absolute w-72 h-72 rounded-full brand-bg opacity-15 blur-[110px] pointer-events-none"></div>
         <div id="splash-logo-box" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-5 logo-animated overflow-hidden p-3"></div>
@@ -171,7 +174,7 @@
         </p>
     </div>
 
-    <!-- CABECERA SUPERIOR FIJA ESTILO YOUTUBE -->
+    <!-- CABECERA SUPERIOR ESTILO YOUTUBE -->
     <header class="md:sticky top-0 z-50 bg-[#07090e]/95 backdrop-blur-xl border-b border-white/10 px-2.5 sm:px-5 py-2.5">
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
 
@@ -190,33 +193,29 @@
 
             <!-- Botones de Consola -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
-                <!-- Indicador API YouTube -->
-                <button onclick="openApiModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Configurar YouTube Data API v3">
+                <button id="btn-api-header" onclick="openApiModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Configurar YouTube Data API v3">
                     <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
                     <span class="hidden sm:inline">API YouTube</span>
                     <i class="fa-brands fa-youtube text-rose-500 sm:hidden"></i>
                 </button>
 
-                <!-- Cortinilla Logo -->
                 <button onclick="toggleCurtain(true)" class="p-2.5 sm:px-3 sm:py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Cortinilla Logo Pantalla Completa">
                     <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
                     <span class="hidden xl:inline">Cortinilla</span>
                 </button>
 
-                <!-- Marca & Ajustes -->
                 <button onclick="openBrandModal()" class="admin-only p-2.5 sm:px-3 sm:py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Marca & Ajustes">
                     <i class="fa-solid fa-sliders brand-text"></i>
                     <span class="hidden lg:inline">Marca</span>
                 </button>
 
-                <!-- Botón Modo Evento (Kiosko) -->
                 <button id="btn-kiosk-toggle" onclick="handleKioskClick()" class="px-3 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] sm:text-xs flex items-center gap-1.5 hover:brightness-110 transition brand-shadow-sm select-none" title="Bloquear ajustes para invitados (PIN: 1234)">
                     <i id="icon-kiosk" class="fa-solid fa-lock-open"></i>
                     <span id="label-kiosk">Modo Evento</span>
                 </button>
             </div>
 
-            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO JSONP -->
+            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO -->
             <div class="relative w-full md:flex-1 md:max-w-2xl md:order-2 mt-1 md:mt-0">
                 <form onsubmit="handleSearchSubmit(event)" class="flex items-center w-full">
                     <div class="relative flex-1 flex items-center min-w-0">
@@ -246,7 +245,6 @@
                     </button>
                 </form>
 
-                <!-- Dropdown de sugerencias reales de YouTube -->
                 <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[#121724] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
             </div>
 
@@ -259,11 +257,10 @@
         <!-- COLUMNA PRINCIPAL (8 COLS): REPRODUCTOR + RESULTADOS + EXPLORAR/LISTAS -->
         <div class="lg:col-span-8 flex flex-col gap-4 min-w-0">
 
-            <!-- SECCIÓN 1: REPRODUCTOR OFICIAL YOUTUBE -->
+            <!-- SECCIÓN 1: REPRODUCTOR Y CONTROLES -->
             <section class="flex flex-col gap-2.5">
+                <!-- Reproductor Web (solo se usa en navegador; el APK usa el reproductor nativo arriba sin Error 150) -->
                 <div id="player-stage" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
-
-                    <!-- Contenedor del IFrame Oficial de YouTube (con referrerpolicy para evitar Error 153) -->
                     <div id="yt-player-wrapper" class="w-full h-full">
                         <iframe
                             id="yt-player-frame"
@@ -274,7 +271,6 @@
                         ></iframe>
                     </div>
 
-                    <!-- Marca de agua discreta de la empresa -->
                     <div id="stage-watermark" class="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 pointer-events-none flex items-center gap-2 px-2.5 py-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 transition-opacity duration-300">
                         <div id="watermark-logo-box" class="w-5 h-5 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center overflow-hidden logo-animated"></div>
                         <div class="leading-tight">
@@ -288,7 +284,6 @@
                         </div>
                     </div>
 
-                    <!-- MODO AUDIO / VISUALIZADOR DJ (Cubre el video mientras sigue sonando) -->
                     <div id="audio-only-overlay" class="hidden absolute inset-0 z-25 bg-gradient-to-br from-[#07090e] via-[#111626] to-[#07090e] flex-col items-center justify-center p-4 text-center">
                         <div class="absolute w-64 h-64 rounded-full brand-bg opacity-15 blur-[85px] pointer-events-none"></div>
                         <div id="audio-mode-logo-box" class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-3 logo-animated overflow-hidden p-2.5"></div>
@@ -306,25 +301,20 @@
                         </button>
                     </div>
 
-                    <!-- TARJETA LIMPIA ANTE ERROR 101 / 150 / 153 (SIN SALTO INFINITO) -->
                     <div id="embed-blocked-overlay" class="hidden absolute inset-0 z-30 bg-[#07090e]/95 backdrop-blur-lg flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
                         <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center text-lg mb-2.5 shrink-0">
                             <i class="fa-solid fa-triangle-exclamation"></i>
                         </div>
                         <h4 id="embed-error-title" class="font-display text-sm sm:text-base font-extrabold text-white mb-1">
-                            Este video tiene restricción de YouTube en modo embebido
+                            Restricción solo en navegador web
                         </h4>
                         <p id="embed-error-detail" class="text-[11px] sm:text-xs text-zinc-300 max-w-md mb-4 leading-relaxed">
-                            El propietario bloqueó la reproducción externa. Puedes buscar una versión Audio/Lyrics o pasar al siguiente.
+                            Abre esta app desde tu APK de Android para reproducir sin restricciones.
                         </p>
                         <div class="flex flex-wrap items-center justify-center gap-2">
                             <button onclick="tryDirectNoCookieFallback()" class="px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-rotate"></i>
                                 <span>Reproductor Alterno</span>
-                            </button>
-                            <button onclick="playNext()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs flex items-center gap-1.5 hover:brightness-110 transition">
-                                <i class="fa-solid fa-forward-step"></i>
-                                <span>Siguiente</span>
                             </button>
                             <button onclick="searchLyricsVersionOfCurrent()" class="px-3.5 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-music"></i>
@@ -342,9 +332,14 @@
                 <div class="bg-stage-card border border-stage-border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
-                            <h2 id="current-video-title" class="font-display text-sm sm:text-base font-bold text-white truncate">
-                                Selecciona una canción o lista para iniciar
-                            </h2>
+                            <div class="flex items-center gap-2">
+                                <h2 id="current-video-title" class="font-display text-sm sm:text-base font-bold text-white truncate">
+                                    Selecciona una canción o lista para iniciar
+                                </h2>
+                                <span id="apk-native-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                    APK Nativo
+                                </span>
+                            </div>
                             <div class="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-400 truncate">
                                 <span id="current-video-channel" class="font-semibold brand-text truncate">Diversiones Keiler</span>
                                 <span>•</span>
@@ -352,7 +347,6 @@
                             </div>
                         </div>
 
-                        <!-- Controles de transporte y modos -->
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                             <button onclick="playPrev()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Anterior">
                                 <i class="fa-solid fa-backward-step text-xs"></i>
@@ -366,6 +360,9 @@
                             <button id="btn-audio-only" onclick="toggleAudioOnlyMode()" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition" title="Modo Audio / Visualizador DJ">
                                 <i class="fa-solid fa-wave-square brand-text"></i>
                                 <span>Visualizador DJ</span>
+                            </button>
+                            <button id="btn-fullscreen-native" onclick="toggleNativeFullscreen()" class="hidden px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white items-center gap-1.5 transition" title="Pantalla Completa">
+                                <i class="fa-solid fa-expand brand-text"></i>
                             </button>
                             <button onclick="openSaveTrackToPlaylistModal(currentTrack())" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-star text-amber-400"></i>
@@ -391,12 +388,11 @@
                     </button>
                 </div>
 
-                <!-- Aviso claro si no hay API Key o servidores públicos ocupados + Pegar enlace directo -->
                 <div id="search-fallback-banner" class="hidden mb-3.5 p-3.5 rounded-2xl bg-[#0a0d15] border border-amber-500/35 space-y-2.5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div class="text-xs text-zinc-200 leading-snug">
                             <span class="font-bold text-amber-400"><i class="fa-solid fa-bolt mr-1"></i>Búsqueda directa en todo YouTube:</span>
-                            Conecta tu clave gratuita de YouTube Data API v3 (con filtro <code class="text-cyan-300">videoEmbeddable=true</code>) o pega un enlace directo abajo.
+                            Conecta tu clave gratuita de YouTube Data API v3 o pega un enlace directo abajo.
                         </div>
                         <button onclick="openApiModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] whitespace-nowrap hover:brightness-110 transition shrink-0">
                             Conectar YouTube API (Gratis)
@@ -410,7 +406,6 @@
                     </form>
                 </div>
 
-                <!-- Grid de Miniaturas 16:9 -->
                 <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
             </section>
 
@@ -430,7 +425,6 @@
                     </button>
                 </div>
 
-                <!-- Pestañas deslizables por género -->
                 <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-3.5 border-b border-white/10">
                     <button onclick="selectCategory('panama')" data-cat="panama" class="cat-pill px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition brand-bg text-zinc-950">
                         🇵🇦 Top Panamá
@@ -452,7 +446,6 @@
                     </button>
                 </div>
 
-                <!-- Contenido dinámico de pestaña -->
                 <div id="category-content-area"></div>
             </section>
 
@@ -498,7 +491,7 @@
 
     </main>
 
-    <!-- MODAL 1: CONECTAR YOUTUBE DATA API v3 (3 PASOS) -->
+    <!-- MODAL 1: CONECTAR YOUTUBE DATA API v3 -->
     <div id="api-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
@@ -524,9 +517,6 @@
             </div>
 
             <input id="quick-api-key-input" type="text" placeholder="Pega tu clave aquí (ej. AIzaSy...)" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono mb-3">
-            <p class="text-[11px] text-zinc-400 mb-4">
-                Al activarla, el buscador usa <code class="text-cyan-300">videoEmbeddable=true</code> para traer solo videos reproducibles dentro de la app.
-            </p>
             <div class="flex justify-end gap-2">
                 <button onclick="closeApiModal()" class="px-4 py-2 rounded-full bg-white/5 text-xs text-zinc-300">Cancelar</button>
                 <button onclick="saveQuickApiKey()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs">Guardar API Key</button>
@@ -564,7 +554,6 @@
                     </div>
                 </div>
 
-                <!-- Color de acento y PIN -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Color de Acento</label>
@@ -582,7 +571,6 @@
                     </div>
                 </div>
 
-                <!-- Subir logo propio -->
                 <div>
                     <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Logo Propio (PNG/JPG) o Ecualizador SVG</label>
                     <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#07090e] border border-dashed border-white/20">
@@ -596,9 +584,8 @@
                     </div>
                 </div>
 
-                <!-- YouTube Data API v3 Key -->
                 <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
-                    <label class="block text-[11px] font-bold uppercase text-zinc-200 mb-1">YouTube Data API v3 Key</label>
+                    <label class="block text-[11px] font-bold uppercase text-zinc-200 mb-1">YouTube Data API v3 Key (Opcional en APK)</label>
                     <input id="cfg-yt-apikey" type="text" placeholder="AIzaSy..." class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none font-mono">
                 </div>
             </div>
@@ -639,13 +626,12 @@
         </div>
     </div>
 
-    <!-- CONTENEDOR ÚNICO DE TOAST (REEMPLAZA EL ANTERIOR, NUNCA APILA) -->
+    <!-- CONTENEDOR ÚNICO DE TOAST -->
     <div id="single-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-md pointer-events-none"></div>
 
     <script>
-        /**
-         * 1. CATÁLOGO REAL DE YOUTUBE POR GÉNEROS PARA EVENTOS EN PANAMÁ
-         */
+        const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+
         const MUSIC_CATALOG = {
             panama: [
                 { id: 'C0w0f8DJbeE', title: 'LA TANDA DEL BUS 🔥🇵🇦 La Plena Retro Mix', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá' },
@@ -685,9 +671,6 @@
             ]
         };
 
-        /**
-         * 2. ESTADO GLOBAL DE LA APP
-         */
         const DEFAULT_BRAND = {
             name: 'DIVERSIONES KEILER',
             slogan: 'SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS',
@@ -716,24 +699,115 @@
         let autocompleteTimer = null;
         let toastTimeout = null;
         let tempBrand = null;
+        const nativeSearchCallbacks = {};
 
-        /**
-         * 3. ARRANQUE DE LA APLICACIÓN
-         */
+        function setNativePlayerCollapsed(collapsed) {
+            if (IS_NATIVE_APK && window.AndroidBridge.setPlayerCollapsed) {
+                window.AndroidBridge.setPlayerCollapsed(!!collapsed);
+            }
+        }
+
+        function syncNativeBrand() {
+            if (IS_NATIVE_APK && window.AndroidBridge.updateBrand) {
+                window.AndroidBridge.updateBrand(appState.brand.name, appState.brand.slogan, appState.brand.color);
+            }
+        }
+
+        // Callbacks llamados desde el motor nativo de Android
+        window.__onNativePlaybackState = function(playing) {
+            appState.isPlaying = !!playing;
+            const iconPlay = document.getElementById('icon-play');
+            if (iconPlay) {
+                iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
+            }
+            renderQueue();
+        };
+
+        window.__onNativeVideoEnded = function() {
+            playNext();
+        };
+
+        window.__onNativeSearchResults = function(cbId, items) {
+            const fn = nativeSearchCallbacks[cbId];
+            if (fn) {
+                delete nativeSearchCallbacks[cbId];
+                fn(Array.isArray(items) ? items : []);
+            }
+        };
+
+        window.__onNativeDjModeChanged = function(active) {
+            appState.audioOnlyMode = !!active;
+            const btn = document.getElementById('btn-audio-only');
+            if (!btn) return;
+            if (appState.audioOnlyMode) {
+                btn.classList.add('brand-bg', 'text-zinc-950');
+                btn.classList.remove('bg-white/10', 'text-white');
+            } else {
+                btn.classList.remove('brand-bg', 'text-zinc-950');
+                btn.classList.add('bg-white/10', 'text-white');
+            }
+        };
+
+        window.__handleNativeBack = function() {
+            const curtain = document.getElementById('curtain-screen');
+            if (!curtain.classList.contains('hidden')) {
+                toggleCurtain(false);
+                return true;
+            }
+            const modals = ['brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
+            for (const mId of modals) {
+                const el = document.getElementById(mId);
+                if (el && !el.classList.contains('hidden')) {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                    setNativePlayerCollapsed(false);
+                    return true;
+                }
+            }
+            const searchSec = document.getElementById('search-results-section');
+            if (searchSec && !searchSec.classList.contains('hidden')) {
+                closeSearchResults();
+                return true;
+            }
+            return appState.kioskMode;
+        };
+
         window.addEventListener('DOMContentLoaded', () => {
+            if (IS_NATIVE_APK) {
+                document.body.classList.add('apk-mode');
+                setNativePlayerCollapsed(true);
+
+                const fsBtn = document.getElementById('btn-fullscreen-native');
+                if (fsBtn) {
+                    fsBtn.classList.remove('hidden');
+                    fsBtn.classList.add('flex');
+                }
+                const nativeBadge = document.getElementById('apk-native-badge');
+                if (nativeBadge) nativeBadge.classList.remove('hidden');
+            }
+
             loadPersistedData();
             applyBrandUI();
             updateApiStatusIndicator();
             renderCategoryContent('panama');
             renderQueue();
-            initYouTubeIframeAPI();
+            updateNowPlayingUI();
 
-            // Ocultar splash tras 1.5s
+            if (!IS_NATIVE_APK) {
+                initYouTubeIframeAPI();
+            }
+
             setTimeout(() => {
                 document.getElementById('splash-screen').classList.add('splash-hidden');
-            }, 1500);
+                if (IS_NATIVE_APK) {
+                    setNativePlayerCollapsed(false);
+                    const first = appState.queue[appState.currentIndex] || appState.queue[0];
+                    if (first) {
+                        window.AndroidBridge.loadVideo(first.id, first.title);
+                    }
+                }
+            }, 1400);
 
-            // Cerrar autocompletado al hacer clic fuera
             document.addEventListener('click', (e) => {
                 const dropdown = document.getElementById('autocomplete-dropdown');
                 const input = document.getElementById('yt-search-input');
@@ -789,22 +863,17 @@
         function updateApiStatusIndicator() {
             const dot = document.getElementById('api-status-dot');
             if (!dot) return;
-            if (appState.brand.ytApiKey) {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-            } else {
-                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-            }
+            dot.className = appState.brand.ytApiKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
         }
 
-        /**
-         * 4. YOUTUBE IFRAME PLAYER API (CON REFERRERPOLICY DESDE EL PRIMER RENDER PARA EVITAR ERROR 153)
-         */
+        // Reproductor Web (solo cuando se abre fuera del APK)
         function buildEmbedUrl(videoId, useJsApi = true) {
             const params = new URLSearchParams({
                 rel: '0',
                 modestbranding: '1',
                 playsinline: '1',
                 controls: '1',
+                mute: '0',
                 iv_load_policy: '3'
             });
             if (useJsApi) {
@@ -815,26 +884,27 @@
             } else {
                 params.set('autoplay', '1');
             }
-            return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+            return `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
         }
 
         function initYouTubeIframeAPI() {
+            if (IS_NATIVE_APK) return;
             const firstId = appState.queue[0] ? appState.queue[0].id : 'C0w0f8DJbeE';
             const iframe = document.getElementById('yt-player-frame');
-            if (iframe) {
-                iframe.src = buildEmbedUrl(firstId, true);
-            }
+            if (iframe) iframe.src = buildEmbedUrl(firstId, true);
             const tag = document.createElement('script');
             tag.src = 'https://www.youtube.com/iframe_api';
             document.head.appendChild(tag);
         }
 
         window.onYouTubeIframeAPIReady = function() {
+            if (IS_NATIVE_APK) return;
             player = new YT.Player('yt-player-frame', {
                 events: {
                     onReady: (e) => {
                         playerReady = true;
                         configureIframeAttributes(e.target.getIframe());
+                        try { e.target.unMute(); e.target.setVolume(100); } catch (err) {}
                         updateNowPlayingUI();
                     },
                     onStateChange: handlePlayerStateChange,
@@ -850,11 +920,13 @@
         }
 
         function handlePlayerStateChange(event) {
+            if (IS_NATIVE_APK) return;
             const iconPlay = document.getElementById('icon-play');
             if (event.data === YT.PlayerState.PLAYING) {
                 hideEmbedBlockedOverlay();
                 appState.isPlaying = true;
                 iconPlay.className = 'fa-solid fa-pause text-xs';
+                try { player.unMute(); player.setVolume(100); } catch (err) {}
                 updateNowPlayingUI();
             } else if (event.data === YT.PlayerState.PAUSED) {
                 appState.isPlaying = false;
@@ -867,10 +939,8 @@
             renderQueue();
         }
 
-        /**
-         * MANEJO DE ERRORES 101 / 150 / 153 CON DIAGNÓSTICO CLARO Y RESPALDO SIN API
-         */
         function handlePlayerError(event) {
+            if (IS_NATIVE_APK) return;
             appState.isPlaying = false;
             document.getElementById('icon-play').className = 'fa-solid fa-play ml-0.5 text-xs';
             try { if (player && player.stopVideo) player.stopVideo(); } catch (e) {}
@@ -879,21 +949,6 @@
             document.getElementById('btn-external-yt-link').href = track
                 ? `https://www.youtube.com/watch?v=${track.id}`
                 : 'https://www.youtube.com';
-
-            const titleEl = document.getElementById('embed-error-title');
-            const detailEl = document.getElementById('embed-error-detail');
-
-            if (event.data === 153) {
-                titleEl.textContent = 'Error 153: Vista previa sin dominio HTTPS';
-                detailEl.innerHTML =
-                    'YouTube bloquea el reproductor incrustado cuando se abre desde una <strong>vista previa interna o archivo local</strong> sin dominio web. ' +
-                    'Prueba <strong>"Reproductor Alterno"</strong> o publica este archivo <code>index.html</code> gratis en <strong>Netlify Drop / GitHub Pages</strong> para que funcione al 100% en tus eventos.';
-                showSingleToast('Error 153: requiere dominio HTTPS o Reproductor Alterno.', 'warn');
-            } else {
-                titleEl.textContent = 'Video restringido por su propietario';
-                detailEl.textContent = `Código YouTube ${event.data}: el canal bloqueó la reproducción externa. Busca la versión Audio/Lyrics o pasa al siguiente.`;
-                showSingleToast(`Video restringido (Error ${event.data}). Elige una opción en pantalla.`, 'warn');
-            }
 
             const overlay = document.getElementById('embed-blocked-overlay');
             overlay.classList.remove('hidden');
@@ -916,11 +971,11 @@
                     allowfullscreen
                 ></iframe>
             `;
-            showSingleToast('Cargando reproductor alterno (youtube-nocookie)...', 'info');
         }
 
         function hideEmbedBlockedOverlay() {
             const overlay = document.getElementById('embed-blocked-overlay');
+            if (!overlay) return;
             overlay.classList.add('hidden');
             overlay.classList.remove('flex');
         }
@@ -935,20 +990,30 @@
             executeSearch(q);
         }
 
-        /**
-         * 5. CONTROLES DE REPRODUCCIÓN
-         */
+        // Controles de reproducción (APK nativo o Web)
         function currentTrack() {
             return appState.queue[appState.currentIndex] || null;
         }
 
         function togglePlay() {
+            if (IS_NATIVE_APK) {
+                setNativePlayerCollapsed(false);
+                window.AndroidBridge.togglePlay();
+                return;
+            }
             if (!playerReady || !player) return;
             hideEmbedBlockedOverlay();
             if (appState.isPlaying) {
                 player.pauseVideo();
             } else {
+                try { player.unMute(); player.setVolume(100); } catch (e) {}
                 player.playVideo();
+            }
+        }
+
+        function toggleNativeFullscreen() {
+            if (IS_NATIVE_APK && window.AndroidBridge.toggleFullscreen) {
+                window.AndroidBridge.toggleFullscreen();
             }
         }
 
@@ -957,11 +1022,21 @@
             hideEmbedBlockedOverlay();
             appState.currentIndex = idx;
             const track = appState.queue[idx];
+
+            if (IS_NATIVE_APK) {
+                setNativePlayerCollapsed(false);
+                window.AndroidBridge.loadVideo(track.id, track.title);
+                updateNowPlayingUI();
+                renderQueue();
+                return;
+            }
+
             if (usingDirectFallback) {
                 const iframe = document.getElementById('yt-player-frame');
                 if (iframe) iframe.src = buildEmbedUrl(track.id, false);
             } else if (playerReady && player && player.loadVideoById) {
                 player.loadVideoById(track.id);
+                try { player.unMute(); player.setVolume(100); } catch (e) {}
                 configureIframeAttributes(player.getIframe());
             } else {
                 const iframe = document.getElementById('yt-player-frame');
@@ -1001,9 +1076,7 @@
             document.getElementById('audio-mode-track').textContent = t.title;
         }
 
-        /**
-         * 6. BUSCADOR REAL ESTILO YOUTUBE + AUTOCOMPLETADO JSONP
-         */
+        // Buscador estilo YouTube + Autocompletado + Búsqueda Nativa en APK
         function handleSearchInput(val) {
             const clearBtn = document.getElementById('btn-clear-search');
             if (val.trim().length > 0) {
@@ -1081,6 +1154,7 @@
             const q = document.getElementById('yt-search-input').value.trim();
             if (!q) return;
             document.getElementById('autocomplete-dropdown').classList.add('hidden');
+            document.getElementById('yt-search-input').blur();
             executeSearch(q);
         }
 
@@ -1123,6 +1197,22 @@
             showSingleToast(`Reproduciendo: ${track.title}`, 'success');
         }
 
+        function searchNativeYouTube(query) {
+            return new Promise((resolve) => {
+                const cbId = 'ns_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                const timer = setTimeout(() => {
+                    delete nativeSearchCallbacks[cbId];
+                    resolve([]);
+                }, 8000);
+
+                nativeSearchCallbacks[cbId] = (items) => {
+                    clearTimeout(timer);
+                    resolve(items);
+                };
+                window.AndroidBridge.searchYouTube(query, cbId);
+            });
+        }
+
         async function executeSearch(query) {
             const section = document.getElementById('search-results-section');
             const grid = document.getElementById('search-results-grid');
@@ -1130,11 +1220,10 @@
 
             document.getElementById('search-term-label').textContent = `"${query}"`;
             section.classList.remove('hidden');
+            fallbackBanner.classList.add('hidden');
 
-            // Si pegó un enlace o ID directo en la barra principal
             const directId = extractYouTubeId(query);
             if (directId) {
-                fallbackBanner.classList.add('hidden');
                 const track = await fetchNoEmbedTrack(directId);
                 renderSearchGrid([track]);
                 return;
@@ -1143,17 +1232,21 @@
             grid.innerHTML = `
                 <div class="col-span-full py-7 flex flex-col items-center justify-center text-zinc-400 gap-2">
                     <i class="fa-solid fa-circle-notch fa-spin text-2xl brand-text"></i>
-                    <span class="text-xs">Buscando "${query}" en YouTube...</span>
+                    <span class="text-xs">Buscando "${query}" directamente en YouTube...</span>
                 </div>
             `;
 
             let results = [];
 
-            // PRIORIDAD 1: YouTube Data API v3 con videoEmbeddable=true
-            if (appState.brand.ytApiKey) {
-                fallbackBanner.classList.add('hidden');
+            // PRIORIDAD 1: Búsqueda directa nativa de YouTube en el APK (sin API Key)
+            if (IS_NATIVE_APK && window.AndroidBridge.searchYouTube) {
+                results = await searchNativeYouTube(query);
+            }
+
+            // PRIORIDAD 2: YouTube Data API v3 (si está configurada)
+            if (results.length === 0 && appState.brand.ytApiKey) {
                 try {
-                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&q=${encodeURIComponent(query)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
+                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(query)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
                     const res = await fetch(apiUrl);
                     if (res.ok) {
                         const data = await res.json();
@@ -1161,15 +1254,13 @@
                             id: item.id.videoId,
                             title: decodeHtmlEntities(item.snippet.title),
                             channel: item.snippet.channelTitle,
-                            category: 'YouTube API'
+                            category: 'YouTube'
                         }));
-                    } else {
-                        showSingleToast('API Key inválida o sin cuota. Revisa en API YouTube.', 'warn');
                     }
                 } catch (err) {}
             }
 
-            // PRIORIDAD 2: Respaldo con Piped / Invidious (timeout 3.5s)
+            // PRIORIDAD 3: Respaldo público Piped / Invidious
             if (results.length === 0) {
                 const publicEndpoints = [
                     `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
@@ -1207,15 +1298,12 @@
                                 }));
                         }
                         if (results.length > 0) break;
-                    } catch (e) {
-                        continue;
-                    }
+                    } catch (e) {}
                 }
             }
 
-            // Si no hay API Key y los servidores públicos están ocupados, mostrar aviso + catálogo interno
             if (results.length === 0) {
-                fallbackBanner.classList.remove('hidden');
+                if (!IS_NATIVE_APK) fallbackBanner.classList.remove('hidden');
                 const allLocal = Object.values(MUSIC_CATALOG).flat();
                 const words = query.toLowerCase().split(/\s+/).filter(Boolean);
                 const unique = new Map();
@@ -1225,8 +1313,6 @@
                 });
                 if (unique.size === 0) allLocal.slice(0, 6).forEach(t => unique.set(t.id, t));
                 results = Array.from(unique.values());
-            } else if (!appState.brand.ytApiKey) {
-                fallbackBanner.classList.remove('hidden');
             }
 
             renderSearchGrid(results);
@@ -1251,11 +1337,12 @@
             selectCategory('panama');
         }
 
-        /**
-         * 7. TARJETA DE VIDEO CON MINIATURA 16:9
-         */
         function renderVideoCardHTML(track) {
             const encoded = encodeURIComponent(JSON.stringify(track));
+            const durationBadge = track.duration
+                ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white">${track.duration}</span>`
+                : '';
+
             return `
                 <div class="group bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-2xl overflow-hidden flex flex-col transition">
                     <div onclick="playTrackEncoded('${encoded}')" class="relative aspect-video bg-black cursor-pointer overflow-hidden">
@@ -1265,6 +1352,7 @@
                             onerror="this.src='https://placehold.co/480x360/0f131c/00f0ff?text=DIVERSIONES+KEILER'"
                             class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         >
+                        ${durationBadge}
                         <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                             <div class="w-11 h-11 rounded-full brand-bg text-zinc-950 flex items-center justify-center shadow-lg">
                                 <i class="fa-solid fa-play ml-0.5"></i>
@@ -1312,9 +1400,7 @@
             showSingleToast(`Añadida a la cola: ${track.title}`, 'info');
         }
 
-        /**
-         * 8. PESTAÑAS DE GÉNEROS Y MIS LISTAS GUARDADAS
-         */
+        // Pestañas de géneros y listas guardadas
         function selectCategory(catKey) {
             appState.activeCategory = catKey;
             document.querySelectorAll('.cat-pill').forEach(btn => {
@@ -1455,9 +1541,7 @@
             reader.readAsText(file);
         }
 
-        /**
-         * 9. COLA DE REPRODUCCIÓN
-         */
+        // Cola de reproducción
         function renderQueue() {
             const container = document.getElementById('queue-list-container');
             document.getElementById('queue-count-badge').textContent = appState.queue.length;
@@ -1547,11 +1631,10 @@
             showSingleToast(appState.repeat ? 'Bucle activado' : 'Bucle desactivado', 'info');
         }
 
-        /**
-         * 10. MODALES DE LISTAS GUARDADAS
-         */
+        // Modales de listas guardadas
         function openSaveQueueModal() {
             if (appState.queue.length === 0) return;
+            setNativePlayerCollapsed(true);
             const modal = document.getElementById('playlist-modal');
             document.getElementById('pl-modal-title').textContent = 'Guardar Cola como Lista';
             document.getElementById('pl-modal-body').innerHTML = `
@@ -1576,6 +1659,7 @@
         }
 
         function openCreatePlaylistModal() {
+            setNativePlayerCollapsed(true);
             const modal = document.getElementById('playlist-modal');
             document.getElementById('pl-modal-title').textContent = 'Crear Nueva Lista';
             document.getElementById('pl-modal-body').innerHTML = `
@@ -1600,6 +1684,7 @@
 
         function openSaveTrackToPlaylistModal(track) {
             if (!track) return;
+            setNativePlayerCollapsed(true);
             const modal = document.getElementById('playlist-modal');
             document.getElementById('pl-modal-title').textContent = 'Guardar Canción en Lista';
             const encodedTrack = encodeURIComponent(JSON.stringify(track));
@@ -1646,15 +1731,15 @@
             const modal = document.getElementById('playlist-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
         }
 
-        /**
-         * 11. MODO EVENTO (KIOSKO CON PIN) + CORTINILLA + VISUALIZADOR DJ
-         */
+        // Modo Evento (PIN) + Cortinilla + Visualizador DJ
         function handleKioskClick() {
             if (!appState.kioskMode) {
                 setKioskState(true);
             } else {
+                setNativePlayerCollapsed(true);
                 document.getElementById('unlock-pin-input').value = '';
                 const modal = document.getElementById('pin-modal');
                 modal.classList.remove('hidden');
@@ -1676,6 +1761,7 @@
             const modal = document.getElementById('pin-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
         }
 
         function setKioskState(locked) {
@@ -1702,6 +1788,7 @@
         function toggleCurtain(show) {
             const curtain = document.getElementById('curtain-screen');
             if (show) {
+                setNativePlayerCollapsed(true);
                 curtain.classList.remove('hidden');
                 curtain.classList.add('flex');
                 document.getElementById('curtain-status-msg').textContent = appState.isPlaying
@@ -1710,13 +1797,21 @@
             } else {
                 curtain.classList.add('hidden');
                 curtain.classList.remove('flex');
+                setNativePlayerCollapsed(false);
             }
         }
 
         function toggleAudioOnlyMode() {
             appState.audioOnlyMode = !appState.audioOnlyMode;
-            const overlay = document.getElementById('audio-only-overlay');
             const btn = document.getElementById('btn-audio-only');
+
+            if (IS_NATIVE_APK && window.AndroidBridge.setDjMode) {
+                window.AndroidBridge.setDjMode(appState.audioOnlyMode);
+                window.__onNativeDjModeChanged(appState.audioOnlyMode);
+                return;
+            }
+
+            const overlay = document.getElementById('audio-only-overlay');
             if (appState.audioOnlyMode) {
                 overlay.classList.remove('hidden');
                 overlay.classList.add('flex');
@@ -1730,10 +1825,9 @@
             }
         }
 
-        /**
-         * 12. MODALES DE API KEY Y PERSONALIZACIÓN DE MARCA
-         */
+        // Modales API y Marca
         function openApiModal() {
+            setNativePlayerCollapsed(true);
             document.getElementById('quick-api-key-input').value = appState.brand.ytApiKey || '';
             const modal = document.getElementById('api-modal');
             modal.classList.remove('hidden');
@@ -1744,6 +1838,7 @@
             const modal = document.getElementById('api-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
         }
 
         function saveQuickApiKey() {
@@ -1755,6 +1850,7 @@
         }
 
         function openBrandModal() {
+            setNativePlayerCollapsed(true);
             tempBrand = { ...appState.brand };
             document.getElementById('cfg-brand-name').value = tempBrand.name;
             document.getElementById('cfg-brand-slogan').value = tempBrand.slogan;
@@ -1773,6 +1869,7 @@
             const modal = document.getElementById('brand-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            setNativePlayerCollapsed(false);
         }
 
         function setTempColor(hex) {
@@ -1853,11 +1950,10 @@
                 const el = document.getElementById(id);
                 if (el) el.innerHTML = logoHtml;
             });
+
+            syncNativeBrand();
         }
 
-        /**
-         * 13. NOTIFICACIÓN TOAST ÚNICA (NUNCA SE APILA)
-         */
         function showSingleToast(msg, type = 'info') {
             const container = document.getElementById('single-toast-container');
             clearTimeout(toastTimeout);
@@ -1880,4 +1976,3 @@
     </script>
 </body>
 </html>
-```
