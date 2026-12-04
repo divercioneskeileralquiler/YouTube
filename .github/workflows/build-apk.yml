@@ -24,7 +24,7 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Crear proyecto Android Hibrido Pro
+      - name: Configurar proyecto Android y Gradle
         run: |
           mkdir -p app/src/main/java/com/keiler/player app/src/main/assets
           if [ -f index.html ]; then cp index.html app/src/main/assets/index.html; fi
@@ -101,6 +101,8 @@ jobs:
           </manifest>
           EOF
 
+      - name: Generar motor nativo de YouTube
+        run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
 
@@ -148,7 +150,7 @@ jobs:
           import java.util.Iterator;
 
           public class MainActivity extends Activity {
-              private static final String LIVE_UI_URL = "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/";
+              private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
               private static final int FILE_CHOOSER_REQ = 1001;
 
               private FrameLayout rootLayout;
@@ -342,7 +344,7 @@ jobs:
                       }
                       @Override
                       public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-                          if (request != null && request.isForMainFrame() && !loadedFallbackAsset) {
+                          if (request != null && request.isForMainFrame() && errorResponse.getStatusCode() >= 400 && !loadedFallbackAsset) {
                               loadedFallbackAsset = true;
                               view.loadUrl("file:///android_asset/index.html");
                           }
@@ -583,4 +585,143 @@ jobs:
               private JSONArray fetchYouTubeSearchNative(String query) {
                   JSONArray out = new JSONArray();
                   try {
-                      String urlStr = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-
+                      String urlStr = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8");
+                      HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                      conn.setConnectTimeout(7000);
+                      conn.setReadTimeout(7000);
+                      conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+                      conn.setRequestProperty("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
+                      conn.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667");
+
+                      BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                      StringBuilder sb = new StringBuilder();
+                      String line;
+                      while ((line = br.readLine()) != null) sb.append(line);
+                      br.close();
+
+                      String html = sb.toString();
+                      String marker = "var ytInitialData = ";
+                      int idx = html.indexOf(marker);
+                      if (idx < 0) {
+                          marker = "ytInitialData = ";
+                          idx = html.indexOf(marker);
+                      }
+                      if (idx < 0) return out;
+
+                      int start = html.indexOf('{', idx + marker.length());
+                      if (start < 0) return out;
+
+                      int depth = 0;
+                      boolean inStr = false;
+                      boolean esc = false;
+                      int end = -1;
+                      for (int i = start; i < html.length(); i++) {
+                          char c = html.charAt(i);
+                          if (esc) { esc = false; continue; }
+                          if (c == '\\' && inStr) { esc = true; continue; }
+                          if (c == '"') { inStr = !inStr; continue; }
+                          if (!inStr) {
+                              if (c == '{') depth++;
+                              else if (c == '}') {
+                                  depth--;
+                                  if (depth == 0) { end = i + 1; break; }
+                              }
+                          }
+                      }
+                      if (end > start) {
+                          JSONObject root = new JSONObject(html.substring(start, end));
+                          collectVideos(root, out, new HashSet<>());
+                      }
+                  } catch (Exception ignored) {}
+                  return out;
+              }
+
+              private void collectVideos(Object node, JSONArray out, HashSet<String> seen) {
+                  if (node == null || out.length() >= 18) return;
+                  if (node instanceof JSONObject) {
+                      JSONObject obj = (JSONObject) node;
+                      if (obj.has("videoRenderer")) {
+                          JSONObject vr = obj.optJSONObject("videoRenderer");
+                          if (vr != null) {
+                              String vid = vr.optString("videoId", "");
+                              if (vid.length() == 11 && !seen.contains(vid)) {
+                                  String title = extractText(vr.optJSONObject("title"));
+                                  String channel = extractText(vr.optJSONObject("ownerText"));
+                                  if (channel.isEmpty()) channel = extractText(vr.optJSONObject("longBylineText"));
+                                  if (channel.isEmpty()) channel = "YouTube";
+                                  String duration = extractText(vr.optJSONObject("lengthText"));
+                                  if (!title.isEmpty()) {
+                                      try {
+                                          JSONObject item = new JSONObject();
+                                          item.put("id", vid);
+                                          item.put("title", title);
+                                          item.put("channel", channel);
+                                          item.put("duration", duration);
+                                          item.put("category", "YouTube");
+                                          out.put(item);
+                                          seen.add(vid);
+                                      } catch (Exception ignored) {}
+                                  }
+                              }
+                          }
+                      }
+                      Iterator<String> keys = obj.keys();
+                      while (keys.hasNext() && out.length() < 18) {
+                          collectVideos(obj.opt(keys.next()), out, seen);
+                      }
+                  } else if (node instanceof JSONArray) {
+                      JSONArray arr = (JSONArray) node;
+                      for (int i = 0; i < arr.length() && out.length() < 18; i++) {
+                          collectVideos(arr.opt(i), out, seen);
+                      }
+                  }
+              }
+
+              private String extractText(JSONObject textObj) {
+                  if (textObj == null) return "";
+                  String simple = textObj.optString("simpleText", "");
+                  if (!simple.isEmpty()) return simple;
+                  JSONArray runs = textObj.optJSONArray("runs");
+                  if (runs != null && runs.length() > 0) {
+                      StringBuilder sb = new StringBuilder();
+                      for (int i = 0; i < runs.length(); i++) {
+                          JSONObject r = runs.optJSONObject(i);
+                          if (r != null) sb.append(r.optString("text", ""));
+                      }
+                      return sb.toString();
+                  }
+                  return "";
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (customView != null) {
+                      ytChromeClient.onHideCustomView();
+                      return;
+                  }
+                  if (playerFullscreen) {
+                      applyPlayerFullscreen(false);
+                      return;
+                  }
+                  uiWebView.evaluateJavascript("window.__handleNativeBack ? window.__handleNativeBack() : false", value -> {
+                      if (!"true".equals(value)) {
+                          MainActivity.super.onBackPressed();
+                      }
+                  });
+              }
+          }
+          EOF
+
+          OWNER_LOWER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          LIVE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/"
+          sed -i "s|__LIVE_UI_URL__|${LIVE_URL}|g" app/src/main/java/com/keiler/player/MainActivity.java
+
+      - name: Compilar APK
+        run: gradle assembleDebug
+
+      - name: Subir APK listo para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diversiones-Keiler-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
