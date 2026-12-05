@@ -14,9 +14,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo y control remoto) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <!-- Firebase SDK v10 (carga diferida para arranque instantáneo) -->
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -62,16 +62,17 @@
         .brand-bg { background-color: var(--brand-primary); }
         .brand-border { border-color: var(--brand-primary); }
         .brand-soft { background-color: var(--brand-soft); }
-        .brand-shadow { box-shadow: 0 0 26px var(--brand-glow); }
-        .brand-shadow-sm { box-shadow: 0 0 12px var(--brand-glow); }
+        .brand-shadow { box-shadow: 0 0 18px var(--brand-glow); }
+        .brand-shadow-sm { box-shadow: 0 0 10px var(--brand-glow); }
 
         @keyframes eq-dance {
-            0%, 100% { transform: scaleY(0.2); }
+            0%, 100% { transform: scaleY(0.22); }
             50% { transform: scaleY(1); }
         }
         .eq-bar {
             transform-origin: bottom;
             animation: eq-dance 0.72s ease-in-out infinite;
+            will-change: transform;
         }
         .eq-bar:nth-child(1) { animation-delay: 0.05s; }
         .eq-bar:nth-child(2) { animation-delay: 0.25s; }
@@ -79,38 +80,47 @@
         .eq-bar:nth-child(4) { animation-delay: 0.15s; }
         .eq-bar:nth-child(5) { animation-delay: 0.35s; }
 
-        @keyframes pulse-neon {
-            0%, 100% {
-                filter: drop-shadow(0 0 6px var(--brand-glow));
-                transform: scale(1);
-            }
-            50% {
-                filter: drop-shadow(0 0 16px var(--brand-primary));
-                transform: scale(1.03);
-            }
-        }
-        .logo-animated {
-            animation: pulse-neon 2.8s infinite ease-in-out;
+        /* Halo ligero sin filtros pesados para máxima fluidez en TV y radios de auto */
+        .logo-glow-light {
+            box-shadow: 0 0 14px var(--brand-glow);
         }
 
-        @keyframes text-gradient-flow {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
+        .ambient-radial-glow {
+            background: radial-gradient(circle, var(--brand-glow) 0%, transparent 70%);
         }
+
         .brand-title-gradient {
-            background: linear-gradient(90deg, #ffffff, var(--brand-primary), #a855f7, #f59e0b, #ffffff);
-            background-size: 300% auto;
+            background: linear-gradient(90deg, #ffffff, var(--brand-primary), #a855f7, #f59e0b);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            animation: text-gradient-flow 6s ease infinite;
+        }
+
+        /* Contenedor 16:9 a prueba de fallos en cualquier Android WebView (pantallas 14" / TV) */
+        .thumb-16-9 {
+            position: relative;
+            width: 100%;
+            height: 0;
+            padding-top: 56.25%;
+            background-color: #05070b;
+            overflow: hidden;
+            display: block;
+            flex-shrink: 0;
+        }
+        .thumb-16-9 > img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
 
         /* Estilo activo para Modo Karaoke */
         .karaoke-active-btn {
             background: linear-gradient(135deg, #ec4899, #8b5cf6);
             color: #ffffff;
-            box-shadow: 0 0 18px rgba(236, 72, 153, 0.55);
+            box-shadow: 0 0 14px rgba(236, 72, 153, 0.45);
             border-color: rgba(244, 114, 182, 0.8);
         }
 
@@ -118,17 +128,16 @@
         .remote-active-btn {
             background: linear-gradient(135deg, #10b981, #06b6d4);
             color: #05070b;
-            box-shadow: 0 0 18px rgba(16, 185, 129, 0.5);
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
             border-color: rgba(52, 211, 153, 0.85);
         }
 
-        /* Transición suave del visualizador inteligente */
         #audio-only-overlay {
-            transition: opacity 0.45s ease;
+            transition: opacity 0.3s ease;
         }
 
         #splash-screen {
-            transition: opacity 0.45s ease, visibility 0.45s ease;
+            transition: opacity 0.28s ease, visibility 0.28s ease;
         }
         #splash-screen.splash-hidden {
             opacity: 0;
@@ -173,7 +182,7 @@
             font-size: 0.85rem !important;
         }
 
-        /* En APK con pantalla dividida activa (video izquierda, panel derecho), optimizar el panel derecho en 1 columna cómoda */
+        /* En APK con pantalla dividida activa (video izquierda, panel derecho), asegurar miniaturas visibles y orden limpio */
         body.apk-mode.apk-split-active main {
             display: flex !important;
             flex-direction: column !important;
@@ -188,8 +197,12 @@
             position: static !important;
             max-height: none !important;
         }
+        body.apk-mode.apk-split-active #now-playing-thumb-wrap {
+            width: 5.5rem !important;
+            height: 3.25rem !important;
+        }
 
-        /* En navegador web horizontal con Modo Horizontal activado: reproductor fijo a la izquierda y cola/catálogo cómodos */
+        /* En navegador web horizontal con Modo Horizontal activado */
         @media (min-width: 960px) {
             body:not(.apk-mode).landscape-split-mode #player-stage {
                 position: sticky;
@@ -200,10 +213,10 @@
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
 
-    <!-- PANTALLA SPLASH INICIAL (1.4s) -->
+    <!-- PANTALLA SPLASH ULTRARRÁPIDA (0.35s) -->
     <div id="splash-screen" class="fixed inset-0 z-[120] bg-[#05070b] flex flex-col items-center justify-center p-6 text-center">
-        <div class="absolute w-72 h-72 rounded-full brand-bg opacity-15 blur-[110px] pointer-events-none"></div>
-        <div id="splash-logo-box" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-5 logo-animated overflow-hidden p-3"></div>
+        <div class="absolute w-72 h-72 rounded-full ambient-radial-glow opacity-35 pointer-events-none"></div>
+        <div id="splash-logo-box" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border logo-glow-light flex items-center justify-center mb-4 overflow-hidden p-3"></div>
         <h1 id="splash-brand-name" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight brand-title-gradient uppercase mb-1.5">
             DIVERSIONES KEILER
         </h1>
@@ -213,14 +226,14 @@
     </div>
 
     <!-- CORTINILLA PANTALLA COMPLETA (PAUSAS DEL EVENTO) -->
-    <div id="curtain-screen" class="fixed inset-0 z-[95] bg-[#05070b]/98 backdrop-blur-2xl hidden flex-col items-center justify-center p-5 text-center">
+    <div id="curtain-screen" class="fixed inset-0 z-[95] bg-[#05070b]/98 hidden flex-col items-center justify-center p-5 text-center">
         <button onclick="toggleCurtain(false)" class="absolute top-4 right-4 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs sm:text-sm font-semibold text-white flex items-center gap-2 transition">
             <i class="fa-solid fa-play brand-text"></i>
             <span>Volver al Reproductor</span>
         </button>
 
-        <div class="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full brand-bg opacity-15 blur-[120px] pointer-events-none"></div>
-        <div id="curtain-logo-box" class="w-32 h-32 sm:w-44 sm:h-44 rounded-[2rem] bg-stage-card border-2 brand-border brand-shadow flex items-center justify-center mb-6 logo-animated overflow-hidden p-3"></div>
+        <div class="absolute w-80 h-80 rounded-full ambient-radial-glow opacity-35 pointer-events-none"></div>
+        <div id="curtain-logo-box" class="w-32 h-32 sm:w-44 sm:h-44 rounded-[2rem] bg-stage-card border-2 brand-border logo-glow-light flex items-center justify-center mb-6 overflow-hidden p-3"></div>
 
         <h2 id="curtain-brand-name" class="font-display text-3xl sm:text-6xl font-extrabold tracking-tight brand-title-gradient uppercase mb-2 px-2">
             DIVERSIONES KEILER
@@ -241,13 +254,13 @@
         </p>
     </div>
 
-    <!-- CABECERA SUPERIOR ESTILO YOUTUBE -->
-    <header class="md:sticky top-0 z-50 bg-[#07090e]/95 backdrop-blur-xl border-b border-white/10 px-2.5 sm:px-5 py-2.5">
+    <!-- CABECERA SUPERIOR OPTIMIZADA -->
+    <header class="md:sticky top-0 z-50 bg-[#07090e] border-b border-white/10 px-2.5 sm:px-5 py-2.5">
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
 
             <!-- Logo y Nombre de Marca -->
             <div onclick="resetHomeView()" class="flex items-center gap-2.5 cursor-pointer group min-w-0 max-w-[50%] sm:max-w-none">
-                <div id="header-logo-box" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-stage-card border brand-border/60 brand-shadow-sm flex items-center justify-center overflow-hidden logo-animated shrink-0 p-1.5"></div>
+                <div id="header-logo-box" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-stage-card border brand-border/60 logo-glow-light flex items-center justify-center overflow-hidden shrink-0 p-1.5"></div>
                 <div class="min-w-0">
                     <span id="header-brand-name" class="block font-display text-sm sm:text-lg font-extrabold tracking-tight text-white uppercase truncate group-hover:brand-text transition">
                         DIVERSIONES KEILER
@@ -260,20 +273,17 @@
 
             <!-- Botones de Consola -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
-                <!-- Botón Modo Karaoke -->
                 <button id="btn-karaoke-mode" onclick="toggleKaraokeMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Buscar solo pistas Karaoke con letra">
                     <i class="fa-solid fa-microphone-lines text-pink-400"></i>
                     <span class="hidden sm:inline">Karaoke</span>
                 </button>
 
-                <!-- Botón Control Remoto en Tiempo Real -->
                 <button id="btn-remote-header" onclick="openRemoteModal()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Control Remoto en Tiempo Real desde otro celular">
                     <span id="remote-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
                     <i class="fa-solid fa-mobile-screen-button text-emerald-400 text-xs"></i>
                     <span class="hidden sm:inline">Control</span>
                 </button>
 
-                <!-- Botón Nube Firebase -->
                 <button onclick="openCloudModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Sincronizar con Firebase en la Nube">
                     <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
                     <i class="fa-solid fa-cloud brand-text text-xs"></i>
@@ -366,8 +376,8 @@
                         ></iframe>
                     </div>
 
-                    <div id="stage-watermark" class="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 pointer-events-none flex items-center gap-2 px-2.5 py-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 transition-opacity duration-300">
-                        <div id="watermark-logo-box" class="w-5 h-5 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center overflow-hidden logo-animated"></div>
+                    <div id="stage-watermark" class="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 pointer-events-none flex items-center gap-2 px-2.5 py-1 rounded-xl bg-black/75 border border-white/10 transition-opacity duration-300">
+                        <div id="watermark-logo-box" class="w-5 h-5 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center overflow-hidden"></div>
                         <div class="leading-tight">
                             <div id="watermark-brand-name" class="font-display text-[10px] sm:text-xs font-extrabold text-white tracking-wide uppercase">
                                 DIVERSIONES KEILER
@@ -383,22 +393,22 @@
                     <div id="audio-only-overlay" onclick="handleVisualizerStageTouch(event)" class="hidden absolute inset-0 z-25 bg-[#05070e] flex-col items-center justify-center p-4 text-center cursor-pointer overflow-hidden select-none">
                         <canvas id="smart-visualizer-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
                         <div class="relative z-10 flex flex-col items-center justify-center pointer-events-none px-3">
-                            <div id="audio-mode-logo-box" class="w-16 h-16 sm:w-24 sm:h-24 rounded-3xl bg-stage-card/85 backdrop-blur-md border-2 brand-border brand-shadow flex items-center justify-center mb-2.5 logo-animated overflow-hidden p-2.5"></div>
-                            <h3 id="audio-mode-brand" class="font-display text-base sm:text-2xl font-extrabold brand-title-gradient uppercase tracking-wide drop-shadow">DIVERSIONES KEILER</h3>
-                            <p id="audio-mode-track" class="text-[11px] sm:text-xs text-zinc-200 mt-1 mb-2 max-w-[260px] sm:max-w-md truncate font-semibold bg-black/55 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">Visualizador DJ Activo</p>
-                            <div class="flex items-center gap-2 text-[10px] text-zinc-300/90 bg-black/45 px-2.5 py-1 rounded-full">
+                            <div id="audio-mode-logo-box" class="w-16 h-16 sm:w-24 sm:h-24 rounded-3xl bg-stage-card/90 border-2 brand-border logo-glow-light flex items-center justify-center mb-2.5 overflow-hidden p-2.5"></div>
+                            <h3 id="audio-mode-brand" class="font-display text-base sm:text-2xl font-extrabold brand-title-gradient uppercase tracking-wide">DIVERSIONES KEILER</h3>
+                            <p id="audio-mode-track" class="text-[11px] sm:text-xs text-zinc-200 mt-1 mb-2 max-w-[260px] sm:max-w-md truncate font-semibold bg-black/70 px-3 py-1 rounded-full border border-white/10">Visualizador DJ Activo</p>
+                            <div class="flex items-center gap-2 text-[10px] text-zinc-300/90 bg-black/60 px-2.5 py-1 rounded-full">
                                 <span id="visualizer-style-label" class="brand-text font-bold">Espectro Neón</span>
                                 <span>•</span>
                                 <span>Toca la pantalla para ver el reproductor</span>
                             </div>
                         </div>
-                        <button type="button" onclick="cycleVisualizerStyle(event)" class="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-[10px] sm:text-[11px] font-bold text-white flex items-center gap-1.5 backdrop-blur-md transition">
+                        <button type="button" onclick="cycleVisualizerStyle(event)" class="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-full bg-black/80 hover:bg-black border border-white/20 text-[10px] sm:text-[11px] font-bold text-white flex items-center gap-1.5 transition">
                             <i class="fa-solid fa-palette brand-text"></i>
                             <span>Cambiar Animación</span>
                         </button>
                     </div>
 
-                    <div id="embed-blocked-overlay" class="hidden absolute inset-0 z-30 bg-[#07090e]/95 backdrop-blur-lg flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
+                    <div id="embed-blocked-overlay" class="hidden absolute inset-0 z-30 bg-[#07090e]/95 flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
                         <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center text-lg mb-2.5 shrink-0">
                             <i class="fa-solid fa-triangle-exclamation"></i>
                         </div>
@@ -425,25 +435,39 @@
                     </div>
                 </div>
 
-                <!-- BARRA DE CONTROL RÁPIDO Y METADATOS DE PISTA -->
+                <!-- BARRA DE CONTROL RÁPIDO CON MINIATURA ACTUAL Y PRÓXIMA CANCIÓN -->
                 <div class="bg-stage-card border border-stage-border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
-                                <h2 id="current-video-title" class="font-display text-sm sm:text-base font-bold text-white truncate">
-                                    Selecciona una canción o lista para iniciar
-                                </h2>
-                                <span id="apk-native-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
-                                    APK Nativo
-                                </span>
-                                <span id="split-mode-badge" class="hidden px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
-                                    TV / Auto
-                                </span>
+                        <!-- Miniatura + Título actual (siempre visible en 14" horizontal y APK) -->
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div id="now-playing-thumb-wrap" class="relative w-20 h-12 sm:w-24 sm:h-14 rounded-xl overflow-hidden bg-black border border-white/15 shrink-0">
+                                <img id="current-video-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=KEILER" alt="Miniatura actual" class="w-full h-full object-cover">
+                                <div class="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/80 flex items-end gap-0.5 h-3.5">
+                                    <span class="w-0.5 h-full brand-bg eq-bar"></span>
+                                    <span class="w-0.5 h-full bg-purple-400 eq-bar"></span>
+                                    <span class="w-0.5 h-full brand-bg eq-bar"></span>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-400 truncate">
-                                <span id="current-video-channel" class="font-semibold brand-text truncate">Diversiones Keiler</span>
-                                <span>•</span>
-                                <span id="current-video-category" class="truncate">Consola Pro Audio</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <h2 id="current-video-title" class="font-display text-sm sm:text-base font-bold text-white truncate max-w-full">
+                                        Selecciona una canción o lista para iniciar
+                                    </h2>
+                                    <span id="adhoc-playing-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                        Directa • Cola intacta
+                                    </span>
+                                    <span id="apk-native-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                        APK Nativo
+                                    </span>
+                                    <span id="split-mode-badge" class="hidden px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                        TV / Auto 14"
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-400 truncate">
+                                    <span id="current-video-channel" class="font-semibold brand-text truncate">Diversiones Keiler</span>
+                                    <span>•</span>
+                                    <span id="current-video-category" class="truncate">Consola Pro Audio</span>
+                                </div>
                             </div>
                         </div>
 
@@ -473,6 +497,22 @@
                                 <span class="hidden sm:inline">Guardar</span>
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Vista previa compacta de la PRÓXIMA CANCIÓN en cola con su miniatura -->
+                    <div id="next-up-bar" onclick="playNext()" class="hidden pt-2.5 border-t border-white/10 flex items-center justify-between gap-2.5 cursor-pointer group">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div class="w-14 h-8 rounded-lg overflow-hidden bg-black border border-white/10 shrink-0">
+                                <img id="next-up-thumb" src="" alt="Siguiente" class="w-full h-full object-cover">
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-400">A continuación en cola</div>
+                                <div id="next-up-title" class="text-xs font-semibold text-zinc-200 group-hover:brand-text truncate transition"></div>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-white/10 group-hover:bg-white/20 text-[10px] font-bold text-white shrink-0">
+                            Pasar ya ▶
+                        </span>
                     </div>
                 </div>
             </section>
@@ -596,7 +636,7 @@
                             <h3 class="font-display text-sm sm:text-base font-extrabold text-white truncate">Cola de Reproducción</h3>
                             <span id="queue-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold brand-soft brand-text">0</span>
                         </div>
-                        <p class="text-[11px] text-zinc-400">Orden de canciones del evento</p>
+                        <p class="text-[11px] text-zinc-400">Tu cola siempre se conserva intacta</p>
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -611,6 +651,16 @@
                             <span class="hidden sm:inline">Guardar</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- Banner si está sonando una canción directa fuera de la cola -->
+                <div id="queue-adhoc-banner" class="hidden mb-2.5 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center gap-2">
+                    <img id="queue-adhoc-thumb" src="" alt="" class="w-12 h-8 rounded-lg object-cover shrink-0 bg-black border border-white/10">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-[9px] font-bold uppercase text-amber-300">Sonando ahora (fuera de cola)</div>
+                        <div id="queue-adhoc-title" class="text-[11px] font-bold text-white truncate"></div>
+                    </div>
+                    <button onclick="addCurrentAdHocToQueue()" class="px-2 py-1 rounded-lg bg-amber-400 text-zinc-950 font-bold text-[10px] shrink-0" title="Agregar también a la cola">+ Cola</button>
                 </div>
 
                 <div id="queue-list-container" class="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[260px]"></div>
@@ -628,7 +678,7 @@
     </main>
 
     <!-- MODAL 1: CONECTAR YOUTUBE DATA API v3 -->
-    <div id="api-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="api-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
                 <h3 class="font-display text-base font-extrabold text-white flex items-center gap-2">
@@ -661,7 +711,7 @@
     </div>
 
     <!-- MODAL 2: MARCA & AJUSTES -->
-    <div id="brand-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="brand-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl my-auto">
             <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-white/10">
                 <div class="flex items-center gap-2.5">
@@ -806,7 +856,7 @@
     </div>
 
     <!-- MODAL 3: LISTAS GUARDADAS -->
-    <div id="playlist-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4">
+    <div id="playlist-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-md w-full p-5 shadow-2xl">
             <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
                 <h3 id="pl-modal-title" class="font-display text-sm sm:text-base font-extrabold text-white">Guardar Lista</h3>
@@ -819,7 +869,7 @@
     </div>
 
     <!-- MODAL 4: PIN PARA DESBLOQUEAR MODO EVENTO -->
-    <div id="pin-modal" class="fixed inset-0 z-[105] bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div id="pin-modal" class="fixed inset-0 z-[105] bg-black/90 hidden items-center justify-center p-4">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xs w-full p-5 text-center shadow-2xl">
             <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto mb-2.5 text-lg">
                 <i class="fa-solid fa-lock"></i>
@@ -835,7 +885,7 @@
     </div>
 
     <!-- MODAL 5: SINCRONIZACIÓN EN LA NUBE CON FIREBASE -->
-    <div id="cloud-modal" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="cloud-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
                 <div class="flex items-center gap-2.5">
@@ -908,7 +958,7 @@
     </div>
 
     <!-- MODAL 6: CONTROL REMOTO EN TIEMPO REAL (FIREBASE) -->
-    <div id="remote-modal" class="fixed inset-0 z-[102] bg-black/90 backdrop-blur-lg hidden items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+    <div id="remote-modal" class="fixed inset-0 z-[102] bg-black/92 hidden items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
         <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl my-auto">
             <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -940,7 +990,6 @@
 
             <!-- Contenido activo cuando Firebase está conectado -->
             <div id="remote-connected-box" class="hidden space-y-3.5 max-h-[75vh] overflow-y-auto pr-0.5">
-                <!-- Selector de Rol del Dispositivo -->
                 <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#07090e] border border-white/10">
                     <button id="btn-role-player" onclick="setRemoteRole('player')" class="py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-tv"></i>
@@ -952,7 +1001,6 @@
                     </button>
                 </div>
 
-                <!-- Vista cuando este dispositivo es la CABINA -->
                 <div id="remote-role-player-view" class="p-4 rounded-2xl bg-[#07090e] border border-emerald-500/30 space-y-2.5">
                     <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
@@ -963,9 +1011,7 @@
                     </p>
                 </div>
 
-                <!-- Vista cuando este dispositivo es el MANDO REMOTO -->
                 <div id="remote-role-controller-view" class="hidden space-y-3.5">
-                    <!-- Tarjeta "Sonando en Cabina" -->
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-3">
                         <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" class="w-20 h-12 rounded-xl object-cover border border-white/10 shrink-0" alt="">
                         <div class="min-w-0 flex-1">
@@ -977,7 +1023,6 @@
                         </div>
                     </div>
 
-                    <!-- Controles grandes de transporte -->
                     <div class="grid grid-cols-3 gap-2">
                         <button onclick="sendRemoteCmd('prev')" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
                             <i class="fa-solid fa-backward-step text-base"></i>
@@ -993,7 +1038,6 @@
                         </button>
                     </div>
 
-                    <!-- Acciones rápidas de escenario -->
                     <div class="grid grid-cols-3 gap-2">
                         <button id="remote-btn-curtain" onclick="sendRemoteCmd('toggleCurtain')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
                             <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
@@ -1009,7 +1053,6 @@
                         </button>
                     </div>
 
-                    <!-- Buscador Remoto para enviar canciones directo a la cabina -->
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2.5">
                         <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
                             <span><i class="fa-solid fa-paper-plane brand-text mr-1.5"></i>Enviar canción a la cabina</span>
@@ -1022,7 +1065,6 @@
                         <div id="remote-search-results" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
                     </div>
 
-                    <!-- Cola actual en cabina -->
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2">
                         <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
                             <span>Cola en Cabina</span>
@@ -1040,7 +1082,7 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.2: MODO HORIZONTAL TV & AUTO 14")
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.3: RENDIMIENTO TURBO + MINIATURAS 14" + COLA PROTEGIDA)
          */
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
@@ -1112,6 +1154,8 @@
             brand: { ...DEFAULT_BRAND },
             queue: [],
             currentIndex: 0,
+            adHocTrack: null,        // Canción directa fuera de cola (conserva tu cola intacta)
+            resumeQueueIndex: null,  // Índice exacto donde continúa la cola al terminar la canción directa
             isPlaying: false,
             shuffle: false,
             repeat: true,
@@ -1148,6 +1192,9 @@
         let visualizerManualOverride = null;
         let currentTrackIsAudioOnly = false;
         let visualizerParticles = [];
+
+        // Caché en memoria de sugerencias para evitar búsquedas repetidas
+        const similarTracksCache = new Map();
 
         let player = null;
         let playerReady = false;
@@ -1200,12 +1247,13 @@
 
         // Callbacks llamados desde el motor nativo de Android
         window.__onNativePlaybackState = function(playing) {
-            appState.isPlaying = !!playing;
+            const nextPlaying = !!playing;
+            if (appState.isPlaying === nextPlaying) return;
+            appState.isPlaying = nextPlaying;
             const iconPlay = document.getElementById('icon-play');
             if (iconPlay) {
                 iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
             }
-            renderQueue();
             scheduleRemoteStatePublish();
         };
 
@@ -1233,7 +1281,6 @@
             if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
         };
 
-        // Notificado por Android v4.2 cuando entra o sale del modo pantalla dividida horizontal
         window.__onNativeSplitStateChanged = function(isSplitActive) {
             document.body.classList.toggle('apk-split-active', !!isSplitActive);
             const badge = document.getElementById('split-mode-badge');
@@ -1267,8 +1314,6 @@
         window.addEventListener('DOMContentLoaded', () => {
             if (IS_NATIVE_APK) {
                 document.body.classList.add('apk-mode');
-                setNativePlayerCollapsed(true);
-
                 const nativeBadge = document.getElementById('apk-native-badge');
                 if (nativeBadge) nativeBadge.classList.remove('hidden');
             }
@@ -1279,27 +1324,40 @@
             renderCategoryContent('tendencias');
             renderQueue();
             updateNowPlayingUI();
-            loadSimilarTracks(currentTrack(), false);
-            autoInitFirebaseIfConfigured();
 
-            if (!IS_NATIVE_APK) {
+            // Mostrar sugerencias locales al instante sin bloquear el arranque
+            const initialTrack = currentTrack();
+            if (initialTrack) {
+                const seed = getLocalSimilarFallback(initialTrack);
+                appState.similarTracks = seed;
+                renderSimilarTracksUI(seed);
+            }
+
+            if (IS_NATIVE_APK) {
+                // Cargar primer video de inmediato sin esperar el splash
+                setNativePlayerCollapsed(false);
+                syncNativeSettings();
+                if (initialTrack) {
+                    notifyNativeTrackAudioOnly(initialTrack);
+                    window.AndroidBridge.loadVideo(initialTrack.id, initialTrack.title);
+                }
+            } else {
                 initYouTubeIframeAPI();
             }
 
+            // Splash ultrarrápido (350ms)
             setTimeout(() => {
                 document.getElementById('splash-screen').classList.add('splash-hidden');
-                if (IS_NATIVE_APK) {
-                    setNativePlayerCollapsed(false);
-                    syncNativeSettings();
-                    const first = appState.queue[appState.currentIndex] || appState.queue[0];
-                    if (first) {
-                        notifyNativeTrackAudioOnly(first);
-                        window.AndroidBridge.loadVideo(first.id, first.title);
-                    }
-                } else {
+                if (!IS_NATIVE_APK) {
                     evaluateSmartVisualizerForTrack(currentTrack());
                 }
-            }, 1400);
+            }, 350);
+
+            // Diferir tareas secundarias (Firebase + sugerencias online) para que la app responda al instante
+            setTimeout(() => {
+                autoInitFirebaseIfConfigured();
+                if (initialTrack) loadSimilarTracks(initialTrack, false);
+            }, 900);
 
             const stageEl = document.getElementById('player-stage');
             if (stageEl) {
@@ -1559,7 +1617,7 @@
         function startVisualizerCanvas() {
             resizeVisualizerCanvas();
             if (visualizerParticles.length === 0) {
-                for (let i = 0; i < 65; i++) {
+                for (let i = 0; i < 48; i++) {
                     visualizerParticles.push({
                         x: Math.random(),
                         y: Math.random(),
@@ -1599,17 +1657,14 @@
 
                 const style = appState.visualizerStyle % 4;
                 if (style === 0) {
-                    const bars = 36;
+                    const bars = 30;
                     const barW = w / bars;
                     for (let i = 0; i < bars; i++) {
                         const n = Math.sin(t * 4.5 + i * 0.45) * 0.5 + 0.5;
                         const n2 = Math.cos(t * 2.8 - i * 0.25) * 0.5 + 0.5;
                         const amp = (0.14 + 0.72 * n * n2 * beat) * h * 0.52;
                         const x = i * barW + 2;
-                        const grad = ctx.createLinearGradient(0, h, 0, h - amp);
-                        grad.addColorStop(0, colors[i % 3]);
-                        grad.addColorStop(1, '#ffffff');
-                        ctx.fillStyle = grad;
+                        ctx.fillStyle = colors[i % 3];
                         ctx.fillRect(x, h - amp, Math.max(2, barW - 4), amp);
                     }
                 } else if (style === 1) {
@@ -1617,7 +1672,7 @@
                         ctx.beginPath();
                         ctx.lineWidth = 3;
                         ctx.strokeStyle = colors[l];
-                        for (let x = 0; x <= w; x += 8) {
+                        for (let x = 0; x <= w; x += 12) {
                             const y = h * 0.5 + Math.sin(x * 0.015 + t * (2.5 + l * 0.7) + l * 2) * (h * 0.2 * beat) * Math.cos(x * 0.005 - t);
                             if (x === 0) ctx.moveTo(x, y);
                             else ctx.lineTo(x, y);
@@ -1711,7 +1766,7 @@
                 for (const url of publicEndpoints) {
                     try {
                         const ctrl = new AbortController();
-                        const timer = setTimeout(() => ctrl.abort(), 3500);
+                        const timer = setTimeout(() => ctrl.abort(), 3000);
                         const resp = await fetch(url, { signal: ctrl.signal });
                         clearTimeout(timer);
                         if (!resp.ok) continue;
@@ -1747,7 +1802,7 @@
         }
 
         /**
-         * TENDENCIAS EN VIVO (CANCIONES INDIVIDUALES DEL MOMENTO, NO SOLO MIXES)
+         * TENDENCIAS EN VIVO (CANCIONES INDIVIDUALES DEL MOMENTO)
          */
         async function refreshLiveTrends() {
             const btnIcon = document.getElementById('trends-refresh-icon');
@@ -1760,11 +1815,8 @@
                 `reggaeton salsa merengue estreno ${year} video oficial`
             ];
 
-            let collected = [];
-            for (const q of queries) {
-                const found = await fetchYouTubeTracks(q, 8);
-                collected.push(...found);
-            }
+            const [r1, r2] = await Promise.all(queries.map(q => fetchYouTubeTracks(q, 8)));
+            const collected = [...r1, ...r2];
 
             const seen = new Set();
             const filtered = [];
@@ -1788,7 +1840,7 @@
         }
 
         /**
-         * SUGERENCIAS DE CANCIONES PARECIDAS A LA ACTUAL + AUTO-DJ
+         * SUGERENCIAS DE CANCIONES PARECIDAS A LA ACTUAL + AUTO-DJ + CACHÉ
          */
         function toggleAutoAddSimilar() {
             appState.autoAddSimilar = !appState.autoAddSimilar;
@@ -1833,8 +1885,9 @@
 
         async function loadSimilarTracks(track, forceRefresh = false) {
             if (!track) return;
-            if (!forceRefresh && lastSimilarTrackId === track.id && appState.similarTracks.length > 0) return;
-            lastSimilarTrackId = track.id;
+            const cacheKey = `${track.id}_${appState.karaokeMode ? 'k' : 'n'}`;
+            if (!forceRefresh && lastSimilarTrackId === cacheKey && appState.similarTracks.length > 0) return;
+            lastSimilarTrackId = cacheKey;
 
             const subtitle = document.getElementById('similar-subtitle');
             const refreshIcon = document.getElementById('similar-refresh-icon');
@@ -1845,6 +1898,12 @@
                     : `Parecidas a: ${track.title}`;
             }
 
+            if (!forceRefresh && similarTracksCache.has(cacheKey)) {
+                appState.similarTracks = similarTracksCache.get(cacheKey);
+                renderSimilarTracksUI(appState.similarTracks);
+                return;
+            }
+
             const localSeed = getLocalSimilarFallback(track);
             appState.similarTracks = localSeed;
             renderSimilarTracksUI(localSeed);
@@ -1852,7 +1911,7 @@
             if (refreshIcon) refreshIcon.classList.add('fa-spin');
             try {
                 const query = buildSimilarQueryFromTrack(track);
-                let live = await fetchYouTubeTracks(query, 10);
+                let live = await fetchYouTubeTracks(query, 8);
                 if (appState.karaokeMode) {
                     const onlyK = live.filter(t => isKaraokeTitle(t.title));
                     if (onlyK.length > 0) live = onlyK;
@@ -1862,8 +1921,10 @@
                     .map(t => ({ ...t, category: appState.karaokeMode ? '🎤 Karaoke Similar' : '✨ Sugerida' }));
 
                 if (cleaned.length > 0) {
-                    appState.similarTracks = cleaned.slice(0, 10);
-                    renderSimilarTracksUI(appState.similarTracks);
+                    const topList = cleaned.slice(0, 8);
+                    similarTracksCache.set(cacheKey, topList);
+                    appState.similarTracks = topList;
+                    renderSimilarTracksUI(topList);
                 }
             } catch (e) {}
             if (refreshIcon) refreshIcon.classList.remove('fa-spin');
@@ -1880,13 +1941,14 @@
             listEl.innerHTML = items.map(track => {
                 const encoded = encodeURIComponent(JSON.stringify(track));
                 return `
-                    <div class="w-52 sm:w-56 shrink-0 bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-xl overflow-hidden flex flex-col transition">
-                        <div onclick="playTrackEncoded('${encoded}')" class="relative aspect-video bg-black cursor-pointer overflow-hidden">
+                    <div class="w-48 sm:w-56 shrink-0 bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-xl overflow-hidden flex flex-col transition">
+                        <div onclick="playTrackEncoded('${encoded}')" class="thumb-16-9 cursor-pointer">
                             <img
+                                loading="lazy"
+                                decoding="async"
                                 src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg"
                                 alt="${track.title.replace(/"/g, '&quot;')}"
                                 onerror="this.src='https://placehold.co/320x180/0f131c/00f0ff?text=KEILER'"
-                                class="w-full h-full object-cover"
                             >
                             <div class="absolute inset-0 bg-black/25 flex items-center justify-center opacity-0 hover:opacity-100 transition">
                                 <span class="w-9 h-9 rounded-full brand-bg text-zinc-950 flex items-center justify-center"><i class="fa-solid fa-play ml-0.5 text-xs"></i></span>
@@ -2060,7 +2122,6 @@
                 const localOrient = appState.brand.screenOrientation;
                 appState.brand = { ...appState.brand, ...remote.brand };
                 if (!appState.brand.customLogo && localLogo) appState.brand.customLogo = localLogo;
-                // Mantener la preferencia local de pantalla horizontal por dispositivo
                 appState.brand.landscapeSplitMode = localSplit;
                 appState.brand.screenOrientation = localOrient;
                 try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
@@ -2221,7 +2282,7 @@
                         curtainOpen,
                         audioOnlyMode: !!appState.audioOnlyMode,
                         karaokeMode: !!appState.karaokeMode,
-                        currentIndex: appState.currentIndex,
+                        currentIndex: appState.adHocTrack ? -1 : appState.currentIndex,
                         queue: appState.queue.slice(0, 25).map(q => ({ id: q.id, title: q.title, channel: q.channel || '' })),
                         updatedAt: Date.now(),
                         from: DEVICE_ID
@@ -2257,10 +2318,7 @@
                     break;
                 case 'playTrack':
                     if (cmd.track && cmd.track.id) {
-                        appState.queue.push(cmd.track);
-                        saveQueue();
-                        playIndex(appState.queue.length - 1);
-                        showSingleToast(`📱 Remoto puso: ${cmd.track.title}`, 'success');
+                        playTrackPreservingQueue(cmd.track, `📱 Remoto puso: ${cmd.track.title}`);
                     }
                     break;
                 case 'enqueueTrack':
@@ -2268,6 +2326,7 @@
                         appState.queue.push(cmd.track);
                         saveQueue();
                         renderQueue();
+                        updateNowPlayingUI();
                         showSingleToast(`📱 Remoto agregó a cola: ${cmd.track.title}`, 'info');
                     }
                     break;
@@ -2436,7 +2495,7 @@
                 const enc = encodeURIComponent(JSON.stringify(t));
                 return `
                     <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
-                        <img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" class="w-12 h-8 rounded-lg object-cover shrink-0" alt="">
+                        <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" class="w-12 h-8 rounded-lg object-cover shrink-0 bg-black" alt="">
                         <div class="min-w-0 flex-1">
                             <div class="text-[11px] font-bold text-white truncate">${t.title}</div>
                             <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}</div>
@@ -2523,7 +2582,6 @@
                 iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
                 playNext();
             }
-            renderQueue();
             scheduleRemoteStatePublish();
         }
 
@@ -2578,9 +2636,92 @@
             executeSearch(q);
         }
 
-        // Controles de reproducción (APK nativo o Web)
+        /**
+         * CONTROLES DE REPRODUCCIÓN CON COLA PROTEGIDA
+         */
         function currentTrack() {
+            if (appState.adHocTrack) return appState.adHocTrack;
             return appState.queue[appState.currentIndex] || null;
+        }
+
+        function getNextQueueTrack() {
+            if (appState.queue.length === 0) return null;
+            if (appState.adHocTrack) {
+                const idx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length)
+                    ? appState.resumeQueueIndex
+                    : 0;
+                return appState.queue[idx] || null;
+            }
+            if (appState.currentIndex < appState.queue.length - 1) {
+                return appState.queue[appState.currentIndex + 1];
+            }
+            if (appState.repeat && appState.queue.length > 1) {
+                return appState.queue[0];
+            }
+            return null;
+        }
+
+        function startPlaybackForTrack(track) {
+            if (!track) return;
+            hideEmbedBlockedOverlay();
+            addTrackToHistory(track);
+            evaluateSmartVisualizerForTrack(track);
+
+            if (IS_NATIVE_APK) {
+                setNativePlayerCollapsed(false);
+                window.AndroidBridge.loadVideo(track.id, track.title);
+            } else if (usingDirectFallback) {
+                const iframe = document.getElementById('yt-player-frame');
+                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
+            } else if (playerReady && player && player.loadVideoById) {
+                player.loadVideoById(track.id);
+                try { player.unMute(); player.setVolume(100); } catch (e) {}
+                configureIframeAttributes(player.getIframe());
+            } else {
+                const iframe = document.getElementById('yt-player-frame');
+                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
+            }
+
+            updateNowPlayingUI();
+            renderQueue();
+            scheduleRemoteStatePublish();
+
+            // Actualizar sugerencias parecidas sin frenar la carga del video
+            setTimeout(() => loadSimilarTracks(track, false), 450);
+        }
+
+        // Reproduce cualquier canción SIN borrar ni alterar la cola existente
+        function playTrackPreservingQueue(track, customToast) {
+            if (!track || !track.id) return;
+            const existingIdx = appState.queue.findIndex(q => q.id === track.id);
+            if (existingIdx !== -1) {
+                playIndex(existingIdx);
+                showSingleToast(customToast || `Reproduciendo de tu cola: ${track.title}`, 'success');
+                return;
+            }
+
+            if (!appState.adHocTrack && appState.queue.length > 0) {
+                appState.resumeQueueIndex = (appState.currentIndex + 1 < appState.queue.length)
+                    ? appState.currentIndex + 1
+                    : 0;
+            }
+            appState.adHocTrack = track;
+            startPlaybackForTrack(track);
+            showSingleToast(customToast || `Reproduciendo ahora (tu cola sigue intacta)`, 'success');
+        }
+
+        function addCurrentAdHocToQueue() {
+            if (!appState.adHocTrack) return;
+            const track = appState.adHocTrack;
+            const insertAt = appState.resumeQueueIndex !== null ? appState.resumeQueueIndex : appState.queue.length;
+            appState.queue.splice(insertAt, 0, track);
+            appState.currentIndex = insertAt;
+            appState.adHocTrack = null;
+            appState.resumeQueueIndex = null;
+            saveQueue();
+            renderQueue();
+            updateNowPlayingUI();
+            showSingleToast('Canción agregada a tu cola', 'success');
         }
 
         function togglePlay() {
@@ -2611,39 +2752,26 @@
 
         function playIndex(idx) {
             if (idx < 0 || idx >= appState.queue.length) return;
-            hideEmbedBlockedOverlay();
+            appState.adHocTrack = null;
+            appState.resumeQueueIndex = null;
             appState.currentIndex = idx;
-            const track = appState.queue[idx];
-            addTrackToHistory(track);
-            loadSimilarTracks(track, false);
-            evaluateSmartVisualizerForTrack(track);
-
-            if (IS_NATIVE_APK) {
-                setNativePlayerCollapsed(false);
-                window.AndroidBridge.loadVideo(track.id, track.title);
-                updateNowPlayingUI();
-                renderQueue();
-                scheduleRemoteStatePublish();
-                return;
-            }
-
-            if (usingDirectFallback) {
-                const iframe = document.getElementById('yt-player-frame');
-                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
-            } else if (playerReady && player && player.loadVideoById) {
-                player.loadVideoById(track.id);
-                try { player.unMute(); player.setVolume(100); } catch (e) {}
-                configureIframeAttributes(player.getIframe());
-            } else {
-                const iframe = document.getElementById('yt-player-frame');
-                if (iframe) iframe.src = buildEmbedUrl(track.id, false);
-            }
-            updateNowPlayingUI();
-            renderQueue();
-            scheduleRemoteStatePublish();
+            startPlaybackForTrack(appState.queue[idx]);
         }
 
         function playNext() {
+            // Si estaba sonando una canción directa fuera de la cola, retomar la cola justo donde iba
+            if (appState.adHocTrack) {
+                const resumeIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length)
+                    ? appState.resumeQueueIndex
+                    : 0;
+                appState.adHocTrack = null;
+                appState.resumeQueueIndex = null;
+                if (appState.queue.length > 0) {
+                    playIndex(resumeIdx);
+                    return;
+                }
+            }
+
             if (appState.queue.length === 0) return;
             if (appState.shuffle && appState.queue.length > 1) {
                 let rand = Math.floor(Math.random() * appState.queue.length);
@@ -2665,6 +2793,11 @@
         }
 
         function playPrev() {
+            if (appState.adHocTrack && appState.queue.length > 0) {
+                const backIdx = Math.max(0, Math.min(appState.currentIndex, appState.queue.length - 1));
+                playIndex(backIdx);
+                return;
+            }
             if (appState.queue.length === 0) return;
             const prev = (appState.currentIndex - 1 + appState.queue.length) % appState.queue.length;
             playIndex(prev);
@@ -2672,11 +2805,39 @@
 
         function updateNowPlayingUI() {
             const t = currentTrack();
-            if (!t) return;
-            document.getElementById('current-video-title').textContent = t.title;
-            document.getElementById('current-video-channel').textContent = t.channel || appState.brand.name;
-            document.getElementById('current-video-category').textContent = t.category || 'En Cola';
-            document.getElementById('audio-mode-track').textContent = t.title;
+            if (t) {
+                document.getElementById('current-video-title').textContent = t.title;
+                document.getElementById('current-video-channel').textContent = t.channel || appState.brand.name;
+                document.getElementById('current-video-category').textContent = t.category || 'En Cola';
+                document.getElementById('audio-mode-track').textContent = t.title;
+
+                const thumbEl = document.getElementById('current-video-thumb');
+                if (thumbEl) {
+                    thumbEl.src = `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`;
+                    thumbEl.onerror = function() {
+                        this.onerror = null;
+                        this.src = 'https://placehold.co/160x90/0f131c/00f0ff?text=KEILER';
+                    };
+                }
+            }
+
+            const adHocBadge = document.getElementById('adhoc-playing-badge');
+            if (adHocBadge) adHocBadge.classList.toggle('hidden', !appState.adHocTrack);
+
+            // Actualizar vista previa de "A continuación en cola" con miniatura
+            const nextTrack = getNextQueueTrack();
+            const nextBar = document.getElementById('next-up-bar');
+            if (nextBar) {
+                if (nextTrack && (!t || nextTrack.id !== t.id)) {
+                    const nextThumb = document.getElementById('next-up-thumb');
+                    const nextTitle = document.getElementById('next-up-title');
+                    if (nextThumb) nextThumb.src = `https://i.ytimg.com/vi/${nextTrack.id}/mqdefault.jpg`;
+                    if (nextTitle) nextTitle.textContent = nextTrack.title;
+                    nextBar.classList.remove('hidden');
+                } else {
+                    nextBar.classList.add('hidden');
+                }
+            }
         }
 
         // Buscador estilo YouTube + Autocompletado + Modo Karaoke + Búsqueda Nativa en APK
@@ -2694,7 +2855,7 @@
             autocompleteTimer = setTimeout(() => {
                 const q = appState.karaokeMode && !/karaoke/i.test(val) ? `${val.trim()} karaoke` : val.trim();
                 fetchYouTubeSuggestionsJSONP(q);
-            }, 180);
+            }, 220);
         }
 
         function clearSearchInput() {
@@ -2798,10 +2959,7 @@
             showSingleToast('Obteniendo datos del video...', 'info');
             const track = await fetchNoEmbedTrack(id);
             input.value = '';
-            appState.queue.push(track);
-            saveQueue();
-            playIndex(appState.queue.length - 1);
-            showSingleToast(`Reproduciendo: ${track.title}`, 'success');
+            playTrackPreservingQueue(track, `Reproduciendo: ${track.title} (cola intacta)`);
         }
 
         function searchNativeYouTube(query) {
@@ -2810,7 +2968,7 @@
                 const timer = setTimeout(() => {
                     delete nativeSearchCallbacks[cbId];
                     resolve([]);
-                }, 8000);
+                }, 7000);
 
                 nativeSearchCallbacks[cbId] = (items) => {
                     clearTimeout(timer);
@@ -2896,20 +3054,21 @@
         function renderVideoCardHTML(track) {
             const encoded = encodeURIComponent(JSON.stringify(track));
             const durationBadge = track.duration
-                ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white">${track.duration}</span>`
+                ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white z-10">${track.duration}</span>`
                 : '';
             const karaokeBadge = isKaraokeTitle(track.title)
-                ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-pink-600/90 text-[9px] font-extrabold text-white uppercase tracking-wider">🎤 Karaoke</span>`
+                ? `<span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-pink-600/90 text-[9px] font-extrabold text-white uppercase tracking-wider z-10">🎤 Karaoke</span>`
                 : '';
 
             return `
                 <div class="group bg-[#0a0d15] hover:bg-[#141a29] border border-white/10 hover:brand-border/50 rounded-2xl overflow-hidden flex flex-col transition">
-                    <div onclick="playTrackEncoded('${encoded}')" class="relative aspect-video bg-black cursor-pointer overflow-hidden">
+                    <div onclick="playTrackEncoded('${encoded}')" class="thumb-16-9 cursor-pointer">
                         <img
-                            src="https://i.ytimg.com/vi/${track.id}/hqdefault.jpg"
+                            loading="lazy"
+                            decoding="async"
+                            src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg"
                             alt="${track.title.replace(/"/g, '&quot;')}"
                             onerror="this.src='https://placehold.co/480x360/0f131c/00f0ff?text=DIVERSIONES+KEILER'"
-                            class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         >
                         ${karaokeBadge}
                         ${durationBadge}
@@ -2946,10 +3105,7 @@
 
         function playTrackEncoded(encoded) {
             const track = JSON.parse(decodeURIComponent(encoded));
-            appState.queue.push(track);
-            saveQueue();
-            playIndex(appState.queue.length - 1);
-            showSingleToast(`Reproduciendo: ${track.title}`, 'success');
+            playTrackPreservingQueue(track);
         }
 
         function enqueueTrackEncoded(encoded) {
@@ -2957,6 +3113,7 @@
             appState.queue.push(track);
             saveQueue();
             renderQueue();
+            updateNowPlayingUI();
             showSingleToast(`Añadida a la cola: ${track.title}`, 'info');
         }
 
@@ -3105,7 +3262,7 @@
                                     </div>
                                     <div class="flex items-center gap-1.5 overflow-hidden">
                                         ${pl.tracks.slice(0, 4).map(t => `
-                                            <img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-16 h-10 rounded-lg object-cover border border-white/10" alt="">
+                                            <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-16 h-10 rounded-lg object-cover border border-white/10 bg-black" alt="">
                                         `).join('')}
                                     </div>
                                     <div class="flex items-center gap-2">
@@ -3154,6 +3311,7 @@
                 appState.queue.push(...pl.tracks);
                 saveQueue();
                 renderQueue();
+                updateNowPlayingUI();
                 showSingleToast(`${pl.tracks.length} canciones añadidas a la cola`, 'info');
             }
         }
@@ -3200,17 +3358,34 @@
             const container = document.getElementById('queue-list-container');
             document.getElementById('queue-count-badge').textContent = appState.queue.length;
 
+            // Mostrar u ocultar banner de canción directa fuera de la cola
+            const adHocBanner = document.getElementById('queue-adhoc-banner');
+            if (adHocBanner) {
+                if (appState.adHocTrack) {
+                    document.getElementById('queue-adhoc-thumb').src = `https://i.ytimg.com/vi/${appState.adHocTrack.id}/mqdefault.jpg`;
+                    document.getElementById('queue-adhoc-title').textContent = appState.adHocTrack.title;
+                    adHocBanner.classList.remove('hidden');
+                } else {
+                    adHocBanner.classList.add('hidden');
+                }
+            }
+
             if (appState.queue.length === 0) {
                 container.innerHTML = `<div class="py-10 text-center text-xs text-zinc-500">Cola vacía.</div>`;
                 return;
             }
 
+            const resumeIdx = appState.adHocTrack
+                ? ((appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length) ? appState.resumeQueueIndex : 0)
+                : -1;
+
             container.innerHTML = appState.queue.map((track, idx) => {
-                const isCurrent = idx === appState.currentIndex;
+                const isCurrent = !appState.adHocTrack && idx === appState.currentIndex;
+                const isNextResume = appState.adHocTrack && idx === resumeIdx;
                 return `
-                    <div onclick="playIndex(${idx})" class="group flex items-center gap-2 p-2 rounded-xl cursor-pointer transition border ${isCurrent ? 'brand-soft brand-border/60' : 'bg-[#0a0d15] border-white/5 hover:bg-stage-elevated'}">
-                        <div class="relative w-14 h-9 rounded-lg overflow-hidden bg-black shrink-0 border border-white/10">
-                            <img src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-full h-full object-cover" alt="">
+                    <div onclick="playIndex(${idx})" class="group flex items-center gap-2 p-2 rounded-xl cursor-pointer transition border ${isCurrent ? 'brand-soft brand-border/60' : (isNextResume ? 'bg-cyan-500/10 border-cyan-400/40' : 'bg-[#0a0d15] border-white/5 hover:bg-stage-elevated')}">
+                        <div class="relative w-16 h-10 rounded-lg overflow-hidden bg-black shrink-0 border border-white/10">
+                            <img loading="lazy" decoding="async" src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=KEILER'" class="w-full h-full object-cover" alt="">
                             ${isCurrent ? `
                                 <div class="absolute inset-0 bg-black/65 flex items-center justify-center">
                                     <div class="flex items-end gap-0.5 h-3">
@@ -3223,7 +3398,10 @@
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="text-xs font-bold truncate ${isCurrent ? 'brand-text' : 'text-zinc-200'}">${idx + 1}. ${track.title}</div>
-                            <div class="text-[10px] text-zinc-400 truncate">${track.channel || 'YouTube'}</div>
+                            <div class="flex items-center gap-1.5 text-[10px] text-zinc-400 truncate">
+                                <span class="truncate">${track.channel || 'YouTube'}</span>
+                                ${isNextResume ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-bold text-[9px] shrink-0">Sigue después</span>` : ''}
+                            </div>
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
                             <button onclick="moveQueueItem(${idx}, -1, event)" class="touch-queue-btn p-1 text-zinc-400 hover:text-white text-[11px]" title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
@@ -3246,6 +3424,7 @@
             else if (appState.currentIndex === target) appState.currentIndex = idx;
             saveQueue();
             renderQueue();
+            updateNowPlayingUI();
         }
 
         function removeQueueItem(idx, e) {
@@ -3256,16 +3435,23 @@
             }
             appState.queue.splice(idx, 1);
             if (appState.currentIndex >= appState.queue.length) appState.currentIndex = 0;
+            if (appState.resumeQueueIndex !== null && appState.resumeQueueIndex >= appState.queue.length) {
+                appState.resumeQueueIndex = 0;
+            }
             saveQueue();
             renderQueue();
+            updateNowPlayingUI();
         }
 
         function clearQueueKeepCurrent() {
             const cur = currentTrack();
+            appState.adHocTrack = null;
+            appState.resumeQueueIndex = null;
             appState.queue = cur ? [cur] : [];
             appState.currentIndex = 0;
             saveQueue();
             renderQueue();
+            updateNowPlayingUI();
             showSingleToast('Cola limpia', 'info');
         }
 
