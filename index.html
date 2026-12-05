@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -811,7 +812,7 @@
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button id="btn-auto-similar" onclick="toggleAutoAddSimilar()" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5 transition" title="Si termina tu cola, reproduce automáticamente una canción parecida">
                             <i class="fa-solid fa-infinity text-[10px]"></i>
-                            <span>Auto-DJ</span>
+                            <span>Auto-Similar</span>
                         </button>
                         <button onclick="loadSimilarTracks(currentTrack(), true)" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1 transition" title="Buscar más canciones parecidas">
                             <i id="similar-refresh-icon" class="fa-solid fa-rotate text-[10px] brand-text"></i>
@@ -1365,7 +1366,7 @@
                     </div>
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Auto-DJ Pro Multi-Género</h3>
-                        <p class="text-[11px] text-zinc-400">Mezcla automática sin silencios entre tus géneros favoritos</p>
+                        <p class="text-[11px] text-zinc-400">400 éxitos curados (40 por género) • Mezcla fluida sin pausas</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeAutoDjModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center transition">
@@ -1548,7 +1549,7 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.4 - Arranque Blindado)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.7 - Auto-DJ 400 Éxitos + Crossfade Fluido)
          */
         function hideSplashScreen(immediate = false) {
             try {
@@ -2878,6 +2879,7 @@
                         saveQueue();
                         renderQueue();
                         updateNowPlayingUI();
+                        preloadUpcomingTrackForCrossfade();
                         showSingleToast(`📱 Remoto agregó a cola: ${cmd.track.title}`, 'info');
                     }
                     break;
@@ -3283,6 +3285,7 @@
             saveQueue();
             renderQueue();
             updateNowPlayingUI();
+            preloadUpcomingTrackForCrossfade();
             showSingleToast('Canción agregada a tu cola', 'success');
         }
 
@@ -3349,12 +3352,20 @@
             }
             if (appState.currentIndex < appState.queue.length - 1) {
                 playIndex(appState.currentIndex + 1);
+            } else if (appState.autoDj && appState.autoDj.enabled) {
+                fillAutoDjQueue(false).then(() => {
+                    if (appState.currentIndex < appState.queue.length - 1) {
+                        playIndex(appState.currentIndex + 1);
+                    } else if (appState.repeat && appState.queue.length > 0) {
+                        playIndex(0);
+                    }
+                });
             } else if (appState.autoAddSimilar && appState.similarTracks.length > 0) {
                 const nextSimilar = appState.similarTracks.find(s => !appState.queue.some(q => q.id === s.id)) || appState.similarTracks[0];
                 appState.queue.push(nextSimilar);
                 saveQueue();
                 playIndex(appState.queue.length - 1);
-                showSingleToast(`Auto-DJ agregó: ${nextSimilar.title}`, 'info');
+                showSingleToast(`Auto-Similar agregó: ${nextSimilar.title}`, 'info');
             } else if (appState.repeat) {
                 playIndex(0);
             }
@@ -3899,6 +3910,7 @@
                 saveQueue();
                 renderQueue();
                 updateNowPlayingUI();
+                preloadUpcomingTrackForCrossfade();
                 showSingleToast(`${pl.tracks.length} canciones añadidas a la cola`, 'info');
             }
         }
@@ -4045,6 +4057,11 @@
             saveQueue();
             renderQueue();
             updateNowPlayingUI();
+            if (appState.autoDj && appState.autoDj.enabled && getAutoDjFutureTrackCount() < 3) {
+                fillAutoDjQueue(false);
+            } else {
+                preloadUpcomingTrackForCrossfade();
+            }
         }
 
         function clearQueueKeepCurrent() {
@@ -4056,6 +4073,11 @@
             saveQueue();
             renderQueue();
             updateNowPlayingUI();
+            if (appState.autoDj && appState.autoDj.enabled) {
+                fillAutoDjQueue(false);
+            } else {
+                preloadUpcomingTrackForCrossfade();
+            }
             showSingleToast('Cola limpia', 'info');
         }
 
@@ -4439,7 +4461,7 @@
         }
 
         // =====================================================================
-        // MOTOR DEL TECLADO VIRTUAL INTEGRADO (PARTES 1 Y 2)
+        // MOTOR DEL TECLADO VIRTUAL INTEGRADO
         // =====================================================================
         const VK_LAYOUT_STORAGE_KEY = 'keiler_pro_vk_layout_v1';
 
@@ -4450,8 +4472,8 @@
             visible: false,
             initialized: false,
             calibrating: false,
-            layout: null, // { x, y, w, h, compact }
-            interaction: null, // 'drag' | 'resize' | null
+            layout: null,
+            interaction: null,
             pointerId: null,
             dragStart: null,
             backspaceTimer: null,
@@ -4540,7 +4562,6 @@
             return '✓ Enter';
         }
 
-        // Carga posición, tamaño y modo compacto guardados en localStorage
         function loadVirtualKeyboardLayout() {
             try {
                 const raw = localStorage.getItem(VK_LAYOUT_STORAGE_KEY);
@@ -4555,13 +4576,7 @@
                     const w = Number(parsed.w);
                     const h = Number(parsed.h);
                     if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h)) {
-                        vkState.layout = {
-                            x,
-                            y,
-                            w,
-                            h,
-                            compact: !!parsed.compact
-                        };
+                        vkState.layout = { x, y, w, h, compact: !!parsed.compact };
                         appState.brand.vkCompact = !!parsed.compact;
                     }
                 }
@@ -4577,13 +4592,11 @@
             saveVirtualKeyboardLayout(false);
         }
 
-        // Calcula la zona segura donde puede vivir el teclado sin salirse ni tapar el video en Pantalla Dividida
         function getVirtualKeyboardSafeZone() {
             const vw = window.innerWidth || 360;
             const vh = window.innerHeight || 640;
             const pad = 6;
 
-            // 1) En APK con Pantalla Dividida activa, todo este WebView es el panel derecho de búsqueda/controles
             if (document.body.classList.contains('apk-split-active')) {
                 return {
                     minX: pad,
@@ -4594,7 +4607,6 @@
                 };
             }
 
-            // 2) En navegador/web con Modo Horizontal / Pantalla Dividida activo: evitar siempre tapar #player-stage
             if (document.body.classList.contains('landscape-split-mode')) {
                 const stage = document.getElementById('player-stage');
                 if (stage && stage.offsetParent !== null) {
@@ -4603,7 +4615,6 @@
                     if (videoVisible) {
                         const spaceRight = vw - rect.right - pad;
                         const spaceBelow = vh - rect.bottom - pad;
-                        // Si hay panel derecho libre al lado del video (desktop/TV horizontal), restringir al panel derecho
                         if (spaceRight >= 250) {
                             return {
                                 minX: Math.min(vw - 250, Math.ceil(rect.right) + 8),
@@ -4613,7 +4624,6 @@
                                 label: 'Panel Controles'
                             };
                         }
-                        // Si el video está arriba en pantalla cuadrada/tablet, restringir por debajo del video
                         if (spaceBelow >= 168) {
                             return {
                                 minX: pad,
@@ -4654,11 +4664,7 @@
             const minH = Math.min(compact ? 158 : 186, zoneH);
             const maxH = Math.min(zoneH, 420);
 
-            let targetW;
-            let targetH;
-            let targetX;
-            let targetY;
-
+            let targetW, targetH, targetX, targetY;
             if (vkState.layout) {
                 targetW = Math.max(minW, Math.min(maxW, Math.round(vkState.layout.w)));
                 targetH = Math.max(minH, Math.min(maxH, Math.round(vkState.layout.h)));
@@ -4673,7 +4679,6 @@
                 targetY = Math.round(zone.maxY - targetH);
             }
 
-            // Bloquea que el teclado se salga por cualquiera de los 4 bordes de la zona segura
             const maxAllowedX = Math.max(zone.minX, zone.maxX - targetW);
             const maxAllowedY = Math.max(zone.minY, zone.maxY - targetH);
             targetX = Math.max(zone.minX, Math.min(maxAllowedX, targetX));
@@ -4694,12 +4699,8 @@
         }
 
         function getEventClientPoint(e) {
-            if (e.touches && e.touches.length > 0) {
-                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
-            }
-            if (e.changedTouches && e.changedTouches.length > 0) {
-                return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
-            }
+            if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
             return { x: e.clientX, y: e.clientY };
         }
 
@@ -4720,14 +4721,7 @@
                 const rect = vk.getBoundingClientRect();
                 vkState.interaction = mode;
                 vkState.pointerId = (typeof e.pointerId === 'number') ? e.pointerId : null;
-                vkState.dragStart = {
-                    clientX: pt.x,
-                    clientY: pt.y,
-                    x: rect.left,
-                    y: rect.top,
-                    w: rect.width,
-                    h: rect.height
-                };
+                vkState.dragStart = { clientX: pt.x, clientY: pt.y, x: rect.left, y: rect.top, w: rect.width, h: rect.height };
                 vk.classList.add('vk-interacting');
 
                 const captureTarget = mode === 'drag' ? dragHandle : resizeHandle;
@@ -4747,21 +4741,9 @@
                 const compact = !!appState.brand.vkCompact;
 
                 if (vkState.interaction === 'drag') {
-                    vkState.layout = {
-                        x: vkState.dragStart.x + dx,
-                        y: vkState.dragStart.y + dy,
-                        w: vkState.dragStart.w,
-                        h: vkState.dragStart.h,
-                        compact
-                    };
+                    vkState.layout = { x: vkState.dragStart.x + dx, y: vkState.dragStart.y + dy, w: vkState.dragStart.w, h: vkState.dragStart.h, compact };
                 } else if (vkState.interaction === 'resize') {
-                    vkState.layout = {
-                        x: vkState.dragStart.x,
-                        y: vkState.dragStart.y,
-                        w: vkState.dragStart.w + dx,
-                        h: vkState.dragStart.h + dy,
-                        compact
-                    };
+                    vkState.layout = { x: vkState.dragStart.x, y: vkState.dragStart.y, w: vkState.dragStart.w + dx, h: vkState.dragStart.h + dy, compact };
                 }
                 applyVirtualKeyboardBounds();
             };
@@ -5030,7 +5012,6 @@
             vkState.activeInput = el;
             vkState.visible = true;
 
-            // En campos numéricos/PIN abre directamente en modo números (123)
             const origMode = (el.dataset.origInputmode || '').toLowerCase();
             vkState.symbols = (el.id === 'unlock-pin-input' || el.id === 'cfg-kiosk-pin' || origMode === 'numeric');
 
@@ -5052,7 +5033,6 @@
             renderVirtualKeyboardKeys();
             bindVirtualKeyboardDragAndResize();
 
-            // Intercepta antes del focus para impedir que Android WebView abra el teclado nativo
             const interceptBeforeFocus = (e) => {
                 if (appState.brand.useAppKeyboard === false) return;
                 const target = e.target;
@@ -5069,7 +5049,6 @@
                 }
             }, true);
 
-            // Cierra el teclado virtual al tocar fuera de él y fuera de campos editables
             document.addEventListener('pointerdown', (e) => {
                 if (!vkState.visible || vkState.interaction) return;
                 const vk = document.getElementById('app-virtual-keyboard');
@@ -5144,12 +5123,7 @@
 
             const vk = document.getElementById('app-virtual-keyboard');
             const rect = (vk && vkState.visible) ? vk.getBoundingClientRect() : null;
-            const baseLayout = vkState.layout || (rect && rect.width > 0 ? {
-                x: rect.left,
-                y: rect.top,
-                w: rect.width,
-                h: rect.height
-            } : null);
+            const baseLayout = vkState.layout || (rect && rect.width > 0 ? { x: rect.left, y: rect.top, w: rect.width, h: rect.height } : null);
 
             if (baseLayout) {
                 if (appState.brand.vkCompact) {
@@ -5284,11 +5258,12 @@
         }
 
         // =====================================================================
-        // INTERFAZ Y ESTADO BASE: AUTO-DJ PRO MULTI-GÉNERO
-        // =====================================================================
-        // MOTOR COMPLETO: AUTO-DJ PRO MULTI-GÉNERO & CROSSFADE NATIVO
+        // MOTOR INTELIGENTE AUTO-DJ PRO v4.7 (400 ÉXITOS + CACHÉ INSTANTÁNEO)
         // =====================================================================
         const AUTODJ_STORAGE_KEY = 'keiler_pro_autodj_v1';
+        const AUTODJ_TRACK_CACHE_KEY = 'keiler_pro_autodj_resolved_v2';
+        const AUTODJ_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
+
         const AUTODJ_GENRE_LABELS = {
             merengue: '💃 Merengue',
             salsa: '🎺 Salsa',
@@ -5302,174 +5277,504 @@
             karaoke: '🎤 Karaoke Party'
         };
 
-        // Consultas enfocadas en canciones individuales para los 10 géneros del modal
-        const AUTODJ_GENRE_QUERIES = {
+        // =====================================================================
+        // BIBLIOTECA CURADA AUTO-DJ PRO (10 GÉNEROS × 40 ÉXITOS = 400 CANCIONES)
+        // Cada entrada es "Artista - Canción" real de cultura general y fiesta.
+        // =====================================================================
+        const AUTODJ_CURATED_LIBRARY = {
             merengue: [
-                'merengue clasico video oficial',
-                'elvis crespo olga tanon juan luis guerra video oficial',
-                'eddy herrera sergio vargas toño rosario video oficial',
-                'merengue bailable exitos cancion oficial'
+                'Elvis Crespo - Suavemente',
+                'Elvis Crespo - Píntame',
+                'Elvis Crespo - Tu Sonrisa',
+                'Elvis Crespo - Nuestra Canción',
+                'Olga Tañón - Es Mentiroso',
+                'Olga Tañón - Muchacho Malo',
+                'Olga Tañón - Basta Ya',
+                'Olga Tañón - Presencié Tu Amor',
+                'Juan Luis Guerra - La Bilirrubina',
+                'Juan Luis Guerra - Visa Para Un Sueño',
+                'Juan Luis Guerra - Las Avispas',
+                'Juan Luis Guerra - Ojalá Que Llueva Café',
+                'Juan Luis Guerra - El Niágara en Bicicleta',
+                'Juan Luis Guerra - A Pedir Su Mano',
+                'Wilfrido Vargas - El Baile del Perrito',
+                'Wilfrido Vargas - El Africano',
+                'Wilfrido Vargas - Abusadora',
+                'Wilfrido Vargas - Volveré',
+                'Eddy Herrera - Pégame Tu Vicio',
+                'Eddy Herrera - Ajena',
+                'Eddy Herrera - Demasiado Niña',
+                'Sergio Vargas - La Ventanita',
+                'Sergio Vargas - Ni Tú Ni Yo',
+                'Los Hermanos Rosario - La Dueña del Swing',
+                'Los Hermanos Rosario - Morena Ven',
+                'Los Hermanos Rosario - Rompecintura',
+                'Toño Rosario - Kulikitaka',
+                'Toño Rosario - Alegría',
+                'Proyecto Uno - El Tiburón',
+                'Proyecto Uno - Está Pegao',
+                'Ilegales - La Morena',
+                'Ilegales - Taqui Taqui',
+                'Fulanito - Guallando',
+                'Fulanito - Cepilla',
+                'Oro Sólido - La Tanguita Roja',
+                'Oro Sólido - Ta Cache',
+                'Manny Manuel - Rey de Corazones',
+                'Kinito Méndez - Cachamba',
+                'Karol G - Si Antes Te Hubiera Conocido',
+                'Marshmello Manuel Turizo - El Merengue'
             ],
             salsa: [
-                'salsa romantica video oficial',
-                'marc anthony gilberto santa rosa victor manuelle video oficial',
-                'willie colon hector lavoe ruben blades video oficial',
-                'salsa bailable clasicos cancion oficial'
+                'Marc Anthony - Vivir Mi Vida',
+                'Marc Anthony - Valió La Pena',
+                'Marc Anthony - Qué Precio Tiene El Cielo',
+                'Marc Anthony - Ahora Quién',
+                'Marc Anthony - Flor Pálida',
+                'Willie Colón - Idilio',
+                'Willie Colón - Gitana',
+                'Willie Colón - Talento de Televisión',
+                'Willie Colón Rubén Blades - Pedro Navaja',
+                'Rubén Blades - Decisiones',
+                'Rubén Blades - Amor y Control',
+                'Rubén Blades - Plástico',
+                'Héctor Lavoe - El Cantante',
+                'Héctor Lavoe - Periódico de Ayer',
+                'Héctor Lavoe - Juanito Alimaña',
+                'Grupo Niche - Cali Pachanguero',
+                'Grupo Niche - Una Aventura',
+                'Grupo Niche - Gotas de Lluvia',
+                'Grupo Niche - Sin Sentimientos',
+                'Gilberto Santa Rosa - Conteo Regresivo',
+                'Gilberto Santa Rosa - Conciencia',
+                'Gilberto Santa Rosa - Vivir Sin Ella',
+                'Gilberto Santa Rosa - Que Alguien Me Diga',
+                'Frankie Ruiz - Desnúdate Mujer',
+                'Frankie Ruiz - La Rueda',
+                'Frankie Ruiz - Tú Con Él',
+                'Oscar D León - Llorarás',
+                'Oscar D León - Detalles',
+                'Jerry Rivera - Amores Como El Nuestro',
+                'Jerry Rivera - Qué Hay de Malo',
+                'Joe Arroyo - La Rebelión',
+                'Joe Arroyo - En Barranquilla Me Quedo',
+                'Celia Cruz - La Vida Es Un Carnaval',
+                'Celia Cruz - La Negra Tiene Tumbao',
+                'El Gran Combo de Puerto Rico - Un Verano en Nueva York',
+                'El Gran Combo de Puerto Rico - Me Liberé',
+                'Víctor Manuelle - Tengo Ganas',
+                'Eddie Santiago - Lluvia',
+                'Maelo Ruiz - Te Va a Doler',
+                'Adolescentes Orquesta - Persona Ideal'
             ],
             reggae_plena: [
-                'plena panama video oficial boza sech',
-                'reggae en espanol panama clasicos video oficial',
-                'kafu banton el roockie japanese video oficial',
-                'plena nueva panama estreno video oficial'
+                'El General - Rica y Apretadita',
+                'El General - Te Ves Buena',
+                'El General - Muévelo',
+                'Nando Boom - Enfermo de Amor',
+                'Nando Boom - Esa Chica Me Vacila',
+                'La Factoría - Todavía',
+                'La Factoría Eddy Lover - Perdóname',
+                'La Factoría - Moriré',
+                'La Factoría - Que Me Maten',
+                'Eddy Lover - Luna',
+                'Flex Nigga - Te Quiero',
+                'Mach and Daddy - La Botella',
+                'Lorna - Papi Chulo',
+                'Aldo Ranks - El Alicate',
+                'Aldo Ranks - Sacude La Tanga',
+                'Aldo Ranks - Parrandero',
+                'Kafu Banton - Vamos Pa La Playa',
+                'Kafu Banton - Ella Me Dice',
+                'El Roockie - Sigue Bailando Mi Amor',
+                'El Roockie - Parece Sincera',
+                'El Roockie - Martes de Galería',
+                'Joey Montana - Picky',
+                'Joey Montana - La Melodía',
+                'Comando Tiburón - Falso Llanto',
+                'Comando Tiburón - Pasado Pisado',
+                'Makano - Te Amo',
+                'Makano - Déjame Entrar',
+                'El Chombo - El Gato Volador',
+                'El Chombo - Chacarron',
+                'Sech - Otro Trago',
+                'Sech - Relación',
+                'Sech - Qué Más Pues',
+                'Sech - 911',
+                'Boza - Hecha Pa Mí',
+                'Boza - Ella',
+                'Boza - Orión',
+                'Boza - Caldero Panameño',
+                'Mr. Saik - La Rusa',
+                'Akim - Luz',
+                'Danger Man - Funeral'
             ],
             reggaeton: [
-                'reggaeton fiesta video oficial bad bunny karol g',
-                'daddy yankee don omar wisin y yandel video oficial',
-                'feid rauw alejandro myke towers video oficial',
-                'reggaeton bailable exitos video oficial'
+                'Daddy Yankee - Gasolina',
+                'Daddy Yankee - Limbo',
+                'Daddy Yankee - Dura',
+                'Daddy Yankee - Con Calma',
+                'Daddy Yankee - Lo Que Pasó Pasó',
+                'Don Omar - Danza Kuduro',
+                'Don Omar - Dile',
+                'Don Omar - Pobre Diabla',
+                'Don Omar - Dale Don Dale',
+                'Don Omar - Virtual Diva',
+                'Wisin y Yandel - Rakata',
+                'Wisin y Yandel - Algo Me Gusta de Ti',
+                'Wisin y Yandel - Sexy Movimiento',
+                'Wisin y Yandel - Abusadora',
+                'Bad Bunny - Tití Me Preguntó',
+                'Bad Bunny - Dakiti',
+                'Bad Bunny - Callaíta',
+                'Bad Bunny - Efecto',
+                'Bad Bunny - Baile Inolvidable',
+                'Karol G - Tusa',
+                'Karol G - Provenza',
+                'Karol G - Bichota',
+                'Karol G - Qlona',
+                'Feid - Normal',
+                'Feid - Classy 101',
+                'Feid - Feliz Cumpleaños Ferxxo',
+                'Feid - Luna',
+                'J Balvin - Mi Gente',
+                'J Balvin - Ay Vamos',
+                'Maluma - Felices Los 4',
+                'Maluma - Hawái',
+                'Ozuna - Se Preparó',
+                'Ozuna - Baila Baila Baila',
+                'Rauw Alejandro - Todo de Ti',
+                'Myke Towers - Lala',
+                'Plan B - Es Un Secreto',
+                'Plan B - Candy',
+                'Tego Calderón - Pa Que Retozen',
+                'Nicky Jam - El Perdón',
+                'Zion y Lennox - Yo Voy'
             ],
             tipico: [
-                'samy y sandra sandoval video oficial',
-                'ulpiano vergara alfredo escudero tipico panama',
-                'nenito vargas osvaldo ayala musica tipica panama',
-                'jonathan chavez alejandro torres tipico panama video oficial'
+                'Samy y Sandra Sandoval - La Gallina Fina',
+                'Samy y Sandra Sandoval - Oiga El Viejo',
+                'Samy y Sandra Sandoval - Como Gozo',
+                'Samy y Sandra Sandoval - Lo Que No Sirve Se Bota',
+                'Samy y Sandra Sandoval - Déjalo Que Se Vaya',
+                'Samy y Sandra Sandoval - La Espinita',
+                'Samy y Sandra Sandoval - El Gusanito',
+                'Samy y Sandra Sandoval - Que Me Lleve El Diablo',
+                'Ulpiano Vergara - Qué Bonito Es Querer',
+                'Ulpiano Vergara - Sin Tu Amor',
+                'Ulpiano Vergara - La Vida Es Así',
+                'Ulpiano Vergara - Mi Primer Amor',
+                'Ulpiano Vergara - Si Supieras',
+                'Ulpiano Vergara - Corazón de Piedra',
+                'Nenito Vargas - La Parranda',
+                'Nenito Vargas - Así Es Mi Tierra',
+                'Nenito Vargas - El Macho',
+                'Nenito Vargas - La Solterona',
+                'Nenito Vargas - Amor de Verano',
+                'Osvaldo Ayala - Anhelos',
+                'Osvaldo Ayala - Sentimientos del Alma',
+                'Osvaldo Ayala - Ojos Verdes',
+                'Osvaldo Ayala - La Pena',
+                'Osvaldo Ayala - Flor de La Canela',
+                'Alfredo Escudero - La Colorada',
+                'Alfredo Escudero - El Chivo',
+                'Alfredo Escudero - Triste Navidad',
+                'Alfredo Escudero - El Pollo',
+                'Jonathan Chávez - Qué Locura Fue Enamorarme de Ti',
+                'Jonathan Chávez - Si Te Vas',
+                'Jonathan Chávez - Por Tu Amor',
+                'Jonathan Chávez - Te Quiero Tanto',
+                'Alejandro Torres - Ya No Me Duele',
+                'Alejandro Torres - Amor Prohibido',
+                'Alejandro Torres - Mi Gran Amor',
+                'Victorio Vergara - La Primera Piedra',
+                'Victorio Vergara - El Tigre de La Candelaria',
+                'Dorindo Cárdenas - Festival en Guararé',
+                'Dorindo Cárdenas - Décimo Quinto Festival en Guararé',
+                'Manuel y Abdiel - Te Vas'
             ],
             bachata: [
-                'romeo santos aventura bachata video oficial',
-                'prince royce frank reyes bachata video oficial',
-                'anthony santos zacarias ferreira bachata video oficial',
-                'bachata bailable exitos video oficial'
+                'Aventura - Obsesión',
+                'Aventura - Dile Al Amor',
+                'Aventura - Ella y Yo',
+                'Aventura - Un Beso',
+                'Aventura - Los Infieles',
+                'Aventura - Por Un Segundo',
+                'Aventura - Mi Corazoncito',
+                'Romeo Santos - Propuesta Indecente',
+                'Romeo Santos - Eres Mía',
+                'Romeo Santos - Odio',
+                'Romeo Santos - Promise',
+                'Romeo Santos - Llévame Contigo',
+                'Romeo Santos - Cancioncitas de Amor',
+                'Romeo Santos - Imitadora',
+                'Romeo Santos - Hilito',
+                'Romeo Santos - Necio',
+                'Prince Royce - Darte Un Beso',
+                'Prince Royce - Stand By Me',
+                'Prince Royce - Corazón Sin Cara',
+                'Prince Royce - Las Cosas Pequeñas',
+                'Prince Royce - Incondicional',
+                'Prince Royce - Carita de Inocente',
+                'Juan Luis Guerra - Bachata Rosa',
+                'Juan Luis Guerra - Burbujas de Amor',
+                'Juan Luis Guerra - Frío Frío',
+                'Juan Luis Guerra - Estrellitas y Duendes',
+                'Juan Luis Guerra - Bachata en Fukuoka',
+                'Frank Reyes - Princesa',
+                'Frank Reyes - Quién Eres Tú',
+                'Frank Reyes - Nada de Nada',
+                'Anthony Santos - Voy Pa Allá',
+                'Anthony Santos - Pégame Tu Vicio Bachata',
+                'Zacarías Ferreira - Es Tan Difícil',
+                'Zacarías Ferreira - Amiga Veneno',
+                'Héctor Acosta El Torito - Sin Perdón',
+                'Héctor Acosta El Torito - Me Voy',
+                'Luis Vargas - Loco de Amor',
+                'Xtreme - Te Extraño',
+                'Manuel Turizo - La Bachata',
+                'Shakira Prince Royce - Deja Vu'
             ],
             electronica: [
-                'guaracha electronica fiesta video oficial',
-                'latin tech house club song official video',
-                'tiesto david guetta calvin harris official video',
-                'electronica bailable discoteca video oficial'
+                'David Guetta Sia - Titanium',
+                'David Guetta - Memories',
+                'David Guetta - Play Hard',
+                'David Guetta Bebe Rexha - I\'m Good Blue',
+                'Avicii - Wake Me Up',
+                'Avicii - Levels',
+                'Avicii - Waiting For Love',
+                'Avicii - Hey Brother',
+                'Calvin Harris Rihanna - We Found Love',
+                'Calvin Harris - Summer',
+                'Calvin Harris - Feel So Close',
+                'Calvin Harris Dua Lipa - One Kiss',
+                'Tiesto - Red Lights',
+                'Tiesto - The Business',
+                'Tiesto Karol G - Don\'t Be Shy',
+                'Martin Garrix - Animals',
+                'Swedish House Mafia - Don\'t You Worry Child',
+                'LMFAO - Party Rock Anthem',
+                'LMFAO - Sexy and I Know It',
+                'Pitbull Ne-Yo - Give Me Everything',
+                'Pitbull Kesha - Timber',
+                'Flo Rida - Good Feeling',
+                'Black Eyed Peas - I Gotta Feeling',
+                'Black Eyed Peas - Pump It',
+                'Darude - Sandstorm',
+                'Benny Benassi - Satisfaction',
+                'Sak Noel - Loca People',
+                'Edward Maya - Stereo Love',
+                'Alexandra Stan - Mr. Saxobeat',
+                'Bob Sinclar - Love Generation',
+                'Bob Sinclar - World Hold On',
+                'Victor Cardenas - Baila Conmigo Guaracha',
+                'Fumaratto - Me Provocas Guaracha',
+                'Major Lazer DJ Snake - Lean On',
+                'DJ Snake Lil Jon - Turn Down For What',
+                'Alok - Hear Me Now',
+                'Fisher - Losing It',
+                'Acraze - Do It To It',
+                'Daft Punk - One More Time',
+                'Daft Punk - Get Lucky'
             ],
             retro: [
-                'rock en espanol 80s 90s video oficial',
-                'pop retro 80s 90s fiesta official video',
-                'soda stereo hombres g enanitos verdes video oficial',
-                'disco clasicos 80s 90s official music video'
+                'Soda Stereo - De Música Ligera',
+                'Soda Stereo - Persiana Americana',
+                'Soda Stereo - Cuando Pase El Temblor',
+                'Enanitos Verdes - Lamento Boliviano',
+                'Enanitos Verdes - La Muralla Verde',
+                'Enanitos Verdes - Te Vi En Un Tren',
+                'Hombres G - Devuélveme a Mi Chica',
+                'Hombres G - Venezia',
+                'Maná - Rayando El Sol',
+                'Maná - Oye Mi Amor',
+                'Maná - Clavado En Un Bar',
+                'Maná - Labios Compartidos',
+                'Miguel Mateos - Obsesión',
+                'Miguel Mateos - Cuando Seas Grande',
+                'Vilma Palma e Vampiros - La Pachanga',
+                'Vilma Palma e Vampiros - Auto Rojo',
+                'Los Auténticos Decadentes - La Guitarra',
+                'Los Fabulosos Cadillacs - Matador',
+                'Los Fabulosos Cadillacs - Vasos Vacíos',
+                'Caifanes - Afuera',
+                'Café Tacvba - Ingrata',
+                'Duncan Dhu - En Algún Lugar',
+                'Luis Miguel - Ahora Te Puedes Marchar',
+                'Luis Miguel - La Incondicional',
+                'Luis Miguel - Cuando Calienta El Sol',
+                'Chayanne - Torero',
+                'Chayanne - Provócame',
+                'Chayanne - Salomé',
+                'Ricky Martin - Livin La Vida Loca',
+                'Ricky Martin - María',
+                'Queen - Don\'t Stop Me Now',
+                'Queen - I Want To Break Free',
+                'Michael Jackson - Billie Jean',
+                'Michael Jackson - Thriller',
+                'Michael Jackson - Beat It',
+                'A-ha - Take On Me',
+                'Bon Jovi - Livin On A Prayer',
+                'Cyndi Lauper - Girls Just Want To Have Fun',
+                'Earth Wind and Fire - September',
+                'Bee Gees - Stayin Alive'
             ],
             lounge: [
-                'deep house lounge chillout track official audio',
-                'bossa nova jazz cafe song official',
-                'chill acoustic pop lounge cover song',
-                'nu disco sunset cocktail track official'
+                'Frank Sinatra - Fly Me To The Moon',
+                'Frank Sinatra - The Way You Look Tonight',
+                'Michael Bublé - Feeling Good',
+                'Michael Bublé - Haven\'t Met You Yet',
+                'Michael Bublé - Sway',
+                'Sade - Smooth Operator',
+                'Sade - Your Love Is King',
+                'Norah Jones - Don\'t Know Why',
+                'Norah Jones - Come Away With Me',
+                'Stan Getz Astrud Gilberto - The Girl From Ipanema',
+                'Bebel Gilberto - So Nice Summer Samba',
+                'Amy Winehouse - Valerie',
+                'Amy Winehouse - Back To Black',
+                'Alicia Keys - If I Ain\'t Got You',
+                'John Mayer - Gravity',
+                'John Mayer - New Light',
+                'Bruno Mars - Versace On The Floor',
+                'Bruno Mars - Leave The Door Open',
+                'Dua Lipa - Levitating',
+                'The Weeknd - Blinding Lights',
+                'The Weeknd - Save Your Tears',
+                'Daft Punk - Something About Us',
+                'Jamiroquai - Virtual Insanity',
+                'Jamiroquai - Cosmic Girl',
+                'Maroon 5 - Sunday Morning',
+                'Jason Mraz - I\'m Yours',
+                'Jack Johnson - Better Together',
+                'Coldplay - Clocks',
+                'Coldplay - Viva La Vida',
+                'Adele - Rolling In The Deep',
+                'Adele - Easy On Me',
+                'George Michael - Careless Whisper',
+                'Marvin Gaye - Sexual Healing',
+                'Bill Withers - Lovely Day',
+                'Stevie Wonder - Isn\'t She Lovely',
+                'Grover Washington Jr - Just The Two Of Us',
+                'Buena Vista Social Club - Chan Chan',
+                'Natalia Lafourcade - Hasta La Raíz',
+                'Luis Miguel - Sabor a Mí',
+                'Fonseca - Te Mando Flores'
             ],
             karaoke: [
-                'exitos latinos karaoke con letra',
-                'salsa merengue karaoke con letra',
-                'baladas plancha en espanol karaoke con letra',
-                'reggaeton pop latino karaoke con letra'
+                'Myriam Hernández - El Hombre Que Yo Amo karaoke',
+                'Myriam Hernández - Huele a Peligro karaoke',
+                'Ana Gabriel - Simplemente Amigos karaoke',
+                'Ana Gabriel - Quién Como Tú karaoke',
+                'Ana Gabriel - Ay Amor karaoke',
+                'Yuri - Maldita Primavera karaoke',
+                'Yuridia - Ya Te Olvidé karaoke',
+                'Yuridia - Amigos No Por Favor karaoke',
+                'Rocío Dúrcal - Amor Eterno karaoke',
+                'Rocío Dúrcal - La Gata Bajo La Lluvia karaoke',
+                'Rocío Dúrcal - Costumbres karaoke',
+                'Juan Gabriel - Querida karaoke',
+                'Juan Gabriel - Hasta Que Te Conocí karaoke',
+                'Juan Gabriel - Así Fue karaoke',
+                'José José - El Triste karaoke',
+                'José José - Gavilán o Paloma karaoke',
+                'Camilo Sesto - Vivir Así Es Morir de Amor karaoke',
+                'Lupita D\'Alessio - Mudanzas karaoke',
+                'Amanda Miguel - Él Me Mintió karaoke',
+                'Daniela Romo - Yo No Te Pido La Luna karaoke',
+                'Pandora - Cómo Te Va Mi Amor karaoke',
+                'Belanova - Rosa Pastel karaoke',
+                'Julieta Venegas - Limón y Sal karaoke',
+                'Jesse y Joy - Corre karaoke',
+                'Sin Bandera - Entra En Mi Vida karaoke',
+                'Camila - Mientes karaoke',
+                'Reik - Noviembre Sin Ti karaoke',
+                'Luis Miguel - La Incondicional karaoke',
+                'Cristian Castro - Azul karaoke',
+                'Cristian Castro - Por Amarte Así karaoke',
+                'Marc Anthony - Vivir Mi Vida karaoke',
+                'Elvis Crespo - Suavemente karaoke',
+                'Selena - Como La Flor karaoke',
+                'Selena - Amor Prohibido karaoke',
+                'Vicente Fernández - Mujeres Divinas karaoke',
+                'Vicente Fernández - Volver Volver karaoke',
+                'Alejandro Fernández - Como Quien Pierde Una Estrella karaoke',
+                'Christian Nodal - Adiós Amor karaoke',
+                'Karol G - Tusa karaoke',
+                'Karol G - Si Antes Te Hubiera Conocido karaoke'
             ]
         };
 
-        // Semillas de artistas y éxitos muy conocidos (cultura general) por género
-        const AUTODJ_HITS_SEEDS = {
-            merengue: [
-                'Elvis Crespo',
-                'Juan Luis Guerra',
-                'Olga Tañón',
-                'Wilfrido Vargas',
-                'Sergio Vargas',
-                'Eddy Herrera',
-                'Proyecto Uno',
-                'Los Hermanos Rosario'
-            ],
-            salsa: [
-                'Marc Anthony',
-                'Willie Colón',
-                'Rubén Blades',
-                'Héctor Lavoe',
-                'Gilberto Santa Rosa',
-                'Oscar D León',
-                'Grupo Niche',
-                'Frankie Ruiz',
-                'Jerry Rivera'
-            ],
-            reggae_plena: [
-                'El General',
-                'Nando Boom',
-                'Eddy Lover',
-                'Sech',
-                'Boza',
-                'Flex',
-                'Kafu Banton',
-                'Aldo Ranks',
-                'La Factoría',
-                'Comando Tiburón'
-            ],
-            reggaeton: [
-                'Daddy Yankee',
-                'Don Omar',
-                'Wisin y Yandel',
-                'Karol G',
-                'Bad Bunny',
-                'Feid',
-                'Maluma',
-                'J Balvin',
-                'Ozuna',
-                'Tego Calderón'
-            ],
-            tipico: [
-                'Samy y Sandra Sandoval',
-                'Ulpiano Vergara',
-                'Osvaldo Ayala',
-                'Nenito Vargas',
-                'Alfredo Escudero',
-                'Alejandro Torres'
-            ],
-            bachata: [
-                'Aventura',
-                'Romeo Santos',
-                'Prince Royce',
-                'Juan Luis Guerra bachata',
-                'Frank Reyes'
-            ],
-            electronica: [
-                'David Guetta',
-                'Calvin Harris',
-                'Avicii',
-                'Tiesto',
-                'Martin Garrix',
-                'guaracha hits fiesta'
-            ],
-            retro: [
-                'Soda Stereo',
-                'Maná',
-                'Enanitos Verdes',
-                'Hombres G',
-                'Luis Miguel',
-                'Chayanne',
-                'Shakira clásicos',
-                'Michael Jackson',
-                'Queen'
-            ],
-            lounge: [
-                'bossa nova covers famosos',
-                'chillout lounge hits',
-                'jazz pop instrumental conocido'
-            ],
-            karaoke: [
-                'éxitos latinos clásicos karaoke letra',
-                'plancha karaoke',
-                'salsa merengue karaoke'
-            ]
-        };
-
-        const AUTODJ_BLOCKED_KEYWORDS = [
-            '1 hora',
-            '2 horas',
-            'megamix',
-            'mix completo',
-            'full album'
+        const AUTODJ_ALWAYS_BLOCKED_PATTERNS = [
+            /\b[1-9]\s*horas?\b/,
+            /\bmegamix\b/,
+            /\bmix\s+completo\b/,
+            /\bfull\s+album\b/,
+            /\balbum\s+completo\b/,
+            /\bdj\s*(?:set|mix)\b/,
+            /\bnon\s*-?\s*stop\b/,
+            /\benganchad[oa]s?\b/,
+            /\bcompilacion\b/,
+            /\bcompilation\b/,
+            /\brecopilacion\b/,
+            /\bplaylist\b/,
+            /\btop\s*(?:10|20|30|40|50|100)\b/,
+            /\blos\s+mejores\b/,
+            /\blo\s+mejor\s+de\b/,
+            /\bmix\s+de\b/,
+            /\btanda\s+de\b/,
+            /\bconcierto\s+completo\b/,
+            /\bfull\s+concert\b/
         ];
 
+        const AUTODJ_NON_HITS_PATTERNS = [
+            /\bcovers?\b/,
+            /\btributos?\b/,
+            /\btutorial(?:es)?\b/,
+            /\bslowed\b/,
+            /\breverb\b/,
+            /\b8d\b/,
+            /\bsped\s*up\b/,
+            /\bnightcore\b/,
+            /\bparodias?\b/,
+            /\breaccion(?:es)?\b/,
+            /\breaction\b/,
+            /\bchipmunk\b/,
+            /\bringtone\b/,
+            /\bcomo\s+tocar\b/,
+            /\bclase\s+de\b/,
+            /\bcoreografia\b/,
+            /\bchoreography\b/,
+            /\bzumba\b/,
+            /\bshorts\b/,
+            /\binstrumental(?:es)?\b/,
+            /\bkaraoke\b/
+        ];
+
+        const AUTODJ_NON_DANCEABLE_PATTERNS = [
+            /\bbaladas?\b/,
+            /\blentas?\b/,
+            /\bacustic[oa]s?\b/,
+            /\bacoustic\b/,
+            /\bunplugged\b/,
+            /\bpiano\s+version\b/,
+            /\btristes?\b/,
+            /\bdormir\b/,
+            /\brelax(?:ing|ante)?\b/,
+            /\blo\s*-?\s*fi\b/
+        ];
+
+        const AUTODJ_STOP_WORDS = new Set([
+            'the', 'and', 'for', 'you', 'con', 'los', 'las', 'del', 'que', 'por',
+            'una', 'uno', 'para', 'sin', 'mas', 'muy', 'como', 'todo', 'esta',
+            'este', 'esto', 'video', 'oficial', 'official', 'karaoke', 'music',
+            'letra', 'lyrics', 'audio', 'song', 'feat', 'ft'
+        ]);
+
         let tempAutoDjGenres = ['merengue'];
-        const autoDjGenrePool = {};
-        const autoDjQueryCursor = {};
+        const autoDjGenrePool = {}; // Alias limpio para resets de filtros/géneros
+        const autoDjGenreBags = {}; // Bolsas barajadas de los 40 éxitos por género
+        let autoDjResolvedCache = {};
+        let autoDjCacheLoaded = false;
         let autoDjFillInProgress = false;
         let autoDjPendingRefill = false;
         let autoDjPendingReplaceFuture = false;
@@ -5490,7 +5795,54 @@
             };
         }
 
+        function normalizeAutoDjText(str) {
+            return String(str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function loadAutoDjResolvedCache() {
+            if (autoDjCacheLoaded) return;
+            autoDjCacheLoaded = true;
+            try {
+                const raw = localStorage.getItem(AUTODJ_TRACK_CACHE_KEY);
+                if (!raw) {
+                    autoDjResolvedCache = {};
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    const now = Date.now();
+                    const clean = {};
+                    for (const [k, v] of Object.entries(parsed)) {
+                        if (v && typeof v.id === 'string' && v.id.length === 11 && (!v.ts || now - v.ts < AUTODJ_CACHE_TTL_MS)) {
+                            clean[k] = v;
+                        }
+                    }
+                    autoDjResolvedCache = clean;
+                }
+            } catch (e) {
+                autoDjResolvedCache = {};
+            }
+        }
+
+        function saveAutoDjResolvedCache() {
+            try {
+                const entries = Object.entries(autoDjResolvedCache);
+                if (entries.length > 480) {
+                    entries.sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0));
+                    autoDjResolvedCache = Object.fromEntries(entries.slice(0, 450));
+                }
+                localStorage.setItem(AUTODJ_TRACK_CACHE_KEY, JSON.stringify(autoDjResolvedCache));
+            } catch (e) {}
+        }
+
         function loadAutoDjConfig() {
+            loadAutoDjResolvedCache();
             try {
                 const raw = localStorage.getItem(AUTODJ_STORAGE_KEY);
                 if (!raw) return;
@@ -5503,7 +5855,7 @@
                     const rawCrossfade = Number(parsed.crossfadeSec !== undefined ? parsed.crossfadeSec : parsed.crossfadeSeconds);
                     const rawBlockSize = Number(parsed.blockSize);
                     const rawPlayed = Array.isArray(parsed.playedIds)
-                        ? parsed.playedIds.filter(id => typeof id === 'string' && id.trim()).slice(-150)
+                        ? parsed.playedIds.filter(id => typeof id === 'string' && id.trim()).slice(-220)
                         : [];
 
                     appState.autoDj = {
@@ -5530,8 +5882,8 @@
                 if (!appState.autoDj || typeof appState.autoDj !== 'object') {
                     appState.autoDj = getDefaultAutoDjState();
                 }
-                if (Array.isArray(appState.autoDj.playedIds) && appState.autoDj.playedIds.length > 150) {
-                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-150);
+                if (Array.isArray(appState.autoDj.playedIds) && appState.autoDj.playedIds.length > 220) {
+                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-220);
                 }
                 localStorage.setItem(AUTODJ_STORAGE_KEY, JSON.stringify(appState.autoDj));
             } catch (e) {}
@@ -5543,45 +5895,93 @@
             if (!Array.isArray(appState.autoDj.playedIds)) appState.autoDj.playedIds = [];
             if (!appState.autoDj.playedIds.includes(videoId)) {
                 appState.autoDj.playedIds.push(videoId);
-                if (appState.autoDj.playedIds.length > 150) {
-                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-150);
+                if (appState.autoDj.playedIds.length > 220) {
+                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-220);
                 }
                 persistAutoDjConfig();
             }
         }
 
-        // Filtra pistas individuales descartando mixes largos o álbumes completos
+        function parseDurationToSeconds(durStr) {
+            if (!durStr || typeof durStr !== 'string') return null;
+            const parts = durStr.trim().split(':').map(n => Number(n));
+            if (parts.length < 2 || parts.length > 3 || parts.some(n => !Number.isFinite(n) || n < 0)) return null;
+            if (parts.length === 2) return parts[0] * 60 + parts[1];
+            return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        }
+
         function isSingleTrackCandidateForAutoDj(track, genreKey = null) {
-            if (!track || !track.id || typeof track.id !== 'string') return false;
-            const normalizedTitle = String(track.title || '')
-                .toLowerCase()
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '');
+            if (!track || !track.id || typeof track.id !== 'string' || track.id.length !== 11) return false;
+            const normTitle = normalizeAutoDjText(track.title);
+            if (!normTitle) return false;
 
-            for (const word of AUTODJ_BLOCKED_KEYWORDS) {
-                if (normalizedTitle.includes(word)) return false;
+            if (AUTODJ_ALWAYS_BLOCKED_PATTERNS.some(rx => rx.test(normTitle))) return false;
+
+            const secs = parseDurationToSeconds(track.duration);
+            if (secs !== null) {
+                if (secs < 75 || secs > 570) return false; // Descarta shorts (<1:15) y mixes largos (>9:30)
             }
 
-            if (track.duration && typeof track.duration === 'string') {
-                const parts = track.duration.split(':').map(Number);
-                if (parts.length === 3 && parts[0] >= 1) return false;
-                if (parts.length === 2 && parts[0] >= 15) return false;
-            }
-
-            if (genreKey === 'karaoke' && !isKaraokeTitle(track.title)) {
-                return false;
-            }
+            if (genreKey === 'karaoke' && !isKaraokeTitle(track.title)) return false;
             return true;
         }
 
-        function filterAutoDjSingleTracks(tracks, genreKey = null) {
-            if (!Array.isArray(tracks)) return [];
-            const filtered = tracks.filter(t => isSingleTrackCandidateForAutoDj(t, genreKey));
-            if (filtered.length > 0) return filtered;
-            if (genreKey === 'karaoke') {
-                return tracks.filter(t => isSingleTrackCandidateForAutoDj(t, null));
+        function scoreYouTubeMatchForCuratedSong(track, seedStr, genreKey, onlyHits, danceableOnly) {
+            if (!isSingleTrackCandidateForAutoDj(track, genreKey)) return -999;
+
+            const normTitle = normalizeAutoDjText(track.title);
+            const normChannel = normalizeAutoDjText(track.channel);
+            const combined = `${normTitle} ${normChannel}`;
+
+            // Filtros estrictos anti-covers / basura
+            if (genreKey !== 'karaoke') {
+                const blocked = genreKey === 'lounge'
+                    ? AUTODJ_NON_HITS_PATTERNS.filter(rx => rx.source !== '\\bcovers?\\b' && rx.source !== '\\binstrumental(?:es)?\\b')
+                    : AUTODJ_NON_HITS_PATTERNS;
+                if (blocked.some(rx => rx.test(normTitle))) return -999;
             }
-            return [];
+
+            if (danceableOnly && genreKey !== 'lounge' && genreKey !== 'karaoke') {
+                if (AUTODJ_NON_DANCEABLE_PATTERNS.some(rx => rx.test(normTitle))) return -999;
+            }
+
+            const parts = String(seedStr || '').split(' - ');
+            const artistTokens = normalizeAutoDjText(parts[0] || '')
+                .split(' ')
+                .filter(w => w.length >= 3 && !AUTODJ_STOP_WORDS.has(w));
+            const songTokens = normalizeAutoDjText(parts.slice(1).join(' ') || parts[0] || '')
+                .split(' ')
+                .filter(w => w.length >= 3 && !AUTODJ_STOP_WORDS.has(w));
+
+            let songMatches = 0;
+            for (const tok of songTokens) {
+                if (normTitle.includes(tok)) songMatches++;
+            }
+            let artistMatches = 0;
+            for (const tok of artistTokens) {
+                if (combined.includes(tok)) artistMatches++;
+            }
+
+            // Exige coincidencia real con la canción pedida (o al menos con el artista si el título es muy corto)
+            if (songTokens.length > 0 && songMatches === 0 && artistMatches === 0) return -999;
+            if (songTokens.length >= 2 && songMatches === 0) return -999;
+
+            let score = (songMatches * 22) + (artistMatches * 14);
+
+            if (genreKey === 'karaoke') {
+                if (isKaraokeTitle(track.title)) score += 26;
+                if (/letra|lyrics/.test(normTitle)) score += 10;
+            } else {
+                if (/(vevo|official|oficial|topic)/.test(normChannel)) score += 22;
+                if (/(official\s*(music\s*)?video|video\s*oficial|official\s*audio|audio\s*oficial)/.test(normTitle)) score += 18;
+                if (/(hd|4k|remaster)/.test(normTitle)) score += 6;
+                if (/(lyrics|letra)/.test(normTitle)) score += 5;
+                if (/\b(en\s+vivo|live\s+at|live\s+from|concierto)\b/.test(normTitle)) score -= 12;
+                if (/\bremix\b/.test(normTitle) && !/remix|guaracha/.test(normalizeAutoDjText(seedStr))) score -= 16;
+                if (onlyHits && artistMatches === 0 && songTokens.length <= 1) score -= 15;
+            }
+
+            return score;
         }
 
         function getAutoDjFutureTrackCount() {
@@ -5629,52 +6029,90 @@
             return copy;
         }
 
-        async function fetchCandidateForAutoDjGenre(genreKey, excludedIds) {
-            if (!Array.isArray(autoDjGenrePool[genreKey])) {
-                autoDjGenrePool[genreKey] = [];
+        function drawCuratedSeedForGenre(genreKey) {
+            const catalog = AUTODJ_CURATED_LIBRARY[genreKey] || AUTODJ_CURATED_LIBRARY.merengue;
+            if (!Array.isArray(autoDjGenreBags[genreKey]) || autoDjGenreBags[genreKey].length === 0) {
+                autoDjGenreBags[genreKey] = shuffleArrayShallow(catalog);
             }
+            return autoDjGenreBags[genreKey].shift();
+        }
 
-            // 1) Intentar tomar primero del pool en caché para este género
-            while (autoDjGenrePool[genreKey].length > 0) {
-                const cand = autoDjGenrePool[genreKey].shift();
-                if (cand && cand.id && !excludedIds.has(cand.id) && isSingleTrackCandidateForAutoDj(cand, genreKey)) {
-                    return cand;
+        async function resolveCuratedSongForAutoDj(genreKey, excludedIds, onlyHits, danceableOnly) {
+            loadAutoDjResolvedCache();
+            const catalog = AUTODJ_CURATED_LIBRARY[genreKey] || AUTODJ_CURATED_LIBRARY.merengue;
+            const maxSeedTries = Math.min(5, catalog.length);
+
+            for (let attempt = 0; attempt < maxSeedTries; attempt++) {
+                const seedStr = drawCuratedSeedForGenre(genreKey);
+                if (!seedStr) break;
+
+                const cacheKey = `${genreKey}::${normalizeAutoDjText(seedStr)}`;
+                const cached = autoDjResolvedCache[cacheKey];
+
+                // 1) Caché local instantáneo (0 ms de espera)
+                if (cached && cached.id && !excludedIds.has(cached.id)) {
+                    const cachedScore = scoreYouTubeMatchForCuratedSong(cached, seedStr, genreKey, onlyHits, danceableOnly);
+                    if (cachedScore > -500) {
+                        return {
+                            id: cached.id,
+                            title: cached.title,
+                            channel: cached.channel || 'YouTube',
+                            duration: cached.duration || ''
+                        };
+                    }
                 }
-            }
 
-            // 2) Consultar YouTube rotando las búsquedas individuales del género
-            const queries = AUTODJ_GENRE_QUERIES[genreKey] || [`${genreKey} video oficial`];
-            const startQ = (autoDjQueryCursor[genreKey] || 0) % queries.length;
-
-            for (let attempt = 0; attempt < Math.min(2, queries.length); attempt++) {
-                const qIdx = (startQ + attempt) % queries.length;
-                autoDjQueryCursor[genreKey] = (qIdx + 1) % queries.length;
-                const query = queries[qIdx];
+                // 2) Búsqueda exacta en YouTube por "Artista - Canción"
+                const searchQuery = genreKey === 'karaoke'
+                    ? `${seedStr} con letra`
+                    : `${seedStr} video oficial`;
 
                 try {
-                    const raw = await fetchYouTubeTracks(query, 12);
-                    const singles = shuffleArrayShallow(filterAutoDjSingleTracks(raw, genreKey))
-                        .filter(t => t && t.id && !excludedIds.has(t.id));
+                    const raw = await fetchYouTubeTracks(searchQuery, 8);
+                    const scored = (Array.isArray(raw) ? raw : [])
+                        .filter(t => t && t.id && !excludedIds.has(t.id))
+                        .map(t => ({
+                            track: t,
+                            score: scoreYouTubeMatchForCuratedSong(t, seedStr, genreKey, onlyHits, danceableOnly)
+                        }))
+                        .filter(item => item.score > -500)
+                        .sort((a, b) => b.score - a.score);
 
-                    if (singles.length > 0) {
-                        const chosen = singles.shift();
-                        autoDjGenrePool[genreKey] = singles;
-                        return chosen;
+                    if (scored.length > 0) {
+                        const best = scored[0].track;
+                        autoDjResolvedCache[cacheKey] = {
+                            id: best.id,
+                            title: best.title,
+                            channel: best.channel || 'YouTube',
+                            duration: best.duration || '',
+                            ts: Date.now()
+                        };
+                        saveAutoDjResolvedCache();
+                        return best;
                     }
                 } catch (e) {}
             }
 
-            // 3) Respaldo local en caso de falla de red
-            const localFallbackPool = genreKey === 'karaoke'
+            // 3) Respaldo de emergencia desde caché ya resuelto de este género (si falla red)
+            const cachedPrefix = `${genreKey}::`;
+            const cachedList = shuffleArrayShallow(
+                Object.entries(autoDjResolvedCache)
+                    .filter(([k, v]) => k.startsWith(cachedPrefix) && v && v.id && !excludedIds.has(v.id))
+                    .map(([, v]) => v)
+            );
+            if (cachedList.length > 0) return cachedList[0];
+
+            // 4) Último respaldo local desde MUSIC_CATALOG
+            const localPool = genreKey === 'karaoke'
                 ? [...MUSIC_CATALOG.karaoke]
                 : [...MUSIC_CATALOG.tendencias, ...Object.values(MUSIC_CATALOG).flat()];
 
-            const localFiltered = shuffleArrayShallow(filterAutoDjSingleTracks(localFallbackPool, genreKey));
-            const strictLocal = localFiltered.find(t => t && t.id && !excludedIds.has(t.id));
+            const strictLocal = shuffleArrayShallow(localPool)
+                .find(t => t && t.id && !excludedIds.has(t.id) && isSingleTrackCandidateForAutoDj(t, genreKey));
             if (strictLocal) return strictLocal;
 
             const queueIds = new Set(appState.queue.map(q => q && q.id).filter(Boolean));
-            return localFiltered.find(t => t && t.id && !queueIds.has(t.id)) || null;
+            return shuffleArrayShallow(localPool).find(t => t && t.id && !queueIds.has(t.id)) || null;
         }
 
         async function fillAutoDjQueue(replaceFuture = false) {
@@ -5688,7 +6126,8 @@
 
             autoDjFillInProgress = true;
             try {
-                // Si cambiaron géneros o filtros estando activo, reemplaza solo las pistas futuras sin cortar la actual
+                loadAutoDjResolvedCache();
+
                 if (replaceFuture) {
                     Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
                     if (appState.adHocTrack) {
@@ -5701,7 +6140,7 @@
                     }
                 }
 
-                const MIN_FUTURE_TRACKS = 4;
+                const MIN_FUTURE_TRACKS = 5;
                 const currentFuture = getAutoDjFutureTrackCount();
                 const needed = Math.max(0, MIN_FUTURE_TRACKS - currentFuture);
 
@@ -5713,153 +6152,47 @@
                 const onlyHits = appState.autoDj.onlyHits !== false;
                 const danceableOnly = appState.autoDj.danceableOnly !== false;
 
-                const nonHitsPatterns = [
-                    /\bcovers?\b/,
-                    /\btributos?\b/,
-                    /\btutorial(?:es)?\b/,
-                    /\bslowed\b/,
-                    /\breverb\b/,
-                    /\b8d\b/,
-                    /\bsped\s*up\b/,
-                    /\bparodias?\b/,
-                    /\binstrumental(?:es)?\b/
-                ];
-
-                const nonDanceablePatterns = [
-                    /\bbaladas?\b/,
-                    /\blentas?\b/,
-                    /\bacusticos?\b/,
-                    /\bacoustic\b/,
-                    /\bunplugged\b/,
-                    /\bpiano\b/,
-                    /\bboleros?\b/,
-                    /\btristes?\b/,
-                    /\bdormir\b/,
-                    /\brelax(?:ing|ante)?\b/,
-                    /\bsuaves?\b/
-                ];
-
-                const normalizeTitleForFilter = (title) => String(title || '')
-                    .toLowerCase()
-                    .normalize('NFD')
-                    .replace(/[\u0300-\u036f]/g, '');
-
-                const passesSelectionFilters = (track, genreKey) => {
-                    if (!isSingleTrackCandidateForAutoDj(track, genreKey)) return false;
-                    const normTitle = normalizeTitleForFilter(track.title);
-
-                    if (onlyHits && genreKey !== 'karaoke' && genreKey !== 'lounge') {
-                        if (nonHitsPatterns.some(rx => rx.test(normTitle))) return false;
-                    }
-
-                    if (danceableOnly) {
-                        if (nonDanceablePatterns.some(rx => rx.test(normTitle))) return false;
-                    }
-
-                    return true;
-                };
-
                 const excludedIds = new Set();
                 appState.queue.forEach(t => { if (t && t.id) excludedIds.add(t.id); });
                 if (appState.adHocTrack && appState.adHocTrack.id) excludedIds.add(appState.adHocTrack.id);
-                appState.history.forEach(h => { if (h && h.id) excludedIds.add(h.id); });
                 (appState.autoDj.playedIds || []).forEach(id => { if (id) excludedIds.add(id); });
 
-                const usedSeedsThisRun = new Set();
-                let addedCount = 0;
-
+                // Planifica los géneros a agregar y resuelve en lotes paralelos de 2 para velocidad sin saturar
+                const plannedGenres = [];
                 for (let i = 0; i < needed; i++) {
+                    plannedGenres.push(pickNextAutoDjGenre());
+                }
+
+                let addedCount = 0;
+                for (let i = 0; i < plannedGenres.length; i += 2) {
                     if (!appState.autoDj.enabled) break;
-                    const genreKey = pickNextAutoDjGenre();
-                    const poolKey = `${genreKey}|h${onlyHits ? 1 : 0}|d${danceableOnly ? 1 : 0}`;
-                    if (!Array.isArray(autoDjGenrePool[poolKey])) {
-                        autoDjGenrePool[poolKey] = [];
-                    }
+                    const batch = plannedGenres.slice(i, i + 2);
+                    const batchResults = await Promise.all(
+                        batch.map(gKey => resolveCuratedSongForAutoDj(gKey, excludedIds, onlyHits, danceableOnly).then(track => ({ gKey, track })))
+                    );
 
-                    let candidate = null;
-
-                    // 1) Intentar primero desde el pool en caché para este género y combinación de filtros
-                    while (autoDjGenrePool[poolKey].length > 0) {
-                        const pooled = autoDjGenrePool[poolKey].shift();
-                        if (pooled && pooled.id && !excludedIds.has(pooled.id) && passesSelectionFilters(pooled, genreKey)) {
-                            candidate = pooled;
-                            break;
+                    for (const { gKey, track } of batchResults) {
+                        if (track && track.id && !excludedIds.has(track.id)) {
+                            const label = AUTODJ_GENRE_LABELS[gKey] || gKey;
+                            const entry = {
+                                id: track.id,
+                                title: track.title || 'Éxito Auto-DJ',
+                                channel: track.channel || 'YouTube',
+                                duration: track.duration || '',
+                                category: `🎧 Auto-DJ • ${label}`
+                            };
+                            appState.queue.push(entry);
+                            excludedIds.add(entry.id);
+                            addedCount++;
                         }
                     }
 
-                    // 2) Buscar en YouTube aplicando filtros de Cultura General (onlyHits) y Bailable (danceableOnly)
-                    if (!candidate) {
-                        const hitSeeds = Array.isArray(AUTODJ_HITS_SEEDS[genreKey]) && AUTODJ_HITS_SEEDS[genreKey].length > 0
-                            ? AUTODJ_HITS_SEEDS[genreKey]
-                            : null;
-                        const fallbackQueries = AUTODJ_GENRE_QUERIES[genreKey] || [`${genreKey} video oficial`];
-                        const maxAttempts = 3;
-
-                        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                            let query = '';
-                            if (onlyHits && hitSeeds) {
-                                const unusedSeeds = hitSeeds.filter(s => !usedSeedsThisRun.has(`${genreKey}:${s}`));
-                                const seedSource = unusedSeeds.length > 0 ? unusedSeeds : hitSeeds;
-                                const pickedSeed = seedSource[Math.floor(Math.random() * seedSource.length)];
-                                usedSeedsThisRun.add(`${genreKey}:${pickedSeed}`);
-                                const hitSuffix = Math.random() < 0.5 ? 'video oficial' : 'exitos';
-                                query = `${pickedSeed} ${hitSuffix}`;
-                            } else {
-                                const qIdx = (autoDjQueryCursor[genreKey] || 0) % fallbackQueries.length;
-                                autoDjQueryCursor[genreKey] = (qIdx + 1) % fallbackQueries.length;
-                                query = fallbackQueries[qIdx];
-                            }
-
-                            if (danceableOnly) {
-                                query = `${query} bailable fiesta`;
-                            }
-
-                            try {
-                                const raw = await fetchYouTubeTracks(query, 12);
-                                const filtered = shuffleArrayShallow(
-                                    (Array.isArray(raw) ? raw : []).filter(t => t && t.id && !excludedIds.has(t.id) && passesSelectionFilters(t, genreKey))
-                                );
-
-                                if (filtered.length > 0) {
-                                    candidate = filtered.shift();
-                                    // Con onlyHits retenemos máximo 1 pista extra por artista para rotar variedad de éxitos
-                                    autoDjGenrePool[poolKey] = onlyHits ? filtered.slice(0, 1) : filtered;
-                                    break;
-                                }
-                            } catch (e) {}
-                        }
-                    }
-
-                    // 3) Respaldo local respetando primero los filtros activos
-                    if (!candidate) {
-                        const localFallbackPool = genreKey === 'karaoke'
-                            ? [...MUSIC_CATALOG.karaoke]
-                            : [...MUSIC_CATALOG.tendencias, ...Object.values(MUSIC_CATALOG).flat()];
-
-                        const strictLocal = shuffleArrayShallow(localFallbackPool)
-                            .find(t => t && t.id && !excludedIds.has(t.id) && passesSelectionFilters(t, genreKey));
-
-                        if (strictLocal) {
-                            candidate = strictLocal;
-                        } else {
-                            const queueIds = new Set(appState.queue.map(q => q && q.id).filter(Boolean));
-                            candidate = shuffleArrayShallow(filterAutoDjSingleTracks(localFallbackPool, genreKey))
-                                .find(t => t && t.id && !queueIds.has(t.id)) || null;
-                        }
-                    }
-
-                    if (candidate && candidate.id) {
-                        const label = AUTODJ_GENRE_LABELS[genreKey] || genreKey;
-                        const entry = {
-                            id: candidate.id,
-                            title: candidate.title || 'Pista Auto-DJ',
-                            channel: candidate.channel || 'YouTube',
-                            duration: candidate.duration || '',
-                            category: `🎧 Auto-DJ • ${label}`
-                        };
-                        appState.queue.push(entry);
-                        excludedIds.add(entry.id);
-                        addedCount++;
+                    // Apenas entra la primera canción nueva, ya precarga para que el crossfade esté listo de inmediato
+                    if (addedCount > 0 && i === 0) {
+                        saveQueue();
+                        renderQueue();
+                        updateNowPlayingUI();
+                        preloadUpcomingTrackForCrossfade();
                     }
                 }
 
@@ -5897,11 +6230,17 @@
 
         function preloadUpcomingTrackForCrossfade() {
             const next = getNextQueueTrack();
-            if (!next || !next.id) return;
             if (window.AndroidBridge && typeof window.AndroidBridge.preloadNextVideo === 'function') {
                 try {
-                    window.AndroidBridge.preloadNextVideo(next.id, next.title || '');
+                    if (next && next.id) {
+                        window.AndroidBridge.preloadNextVideo(next.id, next.title || '');
+                    } else {
+                        window.AndroidBridge.preloadNextVideo('', '');
+                    }
                 } catch (e) {}
+            }
+            if (appState.autoDj && appState.autoDj.enabled && !autoDjFillInProgress && getAutoDjFutureTrackCount() < 2) {
+                fillAutoDjQueue(false);
             }
         }
 
@@ -6095,6 +6434,7 @@
 
             if (genresChanged || filtersChanged) {
                 Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
+                Object.keys(autoDjGenreBags).forEach(k => { delete autoDjGenreBags[k]; });
             }
 
             appState.autoDj = {
@@ -6123,8 +6463,21 @@
             );
 
             // Reemplaza las pistas futuras manteniendo intacta la que suena actualmente
-            await fillAutoDjQueue(genresChanged || filtersChanged || !wasEnabled || true);
+            await fillAutoDjQueue(true);
             preloadUpcomingTrackForCrossfade();
+
+            // Si se acaba de encender, cambiaron los géneros o estaba en pausa, arranca el primer éxito elegido
+            const shouldEnterNewMix = !wasEnabled || genresChanged || !appState.isPlaying;
+            const nextAutoTrack = getNextQueueTrack();
+            if (shouldEnterNewMix && nextAutoTrack && nextAutoTrack.id) {
+                if (appState.isPlaying && IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.triggerCrossfadeNow === 'function') {
+                    try {
+                        window.AndroidBridge.triggerCrossfadeNow();
+                        return;
+                    } catch (e) {}
+                }
+                playNext();
+            }
         }
 
         function handleAutoDjFilterChange() {
@@ -6164,7 +6517,10 @@
             showSingleToast('Auto-DJ Pro apagado', 'info');
         }
 
-        function triggerAutoDjMixNow() {
+        async function triggerAutoDjMixNow() {
+            if (appState.autoDj && appState.autoDj.enabled && getAutoDjFutureTrackCount() === 0) {
+                await fillAutoDjQueue(false);
+            }
             preloadUpcomingTrackForCrossfade();
             if (window.AndroidBridge && typeof window.AndroidBridge.triggerCrossfadeNow === 'function') {
                 try {
@@ -6290,3 +6646,4 @@
     </script>
 </body>
 </html>
+```
