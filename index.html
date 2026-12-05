@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -293,6 +293,36 @@
             border-color: rgba(52, 211, 153, 0.85);
         }
 
+        .autodj-active-btn {
+            background: linear-gradient(135deg, #00f0ff, #a855f7) !important;
+            color: #05070b !important;
+            box-shadow: 0 0 16px rgba(0, 240, 255, 0.55), 0 0 24px rgba(168, 85, 247, 0.35) !important;
+            border-color: rgba(0, 240, 255, 0.9) !important;
+        }
+        .autodj-active-btn i {
+            color: #05070b !important;
+        }
+
+        .autodj-genre-chip {
+            background-color: #07090e;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #d4d4d8;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .autodj-genre-chip:hover {
+            background-color: #171d2b;
+            border-color: rgba(0, 240, 255, 0.45);
+        }
+        .autodj-genre-chip.selected {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(168, 85, 247, 0.28));
+            border-color: var(--brand-primary);
+            color: #ffffff;
+            box-shadow: 0 0 12px var(--brand-glow);
+        }
+
         .keyboard-app-active-btn {
             background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(168, 85, 247, 0.28)) !important;
             border-color: rgba(0, 240, 255, 0.65) !important;
@@ -304,6 +334,14 @@
         }
 
         #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 120;
             transition: opacity 0.28s ease, visibility 0.28s ease;
         }
         #splash-screen.splash-hidden {
@@ -379,7 +417,7 @@
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
 
     <!-- PANTALLA SPLASH ULTRARRÁPIDA (0.35s) -->
-    <div id="splash-screen" class="fixed inset-0 z-[120] bg-[#05070b] flex flex-col items-center justify-center p-6 text-center">
+    <div id="splash-screen" class="bg-[#05070b] flex flex-col items-center justify-center p-6 text-center">
         <div class="absolute w-72 h-72 rounded-full ambient-radial-glow opacity-35 pointer-events-none"></div>
         <div id="splash-logo-box" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-stage-card border-2 brand-border logo-glow-light flex items-center justify-center mb-4 overflow-hidden p-3"></div>
         <h1 id="splash-brand-name" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight brand-title-gradient uppercase mb-1.5">
@@ -446,6 +484,12 @@
                 <button id="btn-karaoke-mode" onclick="toggleKaraokeMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Buscar solo pistas Karaoke con letra">
                     <i class="fa-solid fa-microphone-lines text-pink-400"></i>
                     <span class="hidden sm:inline">Karaoke</span>
+                </button>
+
+                <button id="btn-autodj-header" onclick="openAutoDjModal()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Auto-DJ Pro Multi-Género con Crossfade">
+                    <span id="autodj-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                    <i class="fa-solid fa-headphones brand-text text-xs"></i>
+                    <span class="hidden sm:inline">Auto-DJ</span>
                 </button>
 
                 <button id="btn-remote-header" onclick="openRemoteModal()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Control Remoto en Tiempo Real desde otro celular">
@@ -722,6 +766,33 @@
                         <span class="px-2.5 py-1 rounded-full bg-white/10 group-hover:bg-white/20 text-[10px] font-bold text-white shrink-0">
                             Pasar ya ▶
                         </span>
+                    </div>
+                </div>
+
+                <!-- BANNER COMPACTO: AUTO-DJ PRO MULTI-GÉNERO ACTIVO -->
+                <div id="autodj-active-banner" class="hidden bg-gradient-to-r from-[#0c1626] via-[#131229] to-[#0c1626] border border-cyan-400/45 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
+                    <div onclick="openAutoDjModal()" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-500 text-zinc-950 flex items-center justify-center shrink-0 shadow">
+                            <i class="fa-solid fa-headphones text-xs"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">Auto-DJ Pro Activo</span>
+                                <span id="autodj-banner-crossfade" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[9px] font-bold">Crossfade 8s</span>
+                                <span id="autodj-banner-mode" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[9px] font-semibold">Alternar 1 a 1</span>
+                            </div>
+                            <div id="autodj-banner-genres" class="text-[11px] text-zinc-200 font-medium truncate mt-0.5">
+                                Merengue • Salsa
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="triggerAutoDjMixNow()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 flex items-center gap-1 transition brand-shadow-sm">
+                            <span>⚡ Mezclar ya</span>
+                        </button>
+                        <button type="button" onclick="disableAutoDjQuick()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold text-[11px] transition">
+                            Apagar
+                        </button>
                     </div>
                 </div>
             </section>
@@ -1283,6 +1354,125 @@
         </div>
     </div>
 
+    <!-- MODAL 7: AUTO-DJ PRO MULTI-GÉNERO -->
+    <div id="autodj-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/25 to-purple-500/30 border border-cyan-400/40 brand-text flex items-center justify-center">
+                        <i class="fa-solid fa-headphones"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Auto-DJ Pro Multi-Género</h3>
+                        <p class="text-[11px] text-zinc-400">Mezcla automática sin silencios entre tus géneros favoritos</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAutoDjModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
+                <!-- Interruptor principal Auto-DJ Pro -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-cyan-500/30 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <label for="cfg-autodj-enabled" class="block text-xs font-bold text-white cursor-pointer">
+                            Activar Auto-DJ Pro
+                        </label>
+                        <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                            Mantiene la fiesta continua mezclando canciones de los géneros elegidos.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input id="cfg-autodj-enabled" type="checkbox" class="sr-only peer">
+                        <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
+                </div>
+
+                <!-- Selector multi-género -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-[11px] font-bold uppercase text-zinc-400">Elige 1 o varios géneros</label>
+                        <span id="autodj-selected-count" class="text-[11px] font-bold brand-text">2 seleccionados</span>
+                    </div>
+                    <div id="autodj-genre-grid" class="grid grid-cols-2 gap-2">
+                        <button type="button" data-genre="merengue" onclick="toggleAutoDjGenre('merengue')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>💃</span><span class="truncate">Merengue</span>
+                        </button>
+                        <button type="button" data-genre="salsa" onclick="toggleAutoDjGenre('salsa')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🎺</span><span class="truncate">Salsa</span>
+                        </button>
+                        <button type="button" data-genre="reggae_plena" onclick="toggleAutoDjGenre('reggae_plena')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🇵🇦</span><span class="truncate">Reggae / Plena</span>
+                        </button>
+                        <button type="button" data-genre="reggaeton" onclick="toggleAutoDjGenre('reggaeton')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🔥</span><span class="truncate">Reggaetón</span>
+                        </button>
+                        <button type="button" data-genre="tipico" onclick="toggleAutoDjGenre('tipico')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🪗</span><span class="truncate">Típico Panameño</span>
+                        </button>
+                        <button type="button" data-genre="bachata" onclick="toggleAutoDjGenre('bachata')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🌹</span><span class="truncate">Bachata</span>
+                        </button>
+                        <button type="button" data-genre="electronica" onclick="toggleAutoDjGenre('electronica')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>⚡</span><span class="truncate">Electrónica / Guaracha</span>
+                        </button>
+                        <button type="button" data-genre="retro" onclick="toggleAutoDjGenre('retro')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🎸</span><span class="truncate">Rock / Pop Retro</span>
+                        </button>
+                        <button type="button" data-genre="lounge" onclick="toggleAutoDjGenre('lounge')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🥂</span><span class="truncate">Lounge / Cóctel</span>
+                        </button>
+                        <button type="button" data-genre="karaoke" onclick="toggleAutoDjGenre('karaoke')" class="autodj-genre-chip px-3 py-2.5 rounded-xl text-xs font-bold text-left flex items-center gap-2">
+                            <span>🎤</span><span class="truncate">Karaoke Party</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Modo de mezcla y duración de Crossfade -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
+                        <label for="cfg-autodj-mode" class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Modo de Mezcla</label>
+                        <select id="cfg-autodj-mode" class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <option value="alternate">Alternar 1 a 1</option>
+                            <option value="blocks">Tandas de 3 seguidas</option>
+                        </select>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
+                        <label for="cfg-autodj-crossfade" class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Duración Crossfade</label>
+                        <select id="cfg-autodj-crossfade" class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <option value="4">4s (Mezcla rápida)</option>
+                            <option value="6">6s (Dinámico)</option>
+                            <option value="8" selected>8s (Estándar DJ)</option>
+                            <option value="10">10s (Transición suave)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Recortar finales largos (Outro) -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <label for="cfg-autodj-trim-outro" class="block text-xs font-bold text-white cursor-pointer">
+                            Recortar finales largos y silencios
+                        </label>
+                        <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                            Adelanta la transición antes de créditos o aplausos al final de cada video.
+                        </p>
+                    </div>
+                    <input id="cfg-autodj-trim-outro" type="checkbox" checked class="w-5 h-5 accent-cyan-400 rounded cursor-pointer shrink-0">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-5 pt-3.5 border-t border-white/10">
+                <button type="button" onclick="closeAutoDjModal()" class="px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-300 transition">Cancelar</button>
+                <button type="button" onclick="saveAndStartAutoDj()" class="px-5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 transition brand-shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-play"></i>
+                    <span>Iniciar Auto-DJ Ahora</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- TECLADO VIRTUAL INTEGRADO (FLOTANTE, PEQUEÑO, MOVIBLE Y REDIMENSIONABLE) -->
     <div id="app-virtual-keyboard" role="dialog" aria-label="Teclado Integrado">
         <div id="vk-drag-handle" class="px-2.5 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
@@ -1319,8 +1509,28 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.4 - Parte 1)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.4 - Arranque Blindado)
          */
+        function hideSplashScreen(immediate = false) {
+            try {
+                const splash = document.getElementById('splash-screen');
+                if (!splash) return;
+                splash.classList.add('splash-hidden');
+                if (immediate) {
+                    splash.style.display = 'none';
+                } else {
+                    setTimeout(() => {
+                        try { splash.style.display = 'none'; } catch (e) {}
+                    }, 320);
+                }
+            } catch (e) {}
+        }
+
+        // Temporizador de seguridad: garantiza que #splash-screen nunca quede congelado
+        setTimeout(() => {
+            hideSplashScreen(true);
+        }, 1500);
+
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
 
@@ -1408,29 +1618,19 @@
             liveTrends: [],
             similarTracks: [],
             remoteRole: 'player',
-            visualizerStyle: 0
+            visualizerStyle: 0,
+            autoDj: {
+                enabled: false,
+                genres: ['merengue'],
+                mixMode: 'alternate',
+                blockSize: 3,
+                crossfadeSec: 8,
+                trimOutro: true,
+                genreCursor: 0,
+                blockCount: 0,
+                playedIds: []
+            }
         };
-
-        let cloudConfig = null;
-        let fbApp = null;
-        let fbRef = null;
-        let fbCmdRef = null;
-        let fbRemoteStateRef = null;
-        let cloudConnected = false;
-        let cloudPushTimer = null;
-        let remoteStatePushTimer = null;
-        let lastProcessedCmdId = null;
-        let remoteLiveState = null;
-
-        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
-        let visualizerRafId = null;
-        let visualizerRotateTimer = null;
-        let visualizerAutoTimer = null;
-        let visualizerManualOverride = null;
-        let currentTrackIsAudioOnly = false;
-        let visualizerParticles = [];
-
-        const similarTracksCache = new Map();
 
         let player = null;
         let playerReady = false;
@@ -1438,56 +1638,85 @@
         let autocompleteTimer = null;
         let toastTimeout = null;
         let tempBrand = null;
-        let lastSimilarTrackId = null;
-        const nativeSearchCallbacks = {};
 
-        function setNativePlayerCollapsed(collapsed) {
-            if (IS_NATIVE_APK && window.AndroidBridge.setPlayerCollapsed) {
-                window.AndroidBridge.setPlayerCollapsed(!!collapsed);
+        let cloudConfig = null;
+        let cloudConnected = false;
+        let fbApp = null;
+        let fbRef = null;
+        let fbCmdRef = null;
+        let fbRemoteStateRef = null;
+        let cloudPushTimer = null;
+        let remoteStatePushTimer = null;
+        let lastProcessedCmdId = null;
+        let remoteLiveState = null;
+
+        const nativeSearchCallbacks = {};
+        const similarTracksCache = new Map();
+        let lastSimilarTrackId = null;
+
+        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
+        let visualizerAutoTimer = null;
+        let visualizerRotateTimer = null;
+        let visualizerRafId = null;
+        let visualizerParticles = [];
+        let currentTrackIsAudioOnly = false;
+        let visualizerManualOverride = null;
+
+        function normalizeHexColor(val, fallback = '#00f0ff') {
+            if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                return val.trim();
             }
+            return fallback;
         }
 
-        function syncNativeSettings() {
-            if (!IS_NATIVE_APK) return;
-            if (window.AndroidBridge.updateBrand) {
-                window.AndroidBridge.updateBrand(appState.brand.name, appState.brand.slogan, appState.brand.color);
-            }
-            if (window.AndroidBridge.setAllowFullscreen) {
-                window.AndroidBridge.setAllowFullscreen(!!appState.brand.allowFullscreen);
-            }
-            if (window.AndroidBridge.setSmartVisualizerConfig) {
-                window.AndroidBridge.setSmartVisualizerConfig(
-                    appState.brand.autoVisualizer !== false,
-                    Number(appState.brand.visualizerIdleSeconds) || 8
-                );
-            }
-            if (window.AndroidBridge.setLandscapeSplitConfig) {
-                window.AndroidBridge.setLandscapeSplitConfig(
-                    !!appState.brand.landscapeSplitMode,
-                    appState.brand.screenOrientation || 'auto'
-                );
-            }
-            if (window.AndroidBridge.setUseAppKeyboard) {
-                window.AndroidBridge.setUseAppKeyboard(appState.brand.useAppKeyboard !== false);
+        function setNativePlayerCollapsed(collapsed) {
+            if (window.AndroidBridge && typeof window.AndroidBridge.setPlayerCollapsed === 'function') {
+                try { window.AndroidBridge.setPlayerCollapsed(!!collapsed); } catch (e) {}
             }
         }
 
         function updateFullscreenButtonVisibility() {
-            const fsBtn = document.getElementById('btn-fullscreen-native');
-            if (!fsBtn) return;
-            if (IS_NATIVE_APK && appState.brand.allowFullscreen) {
-                fsBtn.classList.remove('hidden');
-                fsBtn.classList.add('flex');
-            } else {
-                fsBtn.classList.add('hidden');
-                fsBtn.classList.remove('flex');
-            }
+            const btn = document.getElementById('btn-fullscreen-native');
+            if (!btn) return;
+            const show = IS_NATIVE_APK && !!appState.brand.allowFullscreen;
+            btn.classList.toggle('hidden', !show);
+            btn.classList.toggle('flex', show);
+        }
+
+        function syncNativeSettings() {
+            if (!window.AndroidBridge) return;
+            try {
+                if (typeof window.AndroidBridge.updateBrand === 'function') {
+                    window.AndroidBridge.updateBrand(
+                        appState.brand.name || DEFAULT_BRAND.name,
+                        appState.brand.slogan || DEFAULT_BRAND.slogan,
+                        appState.brand.color || DEFAULT_BRAND.color
+                    );
+                }
+                if (typeof window.AndroidBridge.setAllowFullscreen === 'function') {
+                    window.AndroidBridge.setAllowFullscreen(!!appState.brand.allowFullscreen);
+                }
+                if (typeof window.AndroidBridge.setSmartVisualizerConfig === 'function') {
+                    window.AndroidBridge.setSmartVisualizerConfig(
+                        appState.brand.autoVisualizer !== false,
+                        Number(appState.brand.visualizerIdleSeconds) || 8
+                    );
+                }
+                if (typeof window.AndroidBridge.setLandscapeSplitConfig === 'function') {
+                    window.AndroidBridge.setLandscapeSplitConfig(
+                        !!appState.brand.landscapeSplitMode,
+                        appState.brand.screenOrientation || 'auto'
+                    );
+                }
+                if (typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
+                    window.AndroidBridge.setUseAppKeyboard(appState.brand.useAppKeyboard !== false);
+                }
+            } catch (e) {}
+            syncAutoDjBridgeConfig();
         }
 
         window.__onNativePlaybackState = function(playing) {
-            const nextPlaying = !!playing;
-            if (appState.isPlaying === nextPlaying) return;
-            appState.isPlaying = nextPlaying;
+            appState.isPlaying = !!playing;
             const iconPlay = document.getElementById('icon-play');
             if (iconPlay) {
                 iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
@@ -1496,14 +1725,17 @@
         };
 
         window.__onNativeVideoEnded = function() {
+            appState.isPlaying = false;
+            const iconPlay = document.getElementById('icon-play');
+            if (iconPlay) iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
             playNext();
         };
 
-        window.__onNativeSearchResults = function(cbId, items) {
-            const fn = nativeSearchCallbacks[cbId];
-            if (fn) {
-                delete nativeSearchCallbacks[cbId];
-                fn(Array.isArray(items) ? items : []);
+        window.__onNativeSearchResults = function(callbackId, items) {
+            const cb = nativeSearchCallbacks[callbackId];
+            if (cb) {
+                delete nativeSearchCallbacks[callbackId];
+                cb(Array.isArray(items) ? items : []);
             }
         };
 
@@ -1537,7 +1769,7 @@
                 toggleCurtain(false);
                 return true;
             }
-            const modals = ['remote-modal', 'cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
+            const modals = ['autodj-modal', 'remote-modal', 'cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
             for (const mId of modals) {
                 const el = document.getElementById(mId);
                 if (el && !el.classList.contains('hidden')) {
@@ -1556,104 +1788,165 @@
         };
 
         window.addEventListener('DOMContentLoaded', () => {
-            if (IS_NATIVE_APK) {
-                document.body.classList.add('apk-mode');
-                const nativeBadge = document.getElementById('apk-native-badge');
-                if (nativeBadge) nativeBadge.classList.remove('hidden');
-            }
-
-            loadPersistedData();
-            applyBrandUI();
-            initVirtualKeyboardEngine();
-            updateApiStatusIndicator();
-            renderCategoryContent('tendencias');
-            renderQueue();
-            updateNowPlayingUI();
-
-            const initialTrack = currentTrack();
-            if (initialTrack) {
-                const seed = getLocalSimilarFallback(initialTrack);
-                appState.similarTracks = seed;
-                renderSimilarTracksUI(seed);
-            }
-
-            if (IS_NATIVE_APK) {
-                setNativePlayerCollapsed(false);
-                syncNativeSettings();
-                if (initialTrack) {
-                    notifyNativeTrackAudioOnly(initialTrack);
-                    window.AndroidBridge.loadVideo(initialTrack.id, initialTrack.title);
+            try {
+                if (IS_NATIVE_APK) {
+                    document.body.classList.add('apk-mode');
+                    const nativeBadge = document.getElementById('apk-native-badge');
+                    if (nativeBadge) nativeBadge.classList.remove('hidden');
                 }
-            } else {
-                initYouTubeIframeAPI();
-            }
+            } catch (e) {}
+
+            try { loadPersistedData(); } catch (e) { appState.queue = [...MUSIC_CATALOG.tendencias]; }
+            try { applyBrandUI(); } catch (e) {}
+            try { syncKeyboardModeUI(); } catch (e) {}
+            try { initVirtualKeyboardEngine(); } catch (e) {}
+            try { updateApiStatusIndicator(); } catch (e) {}
+            try { renderCategoryContent('tendencias'); } catch (e) {}
+            try { renderQueue(); } catch (e) {}
+            try { updateNowPlayingUI(); } catch (e) {}
+            try { loadAutoDjConfig(); } catch (e) {}
+            try { updateAutoDjUI(); } catch (e) {}
+            try { syncNativeSettings(); } catch (e) {}
+
+            let initialTrack = null;
+            try {
+                initialTrack = currentTrack();
+                if (initialTrack) {
+                    const seed = getLocalSimilarFallback(initialTrack);
+                    appState.similarTracks = seed;
+                    renderSimilarTracksUI(seed);
+                }
+            } catch (e) {}
+
+            try {
+                if (IS_NATIVE_APK) {
+                    setNativePlayerCollapsed(false);
+                    if (initialTrack) {
+                        notifyNativeTrackAudioOnly(initialTrack);
+                        if (typeof window.AndroidBridge.loadVideo === 'function') {
+                            window.AndroidBridge.loadVideo(initialTrack.id, initialTrack.title);
+                        }
+                    }
+                } else {
+                    initYouTubeIframeAPI();
+                }
+            } catch (e) {}
 
             setTimeout(() => {
-                document.getElementById('splash-screen').classList.add('splash-hidden');
+                hideSplashScreen(false);
                 if (!IS_NATIVE_APK) {
-                    evaluateSmartVisualizerForTrack(currentTrack());
+                    try { evaluateSmartVisualizerForTrack(currentTrack()); } catch (e) {}
                 }
             }, 350);
 
             setTimeout(() => {
-                autoInitFirebaseIfConfigured();
-                if (initialTrack) loadSimilarTracks(initialTrack, false);
+                try { autoInitFirebaseIfConfigured(); } catch (e) {}
+                try { if (initialTrack) loadSimilarTracks(initialTrack, false); } catch (e) {}
+                try {
+                    if (appState.autoDj && appState.autoDj.enabled) {
+                        fillAutoDjQueue(false);
+                    } else {
+                        preloadUpcomingTrackForCrossfade();
+                    }
+                } catch (e) {}
             }, 900);
 
-            const stageEl = document.getElementById('player-stage');
-            if (stageEl) {
-                ['pointerdown', 'touchstart'].forEach(evt => {
-                    stageEl.addEventListener(evt, () => {
-                        if (currentTrackIsAudioOnly && !appState.audioOnlyMode && visualizerManualOverride !== false) {
-                            scheduleVisualizerAutoActivation(Number(appState.brand.visualizerIdleSeconds) || 8);
-                        }
-                    }, { passive: true });
-                });
-            }
-            window.addEventListener('resize', resizeVisualizerCanvas);
-
-            document.addEventListener('click', (e) => {
-                const dropdown = document.getElementById('autocomplete-dropdown');
-                const input = document.getElementById('yt-search-input');
-                const vk = document.getElementById('app-virtual-keyboard');
-                if (dropdown && !dropdown.contains(e.target) && e.target !== input && (!vk || !vk.contains(e.target))) {
-                    dropdown.classList.add('hidden');
+            try {
+                const stageEl = document.getElementById('player-stage');
+                if (stageEl) {
+                    ['pointerdown', 'touchstart'].forEach(evt => {
+                        stageEl.addEventListener(evt, () => {
+                            if (currentTrackIsAudioOnly && !appState.audioOnlyMode && visualizerManualOverride !== false) {
+                                scheduleVisualizerAutoActivation(Number(appState.brand.visualizerIdleSeconds) || 8);
+                            }
+                        }, { passive: true });
+                    });
                 }
-            });
+                window.addEventListener('resize', resizeVisualizerCanvas);
+
+                document.addEventListener('click', (e) => {
+                    const dropdown = document.getElementById('autocomplete-dropdown');
+                    const input = document.getElementById('yt-search-input');
+                    const vk = document.getElementById('app-virtual-keyboard');
+                    if (dropdown && !dropdown.contains(e.target) && e.target !== input && (!vk || !vk.contains(e.target))) {
+                        dropdown.classList.add('hidden');
+                    }
+                });
+            } catch (e) {}
         });
 
         function loadPersistedData() {
+            const defaultPlaylists = [
+                { id: 'pl_tendencias', name: '🔥 Tendencias Fiesta 2026', tracks: [...MUSIC_CATALOG.tendencias.slice(0, 5)] },
+                { id: 'pl_karaoke', name: '🎤 Noche de Karaoke', tracks: [...MUSIC_CATALOG.karaoke.slice(0, 5)] },
+                { id: 'pl_panama', name: '🇵🇦 Rumba Panamá & Plena', tracks: [...MUSIC_CATALOG.panama.slice(0, 4)] }
+            ];
+
             try {
                 const b = localStorage.getItem('keiler_pro_brand_v4');
-                if (b) appState.brand = { ...DEFAULT_BRAND, ...JSON.parse(b) };
+                if (b) {
+                    const parsedBrand = JSON.parse(b);
+                    if (parsedBrand && typeof parsedBrand === 'object') {
+                        appState.brand = { ...DEFAULT_BRAND, ...parsedBrand };
+                    }
+                }
+            } catch (e) {
+                appState.brand = { ...DEFAULT_BRAND };
+            }
+            appState.brand.color = normalizeHexColor(appState.brand.color, DEFAULT_BRAND.color);
+            if (!appState.brand.name || typeof appState.brand.name !== 'string') appState.brand.name = DEFAULT_BRAND.name;
+            if (!appState.brand.slogan || typeof appState.brand.slogan !== 'string') appState.brand.slogan = DEFAULT_BRAND.slogan;
 
+            try {
                 const q = localStorage.getItem('keiler_pro_queue_v5');
                 if (q) {
                     const parsed = JSON.parse(q);
-                    appState.queue = parsed.length > 0 ? parsed : [...MUSIC_CATALOG.tendencias];
+                    const validQueue = Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string' && item.id.trim()) : [];
+                    appState.queue = validQueue.length > 0 ? validQueue : [...MUSIC_CATALOG.tendencias];
                 } else {
                     appState.queue = [...MUSIC_CATALOG.tendencias];
                 }
-
-                const pl = localStorage.getItem('keiler_pro_lists_v5');
-                if (pl) {
-                    appState.savedPlaylists = JSON.parse(pl);
-                } else {
-                    appState.savedPlaylists = [
-                        { id: 'pl_tendencias', name: '🔥 Tendencias Fiesta 2026', tracks: [...MUSIC_CATALOG.tendencias.slice(0, 5)] },
-                        { id: 'pl_karaoke', name: '🎤 Noche de Karaoke', tracks: [...MUSIC_CATALOG.karaoke.slice(0, 5)] },
-                        { id: 'pl_panama', name: '🇵🇦 Rumba Panamá & Plena', tracks: [...MUSIC_CATALOG.panama.slice(0, 4)] }
-                    ];
-                }
-
-                const hist = localStorage.getItem('keiler_pro_history_v1');
-                if (hist) appState.history = JSON.parse(hist) || [];
-
-                const fb = localStorage.getItem('keiler_pro_firebase_v1');
-                if (fb) cloudConfig = JSON.parse(fb);
             } catch (e) {
                 appState.queue = [...MUSIC_CATALOG.tendencias];
             }
+
+            try {
+                const pl = localStorage.getItem('keiler_pro_lists_v5');
+                if (pl) {
+                    const parsedPl = JSON.parse(pl);
+                    appState.savedPlaylists = Array.isArray(parsedPl) ? parsedPl : defaultPlaylists;
+                } else {
+                    appState.savedPlaylists = defaultPlaylists;
+                }
+            } catch (e) {
+                appState.savedPlaylists = defaultPlaylists;
+            }
+
+            try {
+                const hist = localStorage.getItem('keiler_pro_history_v1');
+                if (hist) {
+                    const parsedHist = JSON.parse(hist);
+                    appState.history = Array.isArray(parsedHist) ? parsedHist : [];
+                }
+            } catch (e) {
+                appState.history = [];
+            }
+
+            try {
+                const fb = localStorage.getItem('keiler_pro_firebase_v1');
+                if (fb) {
+                    const parsedFb = JSON.parse(fb);
+                    cloudConfig = (parsedFb && typeof parsedFb === 'object') ? parsedFb : null;
+                }
+            } catch (e) {
+                cloudConfig = null;
+            }
+
+            if (!Array.isArray(appState.queue) || appState.queue.length === 0) {
+                appState.queue = [...MUSIC_CATALOG.tendencias];
+            }
+            appState.currentIndex = 0;
+
             updateSavedListsBadge();
             updateHistoryBadge();
         }
@@ -1755,7 +2048,7 @@
 
         function notifyNativeTrackAudioOnly(track) {
             currentTrackIsAudioOnly = isAudioOnlyTrack(track);
-            if (IS_NATIVE_APK && window.AndroidBridge.setTrackAudioOnly) {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.setTrackAudioOnly === 'function') {
                 window.AndroidBridge.setTrackAudioOnly(
                     currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false,
                     track ? track.title : '',
@@ -1804,7 +2097,7 @@
             appState.visualizerStyle = (appState.visualizerStyle + 1) % VISUALIZER_STYLES.length;
             const label = document.getElementById('visualizer-style-label');
             if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
-            if (IS_NATIVE_APK && window.AndroidBridge.setVisualizerStyle) {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.setVisualizerStyle === 'function') {
                 window.AndroidBridge.setVisualizerStyle(appState.visualizerStyle);
             }
             showSingleToast(`Animación: ${VISUALIZER_STYLES[appState.visualizerStyle]}`, 'info');
@@ -1970,7 +2263,7 @@
         async function fetchYouTubeTracks(rawQuery, limit = 12) {
             let results = [];
 
-            if (IS_NATIVE_APK && window.AndroidBridge.searchYouTube) {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.searchYouTube === 'function') {
                 results = await searchNativeYouTube(rawQuery);
             }
 
@@ -2878,11 +3171,14 @@
             if (!track) return;
             hideEmbedBlockedOverlay();
             addTrackToHistory(track);
+            registerAutoDjPlayedId(track.id);
             evaluateSmartVisualizerForTrack(track);
 
             if (IS_NATIVE_APK) {
                 setNativePlayerCollapsed(false);
-                window.AndroidBridge.loadVideo(track.id, track.title);
+                if (window.AndroidBridge && typeof window.AndroidBridge.loadVideo === 'function') {
+                    window.AndroidBridge.loadVideo(track.id, track.title);
+                }
             } else if (usingDirectFallback) {
                 const iframe = document.getElementById('yt-player-frame');
                 if (iframe) iframe.src = buildEmbedUrl(track.id, false);
@@ -2898,6 +3194,11 @@
             updateNowPlayingUI();
             renderQueue();
             scheduleRemoteStatePublish();
+
+            if (appState.autoDj && appState.autoDj.enabled) {
+                fillAutoDjQueue(false);
+            }
+            preloadUpcomingTrackForCrossfade();
 
             setTimeout(() => loadSimilarTracks(track, false), 450);
         }
@@ -2938,7 +3239,9 @@
         function togglePlay() {
             if (IS_NATIVE_APK) {
                 setNativePlayerCollapsed(false);
-                window.AndroidBridge.togglePlay();
+                if (typeof window.AndroidBridge.togglePlay === 'function') {
+                    window.AndroidBridge.togglePlay();
+                }
                 return;
             }
             if (!playerReady || !player) return;
@@ -2956,7 +3259,7 @@
                 showSingleToast('Activa "Permitir expandir video" en Marca & Ajustes', 'warn');
                 return;
             }
-            if (IS_NATIVE_APK && window.AndroidBridge.toggleFullscreen) {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.toggleFullscreen === 'function') {
                 window.AndroidBridge.toggleFullscreen();
             }
         }
@@ -3181,6 +3484,10 @@
 
         function searchNativeYouTube(query) {
             return new Promise((resolve) => {
+                if (!IS_NATIVE_APK || typeof window.AndroidBridge.searchYouTube !== 'function') {
+                    resolve([]);
+                    return;
+                }
                 const cbId = 'ns_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
                 const timer = setTimeout(() => {
                     delete nativeSearchCallbacks[cbId];
@@ -3336,6 +3643,7 @@
             saveQueue();
             renderQueue();
             updateNowPlayingUI();
+            preloadUpcomingTrackForCrossfade();
             showSingleToast(`Añadida a la cola: ${track.title}`, 'info');
         }
 
@@ -3513,28 +3821,30 @@
                 : (MUSIC_CATALOG[appState.activeCategory] || []);
             if (tracks.length === 0) return;
             appState.queue = [...tracks];
-        function getNativeInputModeFor(el) {
-            if (!el) return 'text';
-            const orig = (el.dataset.origInputmode || '').toLowerCase();
-            if (el.id === 'unlock-pin-input' || el.id === 'cfg-kiosk-pin' || orig === 'numeric') {
-                return 'numeric';
-            }
-            return orig || 'text';
+            saveQueue();
+            playIndex(0);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showSingleToast(`Categoría cargada (${tracks.length} canciones)`, 'success');
         }
 
-        function applyInputModeToElement(el, useApp) {
-            if (!isTextEditableElement(el)) return;
-            if (el.dataset.origInputmode === undefined) {
-                const rawAttr = (el.getAttribute('inputmode') || '').trim().toLowerCase();
-                el.dataset.origInputmode = (rawAttr && rawAttr !== 'none') ? rawAttr : '';
+        function loadSavedPlaylist(idx, playNow) {
+            const pl = appState.savedPlaylists[idx];
+            if (!pl || !Array.isArray(pl.tracks) || pl.tracks.length === 0) {
+                showSingleToast('Esta lista está vacía', 'warn');
+                return;
             }
-            if (useApp) {
-                el.setAttribute('inputmode', 'none');
-                try { el.inputMode = 'none'; } catch (e) {}
+            if (playNow) {
+                appState.queue = [...pl.tracks];
+                saveQueue();
+                playIndex(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                showSingleToast(`Lista "${pl.name}" cargada (${pl.tracks.length} canciones)`, 'success');
             } else {
-                const nativeMode = getNativeInputModeFor(el);
-                el.setAttribute('inputmode', nativeMode);
-                try { el.inputMode = nativeMode; } catch (e) {}
+                appState.queue = [...appState.queue, ...pl.tracks];
+                saveQueue();
+                renderQueue();
+                updateNowPlayingUI();
+                showSingleToast(`${pl.tracks.length} canciones añadidas a la cola`, 'info');
             }
         }
 
@@ -3646,6 +3956,24 @@
             saveQueue();
             renderQueue();
             updateNowPlayingUI();
+            preloadUpcomingTrackForCrossfade();
+        }
+
+        function removeQueueItem(idx, e) {
+            e.stopPropagation();
+            if (appState.queue.length <= 1) {
+                showSingleToast('Debe quedar al menos 1 canción en la cola', 'warn');
+                return;
+            }
+            appState.queue.splice(idx, 1);
+            if (appState.currentIndex >= appState.queue.length) appState.currentIndex = 0;
+            if (appState.resumeQueueIndex !== null && appState.resumeQueueIndex >= appState.queue.length) {
+                appState.resumeQueueIndex = 0;
+            }
+            saveQueue();
+            renderQueue();
+            updateNowPlayingUI();
+            preloadUpcomingTrackForCrossfade();
         }
 
         function removeQueueItem(idx, e) {
@@ -3866,7 +4194,7 @@
             visualizerManualOverride = nextState;
             clearTimeout(visualizerAutoTimer);
 
-            if (IS_NATIVE_APK && window.AndroidBridge.setDjMode) {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.setDjMode === 'function') {
                 appState.audioOnlyMode = nextState;
                 window.AndroidBridge.setDjMode(nextState);
                 updateVisualizerButtonUI();
@@ -3996,7 +4324,10 @@
         }
 
         function applyBrandUI() {
-            const { name, slogan, color } = appState.brand;
+            const name = appState.brand.name || DEFAULT_BRAND.name;
+            const slogan = appState.brand.slogan || DEFAULT_BRAND.slogan;
+            const color = normalizeHexColor(appState.brand.color, DEFAULT_BRAND.color);
+            appState.brand.color = color;
             const hex = color.replace('#', '');
             const r = parseInt(hex.substring(0, 2), 16) || 0;
             const g = parseInt(hex.substring(2, 4), 16) || 240;
@@ -4115,23 +4446,28 @@
             return false;
         }
 
+        function getNativeInputModeFor(el) {
+            if (!el) return 'text';
+            const orig = (el.dataset.origInputmode || '').toLowerCase();
+            if (el.id === 'unlock-pin-input' || el.id === 'cfg-kiosk-pin' || orig === 'numeric') {
+                return 'numeric';
+            }
+            return orig || 'text';
+        }
+
         function applyInputModeToElement(el, useApp) {
             if (!isTextEditableElement(el)) return;
             if (el.dataset.origInputmode === undefined) {
-                el.dataset.origInputmode = el.getAttribute('inputmode') || '';
+                const rawAttr = (el.getAttribute('inputmode') || '').trim().toLowerCase();
+                el.dataset.origInputmode = (rawAttr && rawAttr !== 'none') ? rawAttr : '';
             }
             if (useApp) {
                 el.setAttribute('inputmode', 'none');
                 try { el.inputMode = 'none'; } catch (e) {}
             } else {
-                const orig = el.dataset.origInputmode || '';
-                if (orig) {
-                    el.setAttribute('inputmode', orig);
-                    try { el.inputMode = orig; } catch (e) {}
-                } else {
-                    el.removeAttribute('inputmode');
-                    try { el.inputMode = ''; } catch (e) {}
-                }
+                const nativeMode = getNativeInputModeFor(el);
+                el.setAttribute('inputmode', nativeMode);
+                try { el.inputMode = nativeMode; } catch (e) {}
             }
         }
 
@@ -4741,19 +5077,10 @@
                 applyInputModeToAllFields();
                 hideVirtualKeyboard();
             }
-            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge && typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
                 window.AndroidBridge.setUseAppKeyboard(useApp);
             }
             showSingleToast(useApp ? '⌨️ Teclado Integrado activado' : '📱 Teclado Nativo de la pantalla activado', 'info');
-        }
-        }
-
-        function toggleAppKeyboardMode() {
-            appState.brand.useAppKeyboard = !(appState.brand.useAppKeyboard !== false);
-            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
-            syncKeyboardModeUI();
-            if (!appState.brand.useAppKeyboard) hideVirtualKeyboard();
-            showSingleToast(appState.brand.useAppKeyboard ? '⌨️ Teclado Integrado activado' : '📱 Teclado Nativo de la pantalla activado', 'info');
         }
 
         function toggleVirtualKeyboardCompact() {
@@ -4899,6 +5226,621 @@
             syncKeyboardModeUI();
             applyVirtualKeyboardBounds();
             showSingleToast('Posición y tamaño del teclado restablecidos', 'info');
+        }
+
+        // =====================================================================
+        // INTERFAZ Y ESTADO BASE: AUTO-DJ PRO MULTI-GÉNERO
+        // =====================================================================
+        // MOTOR COMPLETO: AUTO-DJ PRO MULTI-GÉNERO & CROSSFADE NATIVO
+        // =====================================================================
+        const AUTODJ_STORAGE_KEY = 'keiler_pro_autodj_v1';
+        const AUTODJ_GENRE_LABELS = {
+            merengue: '💃 Merengue',
+            salsa: '🎺 Salsa',
+            reggae_plena: '🇵🇦 Reggae / Plena',
+            reggaeton: '🔥 Reggaetón',
+            tipico: '🪗 Típico Panameño',
+            bachata: '🌹 Bachata',
+            electronica: '⚡ Electrónica / Guaracha',
+            retro: '🎸 Rock / Pop Retro',
+            lounge: '🥂 Lounge / Cóctel',
+            karaoke: '🎤 Karaoke Party'
+        };
+
+        // Consultas enfocadas en canciones individuales para los 10 géneros del modal
+        const AUTODJ_GENRE_QUERIES = {
+            merengue: [
+                'merengue clasico video oficial',
+                'elvis crespo olga tanon juan luis guerra video oficial',
+                'eddy herrera sergio vargas toño rosario video oficial',
+                'merengue bailable exitos cancion oficial'
+            ],
+            salsa: [
+                'salsa romantica video oficial',
+                'marc anthony gilberto santa rosa victor manuelle video oficial',
+                'willie colon hector lavoe ruben blades video oficial',
+                'salsa bailable clasicos cancion oficial'
+            ],
+            reggae_plena: [
+                'plena panama video oficial boza sech',
+                'reggae en espanol panama clasicos video oficial',
+                'kafu banton el roockie japanese video oficial',
+                'plena nueva panama estreno video oficial'
+            ],
+            reggaeton: [
+                'reggaeton fiesta video oficial bad bunny karol g',
+                'daddy yankee don omar wisin y yandel video oficial',
+                'feid rauw alejandro myke towers video oficial',
+                'reggaeton bailable exitos video oficial'
+            ],
+            tipico: [
+                'samy y sandra sandoval video oficial',
+                'ulpiano vergara alfredo escudero tipico panama',
+                'nenito vargas osvaldo ayala musica tipica panama',
+                'jonathan chavez alejandro torres tipico panama video oficial'
+            ],
+            bachata: [
+                'romeo santos aventura bachata video oficial',
+                'prince royce frank reyes bachata video oficial',
+                'anthony santos zacarias ferreira bachata video oficial',
+                'bachata bailable exitos video oficial'
+            ],
+            electronica: [
+                'guaracha electronica fiesta video oficial',
+                'latin tech house club song official video',
+                'tiesto david guetta calvin harris official video',
+                'electronica bailable discoteca video oficial'
+            ],
+            retro: [
+                'rock en espanol 80s 90s video oficial',
+                'pop retro 80s 90s fiesta official video',
+                'soda stereo hombres g enanitos verdes video oficial',
+                'disco clasicos 80s 90s official music video'
+            ],
+            lounge: [
+                'deep house lounge chillout track official audio',
+                'bossa nova jazz cafe song official',
+                'chill acoustic pop lounge cover song',
+                'nu disco sunset cocktail track official'
+            ],
+            karaoke: [
+                'exitos latinos karaoke con letra',
+                'salsa merengue karaoke con letra',
+                'baladas plancha en espanol karaoke con letra',
+                'reggaeton pop latino karaoke con letra'
+            ]
+        };
+
+        const AUTODJ_BLOCKED_KEYWORDS = [
+            '1 hora',
+            '2 horas',
+            'megamix',
+            'mix completo',
+            'full album'
+        ];
+
+        let tempAutoDjGenres = ['merengue'];
+        const autoDjGenrePool = {};
+        const autoDjQueryCursor = {};
+        let autoDjFillInProgress = false;
+        let autoDjPendingRefill = false;
+        let autoDjPendingReplaceFuture = false;
+
+        function getDefaultAutoDjState() {
+            return {
+                enabled: false,
+                genres: ['merengue'],
+                mixMode: 'alternate',
+                blockSize: 3,
+                crossfadeSec: 8,
+                trimOutro: true,
+                genreCursor: 0,
+                blockCount: 0,
+                playedIds: []
+            };
+        }
+
+        function loadAutoDjConfig() {
+            try {
+                const raw = localStorage.getItem(AUTODJ_STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    const validGenres = Array.isArray(parsed.genres)
+                        ? parsed.genres.filter(g => Object.prototype.hasOwnProperty.call(AUTODJ_GENRE_LABELS, g))
+                        : [];
+                    const rawMode = parsed.mixMode || parsed.mode;
+                    const rawCrossfade = Number(parsed.crossfadeSec !== undefined ? parsed.crossfadeSec : parsed.crossfadeSeconds);
+                    const rawBlockSize = Number(parsed.blockSize);
+                    const rawPlayed = Array.isArray(parsed.playedIds)
+                        ? parsed.playedIds.filter(id => typeof id === 'string' && id.trim()).slice(-150)
+                        : [];
+
+                    appState.autoDj = {
+                        enabled: !!parsed.enabled,
+                        genres: validGenres.length > 0 ? validGenres : ['merengue'],
+                        mixMode: rawMode === 'blocks' ? 'blocks' : 'alternate',
+                        blockSize: (Number.isFinite(rawBlockSize) && rawBlockSize >= 1 && rawBlockSize <= 10) ? Math.round(rawBlockSize) : 3,
+                        crossfadeSec: [4, 6, 8, 10].includes(rawCrossfade) ? rawCrossfade : 8,
+                        trimOutro: parsed.trimOutro !== false,
+                        genreCursor: Number.isFinite(Number(parsed.genreCursor)) ? Math.max(0, Math.floor(Number(parsed.genreCursor))) : 0,
+                        blockCount: Number.isFinite(Number(parsed.blockCount)) ? Math.max(0, Math.floor(Number(parsed.blockCount))) : 0,
+                        playedIds: rawPlayed
+                    };
+                }
+            } catch (e) {
+                appState.autoDj = getDefaultAutoDjState();
+            }
+        }
+
+        function persistAutoDjConfig() {
+            try {
+                if (!appState.autoDj || typeof appState.autoDj !== 'object') {
+                    appState.autoDj = getDefaultAutoDjState();
+                }
+                if (Array.isArray(appState.autoDj.playedIds) && appState.autoDj.playedIds.length > 150) {
+                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-150);
+                }
+                localStorage.setItem(AUTODJ_STORAGE_KEY, JSON.stringify(appState.autoDj));
+            } catch (e) {}
+        }
+
+        function registerAutoDjPlayedId(videoId) {
+            if (!videoId || typeof videoId !== 'string') return;
+            if (!appState.autoDj) appState.autoDj = getDefaultAutoDjState();
+            if (!Array.isArray(appState.autoDj.playedIds)) appState.autoDj.playedIds = [];
+            if (!appState.autoDj.playedIds.includes(videoId)) {
+                appState.autoDj.playedIds.push(videoId);
+                if (appState.autoDj.playedIds.length > 150) {
+                    appState.autoDj.playedIds = appState.autoDj.playedIds.slice(-150);
+                }
+                persistAutoDjConfig();
+            }
+        }
+
+        // Filtra pistas individuales descartando mixes largos o álbumes completos
+        function isSingleTrackCandidateForAutoDj(track, genreKey = null) {
+            if (!track || !track.id || typeof track.id !== 'string') return false;
+            const normalizedTitle = String(track.title || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            for (const word of AUTODJ_BLOCKED_KEYWORDS) {
+                if (normalizedTitle.includes(word)) return false;
+            }
+
+            if (track.duration && typeof track.duration === 'string') {
+                const parts = track.duration.split(':').map(Number);
+                if (parts.length === 3 && parts[0] >= 1) return false;
+                if (parts.length === 2 && parts[0] >= 15) return false;
+            }
+
+            if (genreKey === 'karaoke' && !isKaraokeTitle(track.title)) {
+                return false;
+            }
+            return true;
+        }
+
+        function filterAutoDjSingleTracks(tracks, genreKey = null) {
+            if (!Array.isArray(tracks)) return [];
+            const filtered = tracks.filter(t => isSingleTrackCandidateForAutoDj(t, genreKey));
+            if (filtered.length > 0) return filtered;
+            if (genreKey === 'karaoke') {
+                return tracks.filter(t => isSingleTrackCandidateForAutoDj(t, null));
+            }
+            return [];
+        }
+
+        function getAutoDjFutureTrackCount() {
+            if (appState.adHocTrack) {
+                const startIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length)
+                    ? appState.resumeQueueIndex
+                    : 0;
+                return Math.max(0, appState.queue.length - startIdx);
+            }
+            if (appState.queue.length === 0) return 0;
+            return Math.max(0, (appState.queue.length - 1) - appState.currentIndex);
+        }
+
+        function pickNextAutoDjGenre() {
+            const cfg = appState.autoDj;
+            const genres = Array.isArray(cfg.genres) && cfg.genres.length > 0 ? cfg.genres : ['merengue'];
+            const cursor = (Number(cfg.genreCursor) || 0) % genres.length;
+            const selectedGenre = genres[cursor];
+
+            if (cfg.mixMode === 'blocks') {
+                const blockSize = Math.max(1, Number(cfg.blockSize) || 3);
+                cfg.blockCount = (Number(cfg.blockCount) || 0) + 1;
+                if (cfg.blockCount >= blockSize) {
+                    cfg.blockCount = 0;
+                    cfg.genreCursor = (cursor + 1) % genres.length;
+                } else {
+                    cfg.genreCursor = cursor;
+                }
+            } else {
+                cfg.blockCount = 0;
+                cfg.genreCursor = (cursor + 1) % genres.length;
+            }
+
+            return selectedGenre;
+        }
+
+        function shuffleArrayShallow(list) {
+            const copy = [...list];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = copy[i];
+                copy[i] = copy[j];
+                copy[j] = tmp;
+            }
+            return copy;
+        }
+
+        async function fetchCandidateForAutoDjGenre(genreKey, excludedIds) {
+            if (!Array.isArray(autoDjGenrePool[genreKey])) {
+                autoDjGenrePool[genreKey] = [];
+            }
+
+            // 1) Intentar tomar primero del pool en caché para este género
+            while (autoDjGenrePool[genreKey].length > 0) {
+                const cand = autoDjGenrePool[genreKey].shift();
+                if (cand && cand.id && !excludedIds.has(cand.id) && isSingleTrackCandidateForAutoDj(cand, genreKey)) {
+                    return cand;
+                }
+            }
+
+            // 2) Consultar YouTube rotando las búsquedas individuales del género
+            const queries = AUTODJ_GENRE_QUERIES[genreKey] || [`${genreKey} video oficial`];
+            const startQ = (autoDjQueryCursor[genreKey] || 0) % queries.length;
+
+            for (let attempt = 0; attempt < Math.min(2, queries.length); attempt++) {
+                const qIdx = (startQ + attempt) % queries.length;
+                autoDjQueryCursor[genreKey] = (qIdx + 1) % queries.length;
+                const query = queries[qIdx];
+
+                try {
+                    const raw = await fetchYouTubeTracks(query, 12);
+                    const singles = shuffleArrayShallow(filterAutoDjSingleTracks(raw, genreKey))
+                        .filter(t => t && t.id && !excludedIds.has(t.id));
+
+                    if (singles.length > 0) {
+                        const chosen = singles.shift();
+                        autoDjGenrePool[genreKey] = singles;
+                        return chosen;
+                    }
+                } catch (e) {}
+            }
+
+            // 3) Respaldo local en caso de falla de red
+            const localFallbackPool = genreKey === 'karaoke'
+                ? [...MUSIC_CATALOG.karaoke]
+                : [...MUSIC_CATALOG.tendencias, ...Object.values(MUSIC_CATALOG).flat()];
+
+            const localFiltered = shuffleArrayShallow(filterAutoDjSingleTracks(localFallbackPool, genreKey));
+            const strictLocal = localFiltered.find(t => t && t.id && !excludedIds.has(t.id));
+            if (strictLocal) return strictLocal;
+
+            const queueIds = new Set(appState.queue.map(q => q && q.id).filter(Boolean));
+            return localFiltered.find(t => t && t.id && !queueIds.has(t.id)) || null;
+        }
+
+        async function fillAutoDjQueue(replaceFuture = false) {
+            if (!appState.autoDj || !appState.autoDj.enabled) return;
+
+            if (autoDjFillInProgress) {
+                autoDjPendingRefill = true;
+                autoDjPendingReplaceFuture = autoDjPendingReplaceFuture || replaceFuture;
+                return;
+            }
+
+            autoDjFillInProgress = true;
+            try {
+                // Si se cambiaron los géneros estando activo, reemplaza solo las pistas futuras sin cortar la actual
+                if (replaceFuture) {
+                    if (appState.adHocTrack) {
+                        const cutIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex >= 0)
+                            ? Math.min(appState.resumeQueueIndex, appState.queue.length)
+                            : 0;
+                        appState.queue = appState.queue.slice(0, cutIdx);
+                    } else if (appState.queue.length > 0) {
+                        appState.queue = appState.queue.slice(0, appState.currentIndex + 1);
+                    }
+                }
+
+                const MIN_FUTURE_TRACKS = 4;
+                const currentFuture = getAutoDjFutureTrackCount();
+                const needed = Math.max(0, MIN_FUTURE_TRACKS - currentFuture);
+
+                if (needed === 0) {
+                    preloadUpcomingTrackForCrossfade();
+                    return;
+                }
+
+                const excludedIds = new Set();
+                appState.queue.forEach(t => { if (t && t.id) excludedIds.add(t.id); });
+                if (appState.adHocTrack && appState.adHocTrack.id) excludedIds.add(appState.adHocTrack.id);
+                appState.history.forEach(h => { if (h && h.id) excludedIds.add(h.id); });
+                (appState.autoDj.playedIds || []).forEach(id => { if (id) excludedIds.add(id); });
+
+                let addedCount = 0;
+                for (let i = 0; i < needed; i++) {
+                    if (!appState.autoDj.enabled) break;
+                    const genreKey = pickNextAutoDjGenre();
+                    const candidate = await fetchCandidateForAutoDjGenre(genreKey, excludedIds);
+                    if (candidate && candidate.id) {
+                        const label = AUTODJ_GENRE_LABELS[genreKey] || genreKey;
+                        const entry = {
+                            id: candidate.id,
+                            title: candidate.title || 'Pista Auto-DJ',
+                            channel: candidate.channel || 'YouTube',
+                            duration: candidate.duration || '',
+                            category: `🎧 Auto-DJ • ${label}`
+                        };
+                        appState.queue.push(entry);
+                        excludedIds.add(entry.id);
+                        addedCount++;
+                    }
+                }
+
+                persistAutoDjConfig();
+                if (addedCount > 0 || replaceFuture) {
+                    saveQueue();
+                    renderQueue();
+                    updateNowPlayingUI();
+                }
+                preloadUpcomingTrackForCrossfade();
+            } catch (e) {
+            } finally {
+                autoDjFillInProgress = false;
+                if (autoDjPendingRefill) {
+                    const nextReplace = autoDjPendingReplaceFuture;
+                    autoDjPendingRefill = false;
+                    autoDjPendingReplaceFuture = false;
+                    fillAutoDjQueue(nextReplace);
+                }
+            }
+        }
+
+        function syncAutoDjBridgeConfig() {
+            const cfg = appState.autoDj || getDefaultAutoDjState();
+            if (window.AndroidBridge && typeof window.AndroidBridge.setAutoDjConfig === 'function') {
+                try {
+                    window.AndroidBridge.setAutoDjConfig(
+                        !!cfg.enabled,
+                        Number(cfg.crossfadeSec) || 8,
+                        cfg.trimOutro !== false
+                    );
+                } catch (e) {}
+            }
+        }
+
+        function preloadUpcomingTrackForCrossfade() {
+            const next = getNextQueueTrack();
+            if (!next || !next.id) return;
+            if (window.AndroidBridge && typeof window.AndroidBridge.preloadNextVideo === 'function') {
+                try {
+                    window.AndroidBridge.preloadNextVideo(next.id, next.title || '');
+                } catch (e) {}
+            }
+        }
+
+        window.__onNativeCrossfadeCompleted = function(videoId) {
+            try {
+                let targetIdx = -1;
+                if (videoId) {
+                    const startSearch = appState.adHocTrack
+                        ? ((appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length) ? appState.resumeQueueIndex : 0)
+                        : (appState.currentIndex + 1);
+
+                    for (let i = startSearch; i < appState.queue.length; i++) {
+                        if (appState.queue[i] && appState.queue[i].id === videoId) {
+                            targetIdx = i;
+                            break;
+                        }
+                    }
+                    if (targetIdx === -1) {
+                        targetIdx = appState.queue.findIndex(t => t && t.id === videoId);
+                    }
+                }
+
+                if (targetIdx !== -1) {
+                    appState.adHocTrack = null;
+                    appState.resumeQueueIndex = null;
+                    appState.currentIndex = targetIdx;
+                } else if (appState.adHocTrack) {
+                    const resumeIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length)
+                        ? appState.resumeQueueIndex
+                        : 0;
+                    appState.adHocTrack = null;
+                    appState.resumeQueueIndex = null;
+                    if (appState.queue.length > 0) appState.currentIndex = resumeIdx;
+                } else if (appState.queue.length > 0) {
+                    appState.currentIndex = (appState.currentIndex + 1) % appState.queue.length;
+                }
+
+                const track = currentTrack();
+                if (track) {
+                    registerAutoDjPlayedId(track.id);
+                    addTrackToHistory(track);
+                    evaluateSmartVisualizerForTrack(track);
+                    setTimeout(() => loadSimilarTracks(track, false), 450);
+                }
+
+                appState.isPlaying = true;
+                const iconPlay = document.getElementById('icon-play');
+                if (iconPlay) iconPlay.className = 'fa-solid fa-pause text-xs';
+
+                updateNowPlayingUI();
+                renderQueue();
+                scheduleRemoteStatePublish();
+
+                if (appState.autoDj && appState.autoDj.enabled) {
+                    fillAutoDjQueue(false);
+                }
+                preloadUpcomingTrackForCrossfade();
+            } catch (e) {}
+        };
+
+        function openAutoDjModal() {
+            setNativePlayerCollapsed(true);
+            const cfg = appState.autoDj || getDefaultAutoDjState();
+            tempAutoDjGenres = Array.isArray(cfg.genres) && cfg.genres.length > 0
+                ? [...cfg.genres]
+                : ['merengue'];
+
+            const enabledEl = document.getElementById('cfg-autodj-enabled');
+            const modeEl = document.getElementById('cfg-autodj-mode');
+            const crossfadeEl = document.getElementById('cfg-autodj-crossfade');
+            const trimEl = document.getElementById('cfg-autodj-trim-outro');
+
+            if (enabledEl) enabledEl.checked = !!cfg.enabled;
+            if (modeEl) modeEl.value = cfg.mixMode === 'blocks' ? 'blocks' : 'alternate';
+            if (crossfadeEl) crossfadeEl.value = String(cfg.crossfadeSec || 8);
+            if (trimEl) trimEl.checked = cfg.trimOutro !== false;
+
+            renderAutoDjGenreChips();
+
+            const modal = document.getElementById('autodj-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeAutoDjModal() {
+            const modal = document.getElementById('autodj-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            setNativePlayerCollapsed(false);
+        }
+
+        function toggleAutoDjGenre(genreKey) {
+            if (!Object.prototype.hasOwnProperty.call(AUTODJ_GENRE_LABELS, genreKey)) return;
+            const idx = tempAutoDjGenres.indexOf(genreKey);
+            if (idx >= 0) {
+                tempAutoDjGenres.splice(idx, 1);
+            } else {
+                tempAutoDjGenres.push(genreKey);
+            }
+            renderAutoDjGenreChips();
+        }
+
+        function renderAutoDjGenreChips() {
+            const grid = document.getElementById('autodj-genre-grid');
+            if (grid) {
+                grid.querySelectorAll('.autodj-genre-chip').forEach(btn => {
+                    const key = btn.dataset.genre;
+                    btn.classList.toggle('selected', tempAutoDjGenres.includes(key));
+                });
+            }
+            const countEl = document.getElementById('autodj-selected-count');
+            if (countEl) {
+                const n = tempAutoDjGenres.length;
+                countEl.textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`;
+            }
+        }
+
+        function updateAutoDjUI() {
+            const cfg = appState.autoDj || getDefaultAutoDjState();
+            const active = !!cfg.enabled;
+            const headerBtn = document.getElementById('btn-autodj-header');
+            const statusDot = document.getElementById('autodj-status-dot');
+            const banner = document.getElementById('autodj-active-banner');
+            const genresEl = document.getElementById('autodj-banner-genres');
+            const crossfadeEl = document.getElementById('autodj-banner-crossfade');
+            const modeEl = document.getElementById('autodj-banner-mode');
+
+            if (headerBtn) {
+                headerBtn.classList.toggle('autodj-active-btn', active);
+            }
+            if (statusDot) {
+                statusDot.className = active
+                    ? 'w-2 h-2 rounded-full bg-emerald-400 animate-ping'
+                    : 'w-2 h-2 rounded-full bg-zinc-500';
+            }
+            if (banner) {
+                banner.classList.toggle('hidden', !active);
+            }
+            if (genresEl) {
+                const names = (cfg.genres || []).map(k => AUTODJ_GENRE_LABELS[k] || k);
+                genresEl.textContent = names.length > 0 ? names.join(' • ') : 'Sin géneros seleccionados';
+            }
+            if (crossfadeEl) {
+                crossfadeEl.textContent = `Crossfade ${cfg.crossfadeSec || 8}s`;
+            }
+            if (modeEl) {
+                modeEl.textContent = cfg.mixMode === 'blocks' ? `Tandas de ${cfg.blockSize || 3} seguidas` : 'Alternar 1 a 1';
+            }
+        }
+
+        async function saveAndStartAutoDj() {
+            if (tempAutoDjGenres.length === 0) {
+                showSingleToast('Selecciona al menos 1 género para el Auto-DJ Pro', 'warn');
+                return;
+            }
+
+            const prevGenresKey = (appState.autoDj.genres || []).join(',');
+            const nextGenresKey = tempAutoDjGenres.join(',');
+            const genresChanged = prevGenresKey !== nextGenresKey;
+            const wasEnabled = !!appState.autoDj.enabled;
+
+            const modeEl = document.getElementById('cfg-autodj-mode');
+            const crossfadeEl = document.getElementById('cfg-autodj-crossfade');
+            const trimEl = document.getElementById('cfg-autodj-trim-outro');
+            const enabledEl = document.getElementById('cfg-autodj-enabled');
+
+            if (enabledEl) enabledEl.checked = true;
+
+            appState.autoDj = {
+                ...appState.autoDj,
+                enabled: true,
+                genres: [...tempAutoDjGenres],
+                mixMode: modeEl && modeEl.value === 'blocks' ? 'blocks' : 'alternate',
+                blockSize: 3,
+                crossfadeSec: crossfadeEl ? (Number(crossfadeEl.value) || 8) : 8,
+                trimOutro: trimEl ? !!trimEl.checked : true,
+                genreCursor: genresChanged ? 0 : (appState.autoDj.genreCursor || 0),
+                blockCount: genresChanged ? 0 : (appState.autoDj.blockCount || 0),
+                playedIds: Array.isArray(appState.autoDj.playedIds) ? appState.autoDj.playedIds : []
+            };
+
+            persistAutoDjConfig();
+            updateAutoDjUI();
+            syncAutoDjBridgeConfig();
+            closeAutoDjModal();
+
+            showSingleToast(
+                `🎧 Auto-DJ Pro activo (${appState.autoDj.genres.length} ${appState.autoDj.genres.length === 1 ? 'género' : 'géneros'} • Crossfade ${appState.autoDj.crossfadeSec}s)`,
+                'success'
+            );
+
+            // Reemplaza las pistas futuras manteniendo intacta la que suena actualmente
+            await fillAutoDjQueue(genresChanged || !wasEnabled || true);
+            preloadUpcomingTrackForCrossfade();
+        }
+
+        function disableAutoDjQuick() {
+            appState.autoDj.enabled = false;
+            persistAutoDjConfig();
+            updateAutoDjUI();
+            syncAutoDjBridgeConfig();
+            showSingleToast('Auto-DJ Pro apagado', 'info');
+        }
+
+        function triggerAutoDjMixNow() {
+            preloadUpcomingTrackForCrossfade();
+            if (window.AndroidBridge && typeof window.AndroidBridge.triggerCrossfadeNow === 'function') {
+                try {
+                    showSingleToast(`⚡ Mezclando ahora (${appState.autoDj.crossfadeSec || 8}s)...`, 'info');
+                    window.AndroidBridge.triggerCrossfadeNow();
+                    return;
+                } catch (e) {}
+            }
+            showSingleToast('⚡ Pasando a la siguiente pista...', 'info');
+            playNext();
         }
     </script>
 </body>
