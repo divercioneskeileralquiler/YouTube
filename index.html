@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -789,7 +788,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="triggerAutoDjMixNow()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 flex items-center gap-1 transition brand-shadow-sm">
+                        <button id="btn-autodj-mix-now" type="button" onclick="triggerAutoDjMixNow()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 flex items-center gap-1 transition brand-shadow-sm">
                             <span>⚡ Mezclar ya</span>
                         </button>
                         <button type="button" onclick="disableAutoDjQuick()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold text-[11px] transition">
@@ -1366,7 +1365,7 @@
                     </div>
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Auto-DJ Pro Multi-Género</h3>
-                        <p class="text-[11px] text-zinc-400">400 éxitos curados (40 por género) • Mezcla fluida sin pausas</p>
+                        <p class="text-[11px] text-zinc-400">Lo más pegado, más escuchado y mejor valorado de cada género • Mezcla fluida</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeAutoDjModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center transition">
@@ -1757,19 +1756,71 @@
             syncAutoDjBridgeConfig();
         }
 
-        window.__onNativePlaybackState = function(playing) {
+        let lastTogglePlayTs = 0;
+
+        function syncPlayPauseIconUI(playing) {
             appState.isPlaying = !!playing;
             const iconPlay = document.getElementById('icon-play');
             if (iconPlay) {
                 iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
             }
+        }
+
+        function syncPlaybackStateOnAppResume() {
+            try {
+                if (IS_NATIVE_APK && window.AndroidBridge) {
+                    if (typeof window.AndroidBridge.isPlaying === 'function') {
+                        const nativePlaying = !!window.AndroidBridge.isPlaying();
+                        syncPlayPauseIconUI(nativePlaying);
+                        scheduleRemoteStatePublish();
+                    } else if (typeof window.AndroidBridge.syncPlaybackState === 'function') {
+                        window.AndroidBridge.syncPlaybackState();
+                    }
+                    return;
+                }
+
+                if (playerReady && player && typeof player.getPlayerState === 'function') {
+                    const st = player.getPlayerState();
+                    if (st === YT.PlayerState.PLAYING) {
+                        syncPlayPauseIconUI(true);
+                        watchdogUserPaused = false;
+                        scheduleRemoteStatePublish();
+                    } else if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED) {
+                        syncPlayPauseIconUI(false);
+                        scheduleRemoteStatePublish();
+                    }
+                }
+            } catch (e) {}
+        }
+
+        window.__onNativeAppResumed = function(isPlayingNow) {
+            if (typeof isPlayingNow === 'boolean') {
+                syncPlayPauseIconUI(isPlayingNow);
+                scheduleRemoteStatePublish();
+            } else {
+                syncPlaybackStateOnAppResume();
+            }
+        };
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                setTimeout(syncPlaybackStateOnAppResume, 180);
+            }
+        });
+        window.addEventListener('focus', () => {
+            setTimeout(syncPlaybackStateOnAppResume, 180);
+        });
+        window.addEventListener('pageshow', () => {
+            setTimeout(syncPlaybackStateOnAppResume, 180);
+        });
+
+        window.__onNativePlaybackState = function(playing) {
+            syncPlayPauseIconUI(playing);
             scheduleRemoteStatePublish();
         };
 
         window.__onNativeVideoEnded = function() {
-            appState.isPlaying = false;
-            const iconPlay = document.getElementById('icon-play');
-            if (iconPlay) iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
+            syncPlayPauseIconUI(false);
             playNext();
         };
 
@@ -2303,8 +2354,29 @@
             clearInterval(visualizerRotateTimer);
         }
 
-        async function fetchYouTubeTracks(rawQuery, limit = 12) {
+        function formatSecondsToDuration(totalSec) {
+            const s = Math.floor(Number(totalSec));
+            if (!Number.isFinite(s) || s <= 0) return '';
+            const hrs = Math.floor(s / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            const pad = (n) => String(n).padStart(2, '0');
+            return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
+        }
+
+        function parseIso8601DurationToSeconds(iso) {
+            if (!iso || typeof iso !== 'string') return null;
+            const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+            if (!m) return null;
+            const h = Number(m[1] || 0);
+            const min = Number(m[2] || 0);
+            const sec = Number(m[3] || 0);
+            return (h * 3600) + (min * 60) + sec;
+        }
+
+        async function fetchYouTubeTracks(rawQuery, limit = 12, options = {}) {
             let results = [];
+            const opts = options && typeof options === 'object' ? options : {};
 
             if (IS_NATIVE_APK && typeof window.AndroidBridge.searchYouTube === 'function') {
                 results = await searchNativeYouTube(rawQuery);
@@ -2312,7 +2384,9 @@
 
             if (results.length === 0 && appState.brand.ytApiKey) {
                 try {
-                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${limit}&q=${encodeURIComponent(rawQuery)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
+                    const orderParam = opts.order === 'viewCount' ? '&order=viewCount' : '';
+                    const catParam = opts.musicOnly ? '&videoCategoryId=10' : '';
+                    const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${limit}${orderParam}${catParam}&q=${encodeURIComponent(rawQuery)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
                     const res = await fetch(apiUrl);
                     if (res.ok) {
                         const data = await res.json();
@@ -2322,6 +2396,33 @@
                             channel: item.snippet.channelTitle,
                             category: 'YouTube'
                         }));
+
+                        // Enriquecer con reproducciones, valoraciones (likes) y duración real cuando se solicita para Auto-DJ
+                        if (opts.includeStats && results.length > 0) {
+                            try {
+                                const ids = results.map(r => r.id).filter(Boolean).join(',');
+                                const statsUrl = `https://www.googleapis.com/youtube/v3/videos?part=statistics,contentDetails&id=${encodeURIComponent(ids)}&key=${encodeURIComponent(appState.brand.ytApiKey)}`;
+                                const sRes = await fetch(statsUrl);
+                                if (sRes.ok) {
+                                    const sData = await sRes.json();
+                                    const statsMap = new Map();
+                                    (sData.items || []).forEach(it => statsMap.set(it.id, it));
+                                    results = results.map(r => {
+                                        const st = statsMap.get(r.id);
+                                        if (!st) return r;
+                                        const views = Number(st.statistics?.viewCount || 0);
+                                        const likes = Number(st.statistics?.likeCount || 0);
+                                        const durSec = parseIso8601DurationToSeconds(st.contentDetails?.duration);
+                                        return {
+                                            ...r,
+                                            views: Number.isFinite(views) ? views : 0,
+                                            likes: Number.isFinite(likes) ? likes : 0,
+                                            duration: durSec ? formatSecondsToDuration(durSec) : (r.duration || '')
+                                        };
+                                    });
+                                }
+                            } catch (e) {}
+                        }
                     }
                 } catch (err) {}
             }
@@ -2329,13 +2430,13 @@
             if (results.length === 0) {
                 const publicEndpoints = [
                     `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(rawQuery)}&filter=videos`,
-                    `https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(rawQuery)}&type=video`
+                    `https://inv.nadeko.net/api/v1/search?q=${encodeURIComponent(rawQuery)}&type=video${opts.order === 'viewCount' ? '&sort_by=view_count' : ''}`
                 ];
 
                 for (const url of publicEndpoints) {
                     try {
                         const ctrl = new AbortController();
-                        const timer = setTimeout(() => ctrl.abort(), 3000);
+                        const timer = setTimeout(() => ctrl.abort(), 3200);
                         const resp = await fetch(url, { signal: ctrl.signal });
                         clearTimeout(timer);
                         if (!resp.ok) continue;
@@ -2349,6 +2450,8 @@
                                     id: i.url.split('v=')[1].substring(0, 11),
                                     title: i.title,
                                     channel: i.uploaderName || 'YouTube',
+                                    views: Number(i.views) || 0,
+                                    duration: i.duration ? formatSecondsToDuration(i.duration) : '',
                                     category: 'YouTube'
                                 }));
                         } else if (Array.isArray(data)) {
@@ -2359,6 +2462,8 @@
                                     id: i.videoId,
                                     title: i.title,
                                     channel: i.author || 'YouTube',
+                                    views: Number(i.viewCount) || 0,
+                                    duration: i.lengthSeconds ? formatSecondsToDuration(i.lengthSeconds) : '',
                                     category: 'YouTube'
                                 }));
                         }
@@ -3290,6 +3395,10 @@
         }
 
         function togglePlay() {
+            const now = Date.now();
+            if (now - lastTogglePlayTs < 380) return;
+            lastTogglePlayTs = now;
+
             if (IS_NATIVE_APK) {
                 setNativePlayerCollapsed(false);
                 if (typeof window.AndroidBridge.togglePlay === 'function') {
@@ -5726,6 +5835,120 @@
             /\bfull\s+concert\b/
         ];
 
+        // Filtro estricto anti-conciertos, festivales en vivo (ej. Viña del Mar) y shows
+        const AUTODJ_LIVE_CONCERT_PATTERNS = [
+            /\ben\s+vivo\b/,
+            /\bao\s+vivo\b/,
+            /\ben\s+directo\b/,
+            /\blive\s+(?:at|from|in|on|concert|performance|session|sessions|show|version|tour|festival|stage|tv)\b/,
+            /\bfestival(?:es)?\b/,
+            /\bvina\s+del\s+mar\b/,
+            /\bquinta\s+vergara\b/,
+            /\bconcierto(?:s)?\b/,
+            /\bconcert(?:s)?\b/,
+            /\bpresentacion(?:es)?\b/,
+            /\bpremios?\b/,
+            /\bgrammy(?:s)?\b/,
+            /\bbillboard\b/,
+            /\blo\s+nuestro\b/,
+            /\bteleton\b/,
+            /\bcoachella\b/,
+            /\blollapalooza\b/,
+            /\btomorrowland\b/,
+            /\bestadio\b/,
+            /\bauditorio\b/,
+            /\bmovistar\s+arena\b/,
+            /\bmadison\s+square\b/,
+            /\bluna\s+park\b/,
+            /\bcoliseo\b/,
+            /\bunplugged\b/,
+            /\btiny\s+desk\b/,
+            /\bgira\b/,
+            /\btour\s+(?:19|20)\d\d\b/,
+            /\bentrevista\b/,
+            /\binterview\b/,
+            /\bbehind\s+the\s+scenes\b/
+        ];
+
+        const AUTODJ_LIVE_CHANNEL_PATTERNS = [
+            /\bfestival\b/,
+            /\bvina\b/,
+            /\bquinta\s+vergara\b/,
+            /\bconcierto(?:s)?\b/,
+            /\bpremios?\b/,
+            /\blive\s+sessions?\b/,
+            /\btiny\s+desk\b/
+        ];
+
+        // Consultas dinámicas por género: combinan lo más pegado del momento + lo más escuchado a nivel mundial
+        function getDynamicDiscoveryQueriesForGenre(genreKey) {
+            const y = new Date().getFullYear();
+            const prev = y - 1;
+            const map = {
+                merengue: [
+                    { q: `merengue mas escuchado ${y} video oficial`, order: 'relevance' },
+                    { q: `merengue exitos mundiales mas vistos video oficial`, order: 'viewCount' },
+                    { q: `merengue bailable hits famosos official video`, order: 'viewCount' },
+                    { q: `merengue estreno viral ${y} ${prev} official video`, order: 'relevance' }
+                ],
+                salsa: [
+                    { q: `salsa mas escuchada ${y} video oficial`, order: 'relevance' },
+                    { q: `salsa clasica mas vista mundial official video`, order: 'viewCount' },
+                    { q: `salsa bailable exitos famosos official video`, order: 'viewCount' },
+                    { q: `salsa viral tendencia ${y} ${prev} video oficial`, order: 'relevance' }
+                ],
+                reggae_plena: [
+                    { q: `plena panama mas pegada ${y} video oficial`, order: 'relevance' },
+                    { q: `reggae en espanol exitos mas vistos official video`, order: 'viewCount' },
+                    { q: `plena panamena clasicos famosos video oficial`, order: 'viewCount' },
+                    { q: `musica urbana panama viral ${y} ${prev} video oficial`, order: 'relevance' }
+                ],
+                reggaeton: [
+                    { q: `reggaeton mas escuchado ${y} official video`, order: 'relevance' },
+                    { q: `reggaeton mas visto del mundo official video`, order: 'viewCount' },
+                    { q: `reggaeton global hits populares official video`, order: 'viewCount' },
+                    { q: `reggaeton tendencia mundial ${y} ${prev} video oficial`, order: 'relevance' }
+                ],
+                tipico: [
+                    { q: `musica tipica panamena mas pegada ${y} video oficial`, order: 'relevance' },
+                    { q: `tipico panameno exitos mas vistos video oficial`, order: 'viewCount' },
+                    { q: `tipico panama bailable famosos video oficial`, order: 'viewCount' },
+                    { q: `tipico panameno estreno ${y} ${prev} video oficial`, order: 'relevance' }
+                ],
+                bachata: [
+                    { q: `bachata mas escuchada ${y} video oficial`, order: 'relevance' },
+                    { q: `bachata mas vista del mundo official video`, order: 'viewCount' },
+                    { q: `bachata exitos famosos bailables official video`, order: 'viewCount' },
+                    { q: `bachata tendencia ${y} ${prev} video oficial`, order: 'relevance' }
+                ],
+                electronica: [
+                    { q: `electronic dance hits ${y} official video`, order: 'relevance' },
+                    { q: `edm party hits most viewed official video`, order: 'viewCount' },
+                    { q: `guaracha electronica mas pegada ${y} official video`, order: 'relevance' },
+                    { q: `dance pop club hits worldwide official video`, order: 'viewCount' }
+                ],
+                retro: [
+                    { q: `rock en espanol exitos mas vistos official video`, order: 'viewCount' },
+                    { q: `pop 80s 90s hits most viewed official video`, order: 'viewCount' },
+                    { q: `clasicos retro fiesta mas famosos official video`, order: 'viewCount' },
+                    { q: `rock pop latino clasicos mundiales video oficial`, order: 'viewCount' }
+                ],
+                lounge: [
+                    { q: `pop soul lounge hits most viewed official video`, order: 'viewCount' },
+                    { q: `chill pop worldwide hits ${y} official video`, order: 'relevance' },
+                    { q: `jazz bossa nova pop classics official audio`, order: 'viewCount' },
+                    { q: `elegant cocktail music popular songs official`, order: 'viewCount' }
+                ],
+                karaoke: [
+                    { q: `exitos latinos karaoke con letra mas vistos`, order: 'viewCount' },
+                    { q: `canciones populares karaoke letra ${y}`, order: 'relevance' },
+                    { q: `baladas plancha karaoke con letra`, order: 'viewCount' },
+                    { q: `salsa merengue reggaeton karaoke con letra`, order: 'viewCount' }
+                ]
+            };
+            return map[genreKey] || map.reggaeton;
+        }
+
         const AUTODJ_NON_HITS_PATTERNS = [
             /\bcovers?\b/,
             /\btributos?\b/,
@@ -5771,8 +5994,8 @@
         ]);
 
         let tempAutoDjGenres = ['merengue'];
-        const autoDjGenrePool = {}; // Alias limpio para resets de filtros/géneros
-        const autoDjGenreBags = {}; // Bolsas barajadas de los 40 éxitos por género
+        const autoDjGenrePool = {};
+        const autoDjGenreBags = {};
         let autoDjResolvedCache = {};
         let autoDjCacheLoaded = false;
         let autoDjFillInProgress = false;
@@ -5910,27 +6133,99 @@
             return parts[0] * 3600 + parts[1] * 60 + parts[2];
         }
 
+        function isLiveConcertCandidateForAutoDj(track, seedStr = '') {
+            if (!track) return false;
+            const normTitle = normalizeAutoDjText(track.title);
+            const normChannel = normalizeAutoDjText(track.channel);
+            const normSeed = normalizeAutoDjText(seedStr);
+
+            if (AUTODJ_LIVE_CONCERT_PATTERNS.some(rx => rx.test(normTitle))) return true;
+            if (AUTODJ_LIVE_CHANNEL_PATTERNS.some(rx => rx.test(normChannel))) return true;
+            if (/\blive\b/.test(normTitle) && !/\blive\b/.test(normSeed)) return true;
+            return false;
+        }
+
         function isSingleTrackCandidateForAutoDj(track, genreKey = null) {
             if (!track || !track.id || typeof track.id !== 'string' || track.id.length !== 11) return false;
             const normTitle = normalizeAutoDjText(track.title);
             if (!normTitle) return false;
 
             if (AUTODJ_ALWAYS_BLOCKED_PATTERNS.some(rx => rx.test(normTitle))) return false;
+            if (isLiveConcertCandidateForAutoDj(track)) return false;
 
             const secs = parseDurationToSeconds(track.duration);
             if (secs !== null) {
-                if (secs < 75 || secs > 570) return false; // Descarta shorts (<1:15) y mixes largos (>9:30)
+                if (secs < 75 || secs > 540) return false; // Descarta shorts (<1:15) y mixes largos (>9:00)
             }
 
             if (genreKey === 'karaoke' && !isKaraokeTitle(track.title)) return false;
             return true;
         }
 
-        function scoreYouTubeMatchForCuratedSong(track, seedStr, genreKey, onlyHits, danceableOnly) {
+        // Evalúa popularidad real (vistas, likes/valoración, canal oficial, estudio) para éxitos globales y del momento
+        function scoreDynamicHitForAutoDj(track, genreKey, onlyHits, danceableOnly) {
             if (!isSingleTrackCandidateForAutoDj(track, genreKey)) return -999;
 
             const normTitle = normalizeAutoDjText(track.title);
             const normChannel = normalizeAutoDjText(track.channel);
+            const rawChannelLower = String(track.channel || '').toLowerCase();
+
+            if (genreKey !== 'karaoke') {
+                const blocked = genreKey === 'lounge'
+                    ? AUTODJ_NON_HITS_PATTERNS.filter(rx => rx.source !== '\\bcovers?\\b' && rx.source !== '\\binstrumental(?:es)?\\b')
+                    : AUTODJ_NON_HITS_PATTERNS;
+                if (blocked.some(rx => rx.test(normTitle))) return -999;
+            }
+
+            if (danceableOnly && genreKey !== 'lounge' && genreKey !== 'karaoke') {
+                if (AUTODJ_NON_DANCEABLE_PATTERNS.some(rx => rx.test(normTitle))) return -999;
+            }
+
+            // Descarta videos genéricos tipo "top 50", "las 20 mejores", "mix" aunque usen números sueltos
+            if (/\b(?:20|30|40|50|100)\s+(?:mejores|exitos|canciones|hits)\b/.test(normTitle)) return -999;
+
+            let score = 20;
+
+            // 1) Reproducciones (peso principal para priorizar canciones que casi todo el mundo conoce)
+            const views = Number(track.views || 0);
+            if (views >= 200000000) score += 62;
+            else if (views >= 50000000) score += 50;
+            else if (views >= 10000000) score += 38;
+            else if (views >= 2000000) score += 26;
+            else if (views >= 500000) score += 14;
+            else if (views > 0 && views < 60000 && onlyHits) score -= 24;
+
+            // 2) Valoración (proporción de likes sobre reproducciones cuando está disponible)
+            const likes = Number(track.likes || 0);
+            if (views > 0 && likes > 0) {
+                const likeRatio = likes / views;
+                if (likeRatio >= 0.015) score += 18;
+                else if (likeRatio >= 0.008) score += 10;
+            }
+
+            // 3) Canales oficiales y versión oficial de estudio
+            if (genreKey === 'karaoke') {
+                if (isKaraokeTitle(track.title)) score += 28;
+                if (/letra|lyrics/.test(normTitle)) score += 12;
+            } else {
+                if (rawChannelLower.includes(' - topic') || /vevo/.test(normChannel)) score += 34;
+                else if (/(official|oficial|records|music|entertainment|rimas|sony|universal|warner|fania|codiscos)/.test(normChannel)) score += 22;
+
+                if (/(official\s*(music\s*)?video|video\s*oficial|official\s*audio|audio\s*oficial|studio\s*version)/.test(normTitle)) score += 26;
+                if (/(hd|4k|remaster|remastered)/.test(normTitle)) score += 6;
+                if (/\bremix\b/.test(normTitle) && genreKey !== 'electronica') score -= 14;
+            }
+
+            return score;
+        }
+
+        function scoreYouTubeMatchForCuratedSong(track, seedStr, genreKey, onlyHits, danceableOnly) {
+            if (!isSingleTrackCandidateForAutoDj(track, genreKey)) return -999;
+            if (isLiveConcertCandidateForAutoDj(track, seedStr)) return -999;
+
+            const normTitle = normalizeAutoDjText(track.title);
+            const normChannel = normalizeAutoDjText(track.channel);
+            const rawChannelLower = String(track.channel || '').toLowerCase();
             const combined = `${normTitle} ${normChannel}`;
 
             // Filtros estrictos anti-covers / basura
@@ -5972,12 +6267,14 @@
                 if (isKaraokeTitle(track.title)) score += 26;
                 if (/letra|lyrics/.test(normTitle)) score += 10;
             } else {
-                if (/(vevo|official|oficial|topic)/.test(normChannel)) score += 22;
-                if (/(official\s*(music\s*)?video|video\s*oficial|official\s*audio|audio\s*oficial)/.test(normTitle)) score += 18;
-                if (/(hd|4k|remaster)/.test(normTitle)) score += 6;
-                if (/(lyrics|letra)/.test(normTitle)) score += 5;
-                if (/\b(en\s+vivo|live\s+at|live\s+from|concierto)\b/.test(normTitle)) score -= 12;
-                if (/\bremix\b/.test(normTitle) && !/remix|guaracha/.test(normalizeAutoDjText(seedStr))) score -= 16;
+                // Prioridad fuerte a versiones oficiales de estudio (VEVO, Topic y canales/títulos oficiales)
+                if (rawChannelLower.includes(' - topic') || /vevo/.test(normChannel)) score += 34;
+                else if (/(official|oficial|records|music)/.test(normChannel)) score += 20;
+
+                if (/(official\s*(music\s*)?video|video\s*oficial|official\s*audio|audio\s*oficial|studio\s*version|version\s*estudio)/.test(normTitle)) score += 28;
+                if (/(hd|4k|remaster|remastered)/.test(normTitle)) score += 8;
+                if (/(lyrics|letra)/.test(normTitle)) score += 6;
+                if (/\bremix\b/.test(normTitle) && !/remix|guaracha/.test(normalizeAutoDjText(seedStr))) score -= 18;
                 if (onlyHits && artistMatches === 0 && songTokens.length <= 1) score -= 15;
             }
 
@@ -6035,6 +6332,62 @@
                 autoDjGenreBags[genreKey] = shuffleArrayShallow(catalog);
             }
             return autoDjGenreBags[genreKey].shift();
+        }
+
+        // Busca dinámicamente un lote de éxitos actuales + más escuchados/vistos del género
+        async function fetchDynamicPoolForAutoDjGenre(genreKey, excludedIds, onlyHits, danceableOnly) {
+            const queries = shuffleArrayShallow(getDynamicDiscoveryQueriesForGenre(genreKey)).slice(0, 2);
+            const rawBatches = await Promise.all(
+                queries.map(item => fetchYouTubeTracks(item.q, 14, {
+                    order: item.order,
+                    musicOnly: genreKey !== 'karaoke',
+                    includeStats: true
+                }).catch(() => []))
+            );
+
+            const dedup = new Map();
+            for (const batch of rawBatches) {
+                for (const t of (Array.isArray(batch) ? batch : [])) {
+                    if (!t || !t.id || excludedIds.has(t.id)) continue;
+                    const sc = scoreDynamicHitForAutoDj(t, genreKey, onlyHits, danceableOnly);
+                    if (sc <= 0) continue;
+                    const existing = dedup.get(t.id);
+                    if (!existing || sc > existing.score) {
+                        dedup.set(t.id, { track: t, score: sc });
+                    }
+                }
+            }
+
+            // Ordena por mayor popularidad/valoración y mezcla ligeramente los primeros para variar sin perder calidad
+            const ranked = Array.from(dedup.values()).sort((a, b) => b.score - a.score);
+            const topTier = shuffleArrayShallow(ranked.slice(0, 10)).map(x => x.track);
+            const restTier = shuffleArrayShallow(ranked.slice(10, 22)).map(x => x.track);
+            return [...topTier, ...restTier];
+        }
+
+        async function resolveDynamicHitForAutoDj(genreKey, excludedIds, onlyHits, danceableOnly) {
+            // 1) Revisa si ya hay un pool dinámico en memoria para este género
+            if (Array.isArray(autoDjGenrePool[genreKey]) && autoDjGenrePool[genreKey].length > 0) {
+                while (autoDjGenrePool[genreKey].length > 0) {
+                    const candidate = autoDjGenrePool[genreKey].shift();
+                    if (candidate && candidate.id && !excludedIds.has(candidate.id) && isSingleTrackCandidateForAutoDj(candidate, genreKey)) {
+                        return candidate;
+                    }
+                }
+            }
+
+            // 2) Descubre en vivo lo más pegado del momento + lo más visto/valorado del género
+            try {
+                const freshPool = await fetchDynamicPoolForAutoDjGenre(genreKey, excludedIds, onlyHits, danceableOnly);
+                if (freshPool.length > 0) {
+                    const picked = freshPool.shift();
+                    autoDjGenrePool[genreKey] = freshPool;
+                    return picked;
+                }
+            } catch (e) {}
+
+            // 3) Si falla la búsqueda dinámica o no hubo coincidencias limpias, usa el respaldo curado
+            return resolveCuratedSongForAutoDj(genreKey, excludedIds, onlyHits, danceableOnly);
         }
 
         async function resolveCuratedSongForAutoDj(genreKey, excludedIds, onlyHits, danceableOnly) {
@@ -6097,7 +6450,7 @@
             const cachedPrefix = `${genreKey}::`;
             const cachedList = shuffleArrayShallow(
                 Object.entries(autoDjResolvedCache)
-                    .filter(([k, v]) => k.startsWith(cachedPrefix) && v && v.id && !excludedIds.has(v.id))
+                    .filter(([k, v]) => k.startsWith(cachedPrefix) && v && v.id && !excludedIds.has(v.id) && isSingleTrackCandidateForAutoDj(v, genreKey))
                     .map(([, v]) => v)
             );
             if (cachedList.length > 0) return cachedList[0];
@@ -6168,7 +6521,7 @@
                     if (!appState.autoDj.enabled) break;
                     const batch = plannedGenres.slice(i, i + 2);
                     const batchResults = await Promise.all(
-                        batch.map(gKey => resolveCuratedSongForAutoDj(gKey, excludedIds, onlyHits, danceableOnly).then(track => ({ gKey, track })))
+                        batch.map(gKey => resolveDynamicHitForAutoDj(gKey, excludedIds, onlyHits, danceableOnly).then(track => ({ gKey, track })))
                     );
 
                     for (const { gKey, track } of batchResults) {
@@ -6287,8 +6640,8 @@
                 }
 
                 appState.isPlaying = true;
-                const iconPlay = document.getElementById('icon-play');
-                if (iconPlay) iconPlay.className = 'fa-solid fa-pause text-xs';
+                syncPlayPauseIconUI(true);
+                setMixNowButtonBusy(false);
 
                 updateNowPlayingUI();
                 renderQueue();
@@ -6509,8 +6862,30 @@
             if (el) el.addEventListener('change', handleAutoDjFilterChange);
         });
 
+        let autoDjMixNowBusy = false;
+        let autoDjMixNowSafetyTimer = null;
+
+        function setMixNowButtonBusy(busy, label = 'Mezclando...') {
+            autoDjMixNowBusy = !!busy;
+            if (autoDjMixNowSafetyTimer) {
+                clearTimeout(autoDjMixNowSafetyTimer);
+                autoDjMixNowSafetyTimer = null;
+            }
+
+            const btn = document.getElementById('btn-autodj-mix-now');
+            if (!btn) return;
+
+            btn.disabled = autoDjMixNowBusy;
+            btn.classList.toggle('opacity-75', autoDjMixNowBusy);
+            btn.classList.toggle('pointer-events-none', autoDjMixNowBusy);
+            btn.innerHTML = autoDjMixNowBusy
+                ? `<i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i><span>${label}</span>`
+                : `<span>⚡ Mezclar ya</span>`;
+        }
+
         function disableAutoDjQuick() {
             appState.autoDj.enabled = false;
+            setMixNowButtonBusy(false);
             persistAutoDjConfig();
             updateAutoDjUI();
             syncAutoDjBridgeConfig();
@@ -6518,19 +6893,44 @@
         }
 
         async function triggerAutoDjMixNow() {
-            if (appState.autoDj && appState.autoDj.enabled && getAutoDjFutureTrackCount() === 0) {
-                await fillAutoDjQueue(false);
-            }
-            preloadUpcomingTrackForCrossfade();
-            if (window.AndroidBridge && typeof window.AndroidBridge.triggerCrossfadeNow === 'function') {
-                try {
-                    showSingleToast(`⚡ Mezclando ahora (${appState.autoDj.crossfadeSec || 8}s)...`, 'info');
+            if (autoDjMixNowBusy) return;
+            setMixNowButtonBusy(true, 'Preparando...');
+
+            try {
+                if (appState.autoDj && appState.autoDj.enabled && getAutoDjFutureTrackCount() === 0) {
+                    await fillAutoDjQueue(false);
+                }
+
+                const nextTrack = getNextQueueTrack();
+                if (!nextTrack || !nextTrack.id) {
+                    setMixNowButtonBusy(false);
+                    showSingleToast('No hay una siguiente pista lista para mezclar', 'warn');
+                    return;
+                }
+
+                preloadUpcomingTrackForCrossfade();
+
+                if (window.AndroidBridge && typeof window.AndroidBridge.triggerCrossfadeNow === 'function') {
+                    const sec = Number(appState.autoDj.crossfadeSec) || 8;
+                    setMixNowButtonBusy(true, 'Mezclando...');
+                    showSingleToast(`⚡ Mezclando ahora (${sec}s)...`, 'info');
+                    autoDjMixNowSafetyTimer = setTimeout(() => {
+                        setMixNowButtonBusy(false);
+                    }, (sec * 1000) + 3500);
                     window.AndroidBridge.triggerCrossfadeNow();
                     return;
-                } catch (e) {}
+                }
+
+                setMixNowButtonBusy(true, 'Cambiando...');
+                showSingleToast('⚡ Pasando a la siguiente pista...', 'info');
+                playNext();
+                autoDjMixNowSafetyTimer = setTimeout(() => {
+                    setMixNowButtonBusy(false);
+                }, 650);
+            } catch (e) {
+                setMixNowButtonBusy(false);
+                playNext();
             }
-            showSingleToast('⚡ Pasando a la siguiente pista...', 'info');
-            playNext();
         }
 
         // =====================================================================
@@ -6646,4 +7046,3 @@
     </script>
 </body>
 </html>
-```
