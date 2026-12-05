@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="color-scheme" content="dark">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Diversiones Keiler - Event Player Pro</title>
     <!-- Tailwind CSS -->
@@ -42,6 +43,7 @@
 
     <style>
         :root {
+            color-scheme: dark;
             --brand-primary: #00f0ff;
             --brand-glow: rgba(0, 240, 255, 0.42);
             --brand-soft: rgba(0, 240, 255, 0.14);
@@ -51,11 +53,25 @@
             box-sizing: border-box;
         }
 
-        body {
+        html, body {
             background-color: #07090e;
             color: #f4f4f5;
+            color-scheme: dark;
             overflow-x: hidden;
             -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Fuerza contraste oscuro real en cualquier Android WebView (radios de auto y TVs) */
+        input, textarea, select {
+            background-color: #0f131c !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            caret-color: var(--brand-primary) !important;
+        }
+        input::placeholder, textarea::placeholder {
+            color: #9ca3af !important;
+            -webkit-text-fill-color: #9ca3af !important;
+            opacity: 1 !important;
         }
 
         .brand-text { color: var(--brand-primary); }
@@ -80,7 +96,6 @@
         .eq-bar:nth-child(4) { animation-delay: 0.15s; }
         .eq-bar:nth-child(5) { animation-delay: 0.35s; }
 
-        /* Halo ligero sin filtros pesados para máxima fluidez en TV y radios de auto */
         .logo-glow-light {
             box-shadow: 0 0 14px var(--brand-glow);
         }
@@ -95,7 +110,7 @@
             -webkit-text-fill-color: transparent;
         }
 
-        /* Contenedor 16:9 a prueba de fallos en cualquier Android WebView (pantallas 14" / TV) */
+        /* Contenedor 16:9 compatible con cualquier Android WebView (pantallas 14" / TV) */
         .thumb-16-9 {
             position: relative;
             width: 100%;
@@ -116,7 +131,154 @@
             display: block;
         }
 
-        /* Estilo activo para Modo Karaoke */
+        /* Corrección blindada del buscador, botón X y lista desplegable de sugerencias */
+        #yt-search-input,
+        #yt-search-input:focus {
+            background: #0b0f19 !important;
+            background-color: #0b0f19 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            -webkit-appearance: none !important;
+            appearance: none !important;
+        }
+        #btn-clear-search,
+        #btn-clear-search:hover,
+        #btn-clear-search:active {
+            background: transparent !important;
+            background-color: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            cursor: pointer;
+        }
+        #autocomplete-dropdown {
+            background: #0b0f19 !important;
+            background-color: #0b0f19 !important;
+            border: 1px solid rgba(0, 240, 255, 0.35) !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        .autocomplete-item {
+            background: #0b0f19 !important;
+            background-color: #0b0f19 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .autocomplete-item span {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        .autocomplete-item:hover,
+        .autocomplete-item:active {
+            background: #1c2438 !important;
+            background-color: #1c2438 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+
+        /* Teclado Virtual Integrado (pequeño, arrastrable, redimensionable y guardado en ajustes) */
+        #app-virtual-keyboard {
+            position: fixed;
+            z-index: 112;
+            background-color: rgba(11, 15, 25, 0.98) !important;
+            border: 1.5px solid rgba(0, 240, 255, 0.45);
+            border-radius: 1rem;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.88), 0 0 18px var(--brand-glow);
+            display: none;
+            flex-direction: column;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: hidden;
+        }
+        #app-virtual-keyboard.vk-visible {
+            display: flex;
+        }
+        #vk-drag-handle {
+            background-color: #141b2d !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            cursor: move;
+            touch-action: none;
+        }
+        .vk-hdr-btn {
+            background-color: rgba(255, 255, 255, 0.1) !important;
+            color: #f4f4f5 !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            -webkit-appearance: none;
+            appearance: none;
+            min-height: 28px !important;
+            cursor: pointer;
+        }
+        .vk-hdr-btn:active {
+            background-color: rgba(0, 240, 255, 0.28) !important;
+        }
+        .vk-key {
+            background-color: #1a2235 !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 0.55rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.06s ease, background-color 0.08s ease;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 100%;
+            min-height: 30px !important;
+            padding: 0 2px;
+            line-height: 1;
+            flex: 1 1 0%;
+        }
+        .vk-key:active,
+        .vk-key.vk-pressed {
+            background-color: var(--brand-primary) !important;
+            color: #05070b !important;
+            transform: scale(0.95);
+        }
+        .vk-key-action {
+            background-color: #24304a !important;
+            color: #e4e4e7 !important;
+        }
+        .vk-key-primary {
+            background-color: var(--brand-primary) !important;
+            color: #05070b !important;
+            border-color: transparent !important;
+        }
+        #app-virtual-keyboard.vk-compact .vk-key {
+            min-height: 24px !important;
+            font-size: 11px !important;
+            border-radius: 0.42rem;
+        }
+        #app-virtual-keyboard.vk-calibrating {
+            border-color: var(--brand-primary) !important;
+            box-shadow: 0 0 0 2px var(--brand-primary), 0 18px 45px rgba(0, 0, 0, 0.92) !important;
+        }
+        #app-virtual-keyboard.vk-interacting {
+            opacity: 0.94;
+        }
+        #vk-resize-handle {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 30px;
+            height: 30px;
+            cursor: nwse-resize;
+            touch-action: none;
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-end;
+            padding: 4px;
+            color: var(--brand-primary);
+            background: linear-gradient(135deg, transparent 50%, rgba(0, 240, 255, 0.25) 50%);
+            border-bottom-right-radius: 0.9rem;
+        }
+
         .karaoke-active-btn {
             background: linear-gradient(135deg, #ec4899, #8b5cf6);
             color: #ffffff;
@@ -124,12 +286,17 @@
             border-color: rgba(244, 114, 182, 0.8);
         }
 
-        /* Estilo activo para Control Remoto */
         .remote-active-btn {
             background: linear-gradient(135deg, #10b981, #06b6d4);
             color: #05070b;
             box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
             border-color: rgba(52, 211, 153, 0.85);
+        }
+
+        .keyboard-app-active-btn {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(168, 85, 247, 0.28)) !important;
+            border-color: rgba(0, 240, 255, 0.65) !important;
+            color: #ffffff !important;
         }
 
         #audio-only-overlay {
@@ -182,7 +349,6 @@
             font-size: 0.85rem !important;
         }
 
-        /* En APK con pantalla dividida activa (video izquierda, panel derecho), asegurar miniaturas visibles y orden limpio */
         body.apk-mode.apk-split-active main {
             display: flex !important;
             flex-direction: column !important;
@@ -202,7 +368,6 @@
             height: 3.25rem !important;
         }
 
-        /* En navegador web horizontal con Modo Horizontal activado */
         @media (min-width: 960px) {
             body:not(.apk-mode).landscape-split-mode #player-stage {
                 position: sticky;
@@ -273,6 +438,11 @@
 
             <!-- Botones de Consola -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
+                <button id="btn-keyboard-mode" onclick="toggleAppKeyboardMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Alternar entre Teclado Integrado de la App y Teclado Nativo">
+                    <i class="fa-solid fa-keyboard brand-text"></i>
+                    <span id="label-keyboard-mode" class="text-[10px] sm:text-[11px]">Teclado App</span>
+                </button>
+
                 <button id="btn-karaoke-mode" onclick="toggleKaraokeMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Buscar solo pistas Karaoke con letra">
                     <i class="fa-solid fa-microphone-lines text-pink-400"></i>
                     <span class="hidden sm:inline">Karaoke</span>
@@ -312,11 +482,11 @@
                 </button>
             </div>
 
-            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO + FILTRO KARAOKE -->
+            <!-- BARRA DE BÚSQUEDA ESTILO YOUTUBE CON AUTOCOMPLETADO OSCURO BLINDADO -->
             <div class="relative w-full md:flex-1 md:max-w-2xl md:order-2 mt-1 md:mt-0">
                 <form onsubmit="handleSearchSubmit(event)" class="flex items-center w-full">
                     <div class="relative flex-1 flex items-center min-w-0">
-                        <i id="search-bar-icon" class="fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none"></i>
+                        <i id="search-bar-icon" class="fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none z-10"></i>
                         <input
                             id="yt-search-input"
                             type="text"
@@ -324,17 +494,21 @@
                             oninput="handleSearchInput(this.value)"
                             onfocus="showSuggestionsIfText()"
                             placeholder="Buscar en YouTube (ej. Boza, Bad Bunny, merengue) o pegar link..."
-                            class="w-full bg-stage-card border border-white/15 focus:brand-border rounded-l-full pl-9 pr-8 py-2 text-xs sm:text-sm text-white placeholder-zinc-400 outline-none transition"
+                            style="background-color:#0b0f19;color:#ffffff;-webkit-text-fill-color:#ffffff;"
+                            class="w-full bg-[#0b0f19] border border-white/15 focus:brand-border rounded-l-full pl-9 pr-9 py-2 text-xs sm:text-sm text-white placeholder-zinc-400 outline-none transition"
                         >
-                        <button
+                        <!-- Usamos span role="button" para que ningún Android WebView pinte fondo blanco -->
+                        <span
                             id="btn-clear-search"
-                            type="button"
+                            role="button"
+                            tabindex="0"
                             onclick="clearSearchInput()"
-                            class="hidden absolute right-2.5 text-zinc-400 hover:text-white p-1"
+                            style="background:transparent;border:0;"
+                            class="hidden absolute right-2.5 text-zinc-300 hover:text-white p-1.5 rounded-full flex items-center justify-center"
                             title="Limpiar búsqueda"
                         >
                             <i class="fa-solid fa-xmark text-xs"></i>
-                        </button>
+                        </span>
                     </div>
                     <button type="submit" class="px-4 sm:px-5 py-2 bg-stage-elevated hover:bg-white/15 border border-l-0 border-white/15 rounded-r-full text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shrink-0">
                         <i class="fa-solid fa-search brand-text"></i>
@@ -351,7 +525,8 @@
                     <button type="button" onclick="toggleKaraokeMode()" class="text-pink-300 hover:text-white font-bold underline shrink-0">Quitar</button>
                 </div>
 
-                <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[#121724] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
+                <!-- Lista desplegable de autocompletado (siempre fondo oscuro y letras blancas legibles) -->
+                <div id="autocomplete-dropdown" style="background-color:#0b0f19;color:#ffffff;" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[#0b0f19] border border-cyan-400/35 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
             </div>
 
         </div>
@@ -360,8 +535,44 @@
     <!-- CONTENIDO PRINCIPAL -->
     <main class="flex-1 max-w-[1680px] w-full mx-auto px-2.5 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-        <!-- COLUMNA PRINCIPAL (8 COLS): REPRODUCTOR + SUGERENCIAS SIMILARES + RESULTADOS + EXPLORAR -->
+        <!-- COLUMNA PRINCIPAL (8 COLS): 1° RESULTADOS DE BÚSQUEDA (SIEMPRE ARRIBA) -> 2° REPRODUCTOR -> 3° SUGERENCIAS -> 4° EXPLORAR -->
         <div class="lg:col-span-8 flex flex-col gap-4 min-w-0">
+
+            <!-- SECCIÓN 0: RESULTADOS DE BÚSQUEDA EN YOUTUBE (SIEMPRE JUSTO DEBAJO DEL BUSCADOR) -->
+            <section id="search-results-section" class="hidden bg-stage-card border brand-border/50 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i class="fa-brands fa-youtube text-rose-500 text-base shrink-0"></i>
+                        <h3 class="font-display text-sm sm:text-base font-bold text-white truncate">
+                            Resultados: <span id="search-term-label" class="brand-text">""</span>
+                        </h3>
+                    </div>
+                    <button onclick="closeSearchResults()" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-200 flex items-center gap-1 shrink-0 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Cerrar</span>
+                    </button>
+                </div>
+
+                <div id="search-fallback-banner" class="hidden mb-3.5 p-3.5 rounded-2xl bg-[#0a0d15] border border-amber-500/35 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="text-xs text-zinc-200 leading-snug">
+                            <span class="font-bold text-amber-400"><i class="fa-solid fa-bolt mr-1"></i>Búsqueda directa en todo YouTube:</span>
+                            Conecta tu clave gratuita de YouTube Data API v3 o pega un enlace directo abajo.
+                        </div>
+                        <button onclick="openApiModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] whitespace-nowrap hover:brightness-110 transition shrink-0">
+                            Conectar YouTube API (Gratis)
+                        </button>
+                    </div>
+                    <form onsubmit="handleQuickLinkSubmit(event)" class="flex items-center gap-2">
+                        <input id="quick-yt-link-input" type="text" placeholder="Pegar enlace de YouTube (https://youtu.be/... o watch?v=...)" class="flex-1 bg-[#121724] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-400 outline-none min-w-0">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white whitespace-nowrap transition shrink-0">
+                            Cargar Link
+                        </button>
+                    </form>
+                </div>
+
+                <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+            </section>
 
             <!-- SECCIÓN 1: REPRODUCTOR Y CONTROLES -->
             <section class="flex flex-col gap-2.5">
@@ -438,7 +649,6 @@
                 <!-- BARRA DE CONTROL RÁPIDO CON MINIATURA ACTUAL Y PRÓXIMA CANCIÓN -->
                 <div class="bg-stage-card border border-stage-border rounded-2xl p-3 sm:p-3.5 flex flex-col gap-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <!-- Miniatura + Título actual (siempre visible en 14" horizontal y APK) -->
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <div id="now-playing-thumb-wrap" class="relative w-20 h-12 sm:w-24 sm:h-14 rounded-xl overflow-hidden bg-black border border-white/15 shrink-0">
                                 <img id="current-video-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=KEILER" alt="Miniatura actual" class="w-full h-full object-cover">
@@ -499,7 +709,6 @@
                         </div>
                     </div>
 
-                    <!-- Vista previa compacta de la PRÓXIMA CANCIÓN en cola con su miniatura -->
                     <div id="next-up-bar" onclick="playNext()" class="hidden pt-2.5 border-t border-white/10 flex items-center justify-between gap-2.5 cursor-pointer group">
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <div class="w-14 h-8 rounded-lg overflow-hidden bg-black border border-white/10 shrink-0">
@@ -517,7 +726,7 @@
                 </div>
             </section>
 
-            <!-- SECCIÓN 1.5: SUGERENCIAS PARECIDAS A LA QUE ESTÁ SONANDO -->
+            <!-- SECCIÓN 2: SUGERENCIAS PARECIDAS A LA QUE ESTÁ SONANDO -->
             <section id="similar-tracks-section" class="bg-stage-card border border-stage-border rounded-2xl p-3.5 sm:p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div class="min-w-0">
@@ -539,44 +748,7 @@
                     </div>
                 </div>
 
-                <!-- Carrusel horizontal de canciones similares -->
                 <div id="similar-tracks-list" class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
-            </section>
-
-            <!-- SECCIÓN 2: RESULTADOS DE BÚSQUEDA EN YOUTUBE -->
-            <section id="search-results-section" class="hidden bg-stage-card border brand-border/40 rounded-2xl p-3.5 sm:p-4">
-                <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <i class="fa-brands fa-youtube text-rose-500 text-base shrink-0"></i>
-                        <h3 class="font-display text-sm sm:text-base font-bold text-white truncate">
-                            Resultados: <span id="search-term-label" class="brand-text">""</span>
-                        </h3>
-                    </div>
-                    <button onclick="closeSearchResults()" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-zinc-300 flex items-center gap-1 shrink-0 transition">
-                        <i class="fa-solid fa-xmark"></i>
-                        <span>Cerrar</span>
-                    </button>
-                </div>
-
-                <div id="search-fallback-banner" class="hidden mb-3.5 p-3.5 rounded-2xl bg-[#0a0d15] border border-amber-500/35 space-y-2.5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="text-xs text-zinc-200 leading-snug">
-                            <span class="font-bold text-amber-400"><i class="fa-solid fa-bolt mr-1"></i>Búsqueda directa en todo YouTube:</span>
-                            Conecta tu clave gratuita de YouTube Data API v3 o pega un enlace directo abajo.
-                        </div>
-                        <button onclick="openApiModal()" class="px-3.5 py-2 rounded-full brand-bg text-zinc-950 font-bold text-[11px] whitespace-nowrap hover:brightness-110 transition shrink-0">
-                            Conectar YouTube API (Gratis)
-                        </button>
-                    </div>
-                    <form onsubmit="handleQuickLinkSubmit(event)" class="flex items-center gap-2">
-                        <input id="quick-yt-link-input" type="text" placeholder="Pegar enlace de YouTube (https://youtu.be/... o watch?v=...)" class="flex-1 bg-[#121724] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none min-w-0">
-                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white whitespace-nowrap transition shrink-0">
-                            Cargar Link
-                        </button>
-                    </form>
-                </div>
-
-                <div id="search-results-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
             </section>
 
             <!-- SECCIÓN 3: EXPLORAR TENDENCIAS, KARAOKE, GÉNEROS, MIS LISTAS E HISTORIAL -->
@@ -653,7 +825,6 @@
                     </div>
                 </div>
 
-                <!-- Banner si está sonando una canción directa fuera de la cola -->
                 <div id="queue-adhoc-banner" class="hidden mb-2.5 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center gap-2">
                     <img id="queue-adhoc-thumb" src="" alt="" class="w-12 h-8 rounded-lg object-cover shrink-0 bg-black border border-white/10">
                     <div class="min-w-0 flex-1">
@@ -720,7 +891,7 @@
                     </div>
                     <div>
                         <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Marca & Ajustes</h3>
-                        <p class="text-[11px] text-zinc-400">Personaliza tu marca, PIN y opciones del reproductor</p>
+                        <p class="text-[11px] text-zinc-400">Personaliza tu marca, teclado, pantalla dividida y reproductor</p>
                     </div>
                 </div>
                 <button onclick="closeBrandModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center">
@@ -766,7 +937,7 @@
                                 <span>Modo Horizontal / Pantalla Dividida (TV & Auto 14")</span>
                             </label>
                             <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                                Activado: divide la pantalla horizontal con el video a la izquierda y controles táctiles grandes a la derecha. Desactivado: funciona como siempre (video arriba).
+                                Activado: divide la pantalla horizontal con el video a la izquierda y controles táctiles grandes a la derecha. Desactivado: video arriba.
                             </p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer shrink-0">
@@ -782,6 +953,43 @@
                             <option value="auto">Automática (al girar pantalla)</option>
                             <option value="landscape">Forzar siempre Horizontal</option>
                         </select>
+                    </div>
+                </div>
+
+                <!-- Control del Teclado Integrado en Pantalla -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-purple-500/30 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="cfg-use-app-keyboard" class="block text-xs font-bold text-white cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-solid fa-keyboard text-purple-400"></i>
+                                <span>Usar Teclado Integrado de la Aplicación</span>
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Activado: teclado flotante pequeño, movible y redimensionable (en pantalla dividida solo sale en el lado de búsqueda, nunca sobre el video). Desactivado: teclado nativo.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-use-app-keyboard" type="checkbox" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                        <label for="cfg-vk-compact" class="text-[11px] font-semibold text-zinc-300 cursor-pointer">
+                            Modo Teclado Pequeño / Recogido
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-vk-compact" type="checkbox" class="sr-only peer">
+                            <div class="w-10 h-5 bg-zinc-700 rounded-full peer peer-checked:bg-purple-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                        <button type="button" onclick="openKeyboardCalibrationFromSettings()" class="flex-1 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-up-down-left-right brand-text"></i>
+                            <span>Acomodar / Redimensionar Teclado</span>
+                        </button>
+                        <button type="button" onclick="resetVirtualKeyboardLayout()" class="py-2 px-3 rounded-xl bg-white/5 hover:bg-rose-500/20 text-[11px] font-semibold text-zinc-300 hover:text-rose-300 transition">
+                            Restablecer
+                        </button>
                     </div>
                 </div>
 
@@ -957,43 +1165,46 @@
         </div>
     </div>
 
-    <!-- MODAL 6: CONTROL REMOTO EN TIEMPO REAL (FIREBASE) -->
-    <div id="remote-modal" class="fixed inset-0 z-[102] bg-black/92 hidden items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl my-auto">
-            <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+    <!-- MODAL 6: CONTROL REMOTO EN TIEMPO REAL VIA FIREBASE -->
+    <div id="remote-modal" class="fixed inset-0 z-[100] bg-black/90 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                         <i class="fa-solid fa-mobile-screen-button"></i>
                     </div>
-                    <div class="min-w-0">
-                        <h3 class="font-display text-base font-extrabold text-white truncate">Control Remoto en Vivo</h3>
-                        <p id="remote-subtitle" class="text-[11px] text-zinc-400 truncate">Controla tu cabina desde otro teléfono con Firebase</p>
+                    <div>
+                        <h3 class="font-display text-base font-extrabold text-white">Control Remoto en Vivo</h3>
+                        <p class="text-[11px] text-zinc-400">Maneja la cabina desde otro celular o tablet</p>
                     </div>
                 </div>
-                <button onclick="closeRemoteModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center shrink-0">
+                <button onclick="closeRemoteModal()" class="w-8 h-8 rounded-full bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
 
-            <!-- Aviso si Firebase aún no está conectado -->
-            <div id="remote-no-cloud-box" class="hidden p-4 rounded-2xl bg-[#07090e] border border-amber-500/35 text-center space-y-3">
-                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto text-lg">
-                    <i class="fa-solid fa-cloud-arrow-up"></i>
+            <div id="remote-no-cloud-box" class="space-y-3 text-center py-4">
+                <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 text-zinc-400 flex items-center justify-center mx-auto text-xl">
+                    <i class="fa-solid fa-cloud-bolt brand-text"></i>
                 </div>
-                <div class="text-xs text-zinc-200 leading-relaxed">
-                    Para usar el <strong>Control Remoto</strong> necesitas conectar ambos teléfonos a la misma cuenta en <strong>☁️ Nube Firebase</strong>.
-                </div>
-                <button onclick="closeRemoteModal(); openCloudModal();" class="px-5 py-2.5 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 transition">
+                <p class="text-xs text-zinc-300 leading-relaxed">
+                    Para usar el Control Remoto, primero conecta tu <strong class="text-white">Nube Firebase</strong> con la misma cuenta en la pantalla principal y en tu celular remoto.
+                </p>
+                <button onclick="closeRemoteModal(); openCloudModal();" class="px-5 py-2.5 rounded-full brand-bg text-zinc-950 font-bold text-xs">
                     Conectar Firebase Ahora
                 </button>
             </div>
 
-            <!-- Contenido activo cuando Firebase está conectado -->
-            <div id="remote-connected-box" class="hidden space-y-3.5 max-h-[75vh] overflow-y-auto pr-0.5">
-                <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#07090e] border border-white/10">
+            <div id="remote-connected-box" class="hidden space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+                <div class="flex items-center justify-between text-[11px] bg-[#07090e] px-3 py-2 rounded-xl border border-white/10">
+                    <span class="text-zinc-400">Sala conectada:</span>
+                    <span id="remote-room-name-badge" class="font-bold text-emerald-400 truncate max-w-[200px]"></span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#07090e] border border-white/10">
                     <button id="btn-role-player" onclick="setRemoteRole('player')" class="py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-tv"></i>
-                        <span>Cabina (Reproductor)</span>
+                        <span>Cabina (Receptor)</span>
                     </button>
                     <button id="btn-role-controller" onclick="setRemoteRole('controller')" class="py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-gamepad"></i>
@@ -1001,79 +1212,105 @@
                     </button>
                 </div>
 
-                <div id="remote-role-player-view" class="p-4 rounded-2xl bg-[#07090e] border border-emerald-500/30 space-y-2.5">
-                    <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                        <span>Esta pantalla está lista para recibir órdenes remotas</span>
+                <div id="remote-role-player-view" class="p-3.5 rounded-2xl bg-[#07090e] border border-emerald-500/30 text-xs text-zinc-300 space-y-1.5">
+                    <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>Este equipo está recibiendo órdenes remotas</span>
                     </div>
-                    <p class="text-[11px] text-zinc-300 leading-relaxed">
-                        Abre la app en tu otro teléfono, conéctalo a la misma cuenta <strong id="remote-room-name-badge" class="brand-text"></strong> en <strong>☁️ Nube</strong> y elige <strong>Mando Remoto</strong>. Podrás cambiar canciones, lanzar la cortinilla, activar Karaoke y añadir música a la cola sin acercarte a la cabina.
-                    </p>
+                    <p class="text-[11px] text-zinc-400">Abre la app en otro celular con la misma cuenta Firebase y selecciona <strong>Mando Remoto</strong> para controlar música, karaoke, cortinilla y cola en vivo.</p>
                 </div>
 
                 <div id="remote-role-controller-view" class="hidden space-y-3.5">
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-3">
-                        <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" class="w-20 h-12 rounded-xl object-cover border border-white/10 shrink-0" alt="">
+                        <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" alt="" class="w-16 h-10 rounded-lg object-cover bg-black shrink-0 border border-white/10">
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5">
-                                <span id="remote-live-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold uppercase">En Vivo</span>
-                                <span id="remote-now-channel" class="text-[10px] text-zinc-400 truncate">Cabina Principal</span>
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span id="remote-live-pill" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold uppercase">En Espera</span>
+                                <span id="remote-karaoke-hint" class="hidden px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 text-[9px] font-bold uppercase">🎤 Karaoke</span>
                             </div>
-                            <div id="remote-now-title" class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">Esperando estado de cabina...</div>
+                            <div id="remote-now-title" class="text-xs font-bold text-white truncate">Esperando estado de cabina...</div>
+                            <div id="remote-now-channel" class="text-[10px] text-zinc-400 truncate">Cabina Principal</div>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2">
-                        <button onclick="sendRemoteCmd('prev')" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
+                        <button onclick="sendRemoteCmd('prev')" class="py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
                             <i class="fa-solid fa-backward-step text-base"></i>
                             <span>Anterior</span>
                         </button>
-                        <button onclick="sendRemoteCmd('togglePlay')" class="py-3.5 rounded-2xl brand-bg text-zinc-950 font-extrabold text-xs flex flex-col items-center gap-1 hover:brightness-110 transition brand-shadow-sm">
+                        <button onclick="sendRemoteCmd('togglePlay')" class="py-3 rounded-2xl brand-bg text-zinc-950 font-bold text-xs flex flex-col items-center gap-1 transition">
                             <i id="remote-play-icon" class="fa-solid fa-play text-base"></i>
-                            <span id="remote-play-label">Play / Pausa</span>
+                            <span id="remote-play-label">Reproducir</span>
                         </button>
-                        <button onclick="sendRemoteCmd('next')" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
+                        <button onclick="sendRemoteCmd('next')" class="py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex flex-col items-center gap-1 transition">
                             <i class="fa-solid fa-forward-step text-base"></i>
                             <span>Siguiente</span>
                         </button>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2">
-                        <button id="remote-btn-curtain" onclick="sendRemoteCmd('toggleCurtain')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                        <button onclick="sendRemoteCmd('toggleCurtain')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
                             <span>Cortinilla</span>
                         </button>
-                        <button id="remote-btn-visual" onclick="sendRemoteCmd('toggleVisualizer')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                        <button onclick="sendRemoteCmd('toggleVisualizer')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-wave-square text-purple-400"></i>
                             <span>Animación</span>
                         </button>
-                        <button id="remote-btn-karaoke" onclick="sendRemoteCmd('toggleKaraoke')" class="py-2.5 px-2 rounded-xl bg-stage-elevated hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center justify-center gap-1.5 transition">
+                        <button onclick="sendRemoteCmd('toggleKaraoke')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-microphone-lines text-pink-400"></i>
                             <span>Karaoke</span>
                         </button>
                     </div>
 
-                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2.5">
-                        <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
-                            <span><i class="fa-solid fa-paper-plane brand-text mr-1.5"></i>Enviar canción a la cabina</span>
-                            <span id="remote-karaoke-hint" class="hidden text-pink-400 text-[10px]">🎤 Filtro Karaoke</span>
-                        </div>
-                        <form onsubmit="handleRemoteSearchSubmit(event)" class="flex items-center gap-1.5">
-                            <input id="remote-search-input" type="text" placeholder="Buscar canción o pegar link de YouTube..." class="flex-1 bg-[#121724] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none min-w-0">
+                    <div class="space-y-2 pt-2 border-t border-white/10">
+                        <form onsubmit="handleRemoteSearchSubmit(event)" class="flex gap-1.5">
+                            <input id="remote-search-input" type="text" placeholder="Buscar canción para mandar a cabina..." class="flex-1 bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none min-w-0">
                             <button type="submit" class="px-3.5 py-2 rounded-xl brand-bg text-zinc-950 font-bold text-xs shrink-0">Buscar</button>
                         </form>
-                        <div id="remote-search-results" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                        <div id="remote-search-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
                     </div>
 
-                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 space-y-2">
-                        <div class="text-[11px] font-bold text-zinc-300 flex items-center justify-between">
-                            <span>Cola en Cabina</span>
-                            <span id="remote-queue-count" class="text-[10px] brand-text font-bold">0 pistas</span>
+                    <div class="space-y-1.5 pt-2 border-t border-white/10">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-bold text-zinc-300">Cola en Cabina</span>
+                            <span id="remote-queue-count" class="text-zinc-500">0 pistas</span>
                         </div>
-                        <div id="remote-queue-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                        <div id="remote-queue-list" class="space-y-1 max-h-36 overflow-y-auto"></div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- TECLADO VIRTUAL INTEGRADO (FLOTANTE, PEQUEÑO, MOVIBLE Y REDIMENSIONABLE) -->
+    <div id="app-virtual-keyboard" role="dialog" aria-label="Teclado Integrado">
+        <div id="vk-drag-handle" class="px-2.5 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <i class="fa-solid fa-grip-vertical brand-text text-xs shrink-0"></i>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-zinc-200 truncate">Teclado Keiler</span>
+                <span id="vk-zone-badge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-bold shrink-0">Flotante</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onmousedown="event.preventDefault()" onclick="toggleVirtualKeyboardCompact()" class="vk-hdr-btn px-2 py-1 rounded-lg text-[10px] font-bold" title="Alternar tamaño pequeño/normal">
+                    <i id="vk-compact-icon" class="fa-solid fa-compress text-[10px]"></i>
+                </button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="saveVirtualKeyboardLayout(true)" class="vk-hdr-btn px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-300" title="Guardar posición y tamaño en ajustes">
+                    💾 Guardar
+                </button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="switchToNativeKeyboardQuick()" class="vk-hdr-btn px-2 py-1 rounded-lg text-[10px] font-bold" title="Usar teclado nativo de la pantalla">
+                    Nativo
+                </button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="hideVirtualKeyboard()" class="vk-hdr-btn px-2 py-1 rounded-lg text-[10px] font-bold text-rose-300" title="Ocultar teclado">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="vk-keys-container" class="p-2 flex flex-col gap-1.5 flex-1 justify-center"></div>
+
+        <div id="vk-resize-handle" title="Arrastra para redimensionar el teclado">
+            <i class="fa-solid fa-up-right-and-down-left-from-center rotate-90 text-[10px]"></i>
         </div>
     </div>
 
@@ -1082,7 +1319,7 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.3: RENDIMIENTO TURBO + MINIATURAS 14" + COLA PROTEGIDA)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.4 - Parte 1)
          */
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
@@ -1147,15 +1384,17 @@
             autoVisualizer: true,
             visualizerIdleSeconds: 8,
             landscapeSplitMode: false,
-            screenOrientation: 'auto'
+            screenOrientation: 'auto',
+            useAppKeyboard: true,
+            vkCompact: false
         };
 
         let appState = {
             brand: { ...DEFAULT_BRAND },
             queue: [],
             currentIndex: 0,
-            adHocTrack: null,        // Canción directa fuera de cola (conserva tu cola intacta)
-            resumeQueueIndex: null,  // Índice exacto donde continúa la cola al terminar la canción directa
+            adHocTrack: null,
+            resumeQueueIndex: null,
             isPlaying: false,
             shuffle: false,
             repeat: true,
@@ -1172,7 +1411,6 @@
             visualizerStyle: 0
         };
 
-        // Estado de Firebase y Control Remoto
         let cloudConfig = null;
         let fbApp = null;
         let fbRef = null;
@@ -1184,7 +1422,6 @@
         let lastProcessedCmdId = null;
         let remoteLiveState = null;
 
-        // Estado del Visualizador Animado Inteligente (Canvas)
         const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
         let visualizerRafId = null;
         let visualizerRotateTimer = null;
@@ -1193,7 +1430,6 @@
         let currentTrackIsAudioOnly = false;
         let visualizerParticles = [];
 
-        // Caché en memoria de sugerencias para evitar búsquedas repetidas
         const similarTracksCache = new Map();
 
         let player = null;
@@ -1231,6 +1467,9 @@
                     appState.brand.screenOrientation || 'auto'
                 );
             }
+            if (window.AndroidBridge.setUseAppKeyboard) {
+                window.AndroidBridge.setUseAppKeyboard(appState.brand.useAppKeyboard !== false);
+            }
         }
 
         function updateFullscreenButtonVisibility() {
@@ -1245,7 +1484,6 @@
             }
         }
 
-        // Callbacks llamados desde el motor nativo de Android
         window.__onNativePlaybackState = function(playing) {
             const nextPlaying = !!playing;
             if (appState.isPlaying === nextPlaying) return;
@@ -1285,9 +1523,15 @@
             document.body.classList.toggle('apk-split-active', !!isSplitActive);
             const badge = document.getElementById('split-mode-badge');
             if (badge) badge.classList.toggle('hidden', !isSplitActive);
+            if (typeof applyVirtualKeyboardBounds === 'function') applyVirtualKeyboardBounds();
         };
 
         window.__handleNativeBack = function() {
+            const vkEl = document.getElementById('app-virtual-keyboard');
+            if (vkEl && vkEl.classList.contains('vk-visible')) {
+                hideVirtualKeyboard();
+                return true;
+            }
             const curtain = document.getElementById('curtain-screen');
             if (!curtain.classList.contains('hidden')) {
                 toggleCurtain(false);
@@ -1320,12 +1564,12 @@
 
             loadPersistedData();
             applyBrandUI();
+            initVirtualKeyboardEngine();
             updateApiStatusIndicator();
             renderCategoryContent('tendencias');
             renderQueue();
             updateNowPlayingUI();
 
-            // Mostrar sugerencias locales al instante sin bloquear el arranque
             const initialTrack = currentTrack();
             if (initialTrack) {
                 const seed = getLocalSimilarFallback(initialTrack);
@@ -1334,7 +1578,6 @@
             }
 
             if (IS_NATIVE_APK) {
-                // Cargar primer video de inmediato sin esperar el splash
                 setNativePlayerCollapsed(false);
                 syncNativeSettings();
                 if (initialTrack) {
@@ -1345,7 +1588,6 @@
                 initYouTubeIframeAPI();
             }
 
-            // Splash ultrarrápido (350ms)
             setTimeout(() => {
                 document.getElementById('splash-screen').classList.add('splash-hidden');
                 if (!IS_NATIVE_APK) {
@@ -1353,7 +1595,6 @@
                 }
             }, 350);
 
-            // Diferir tareas secundarias (Firebase + sugerencias online) para que la app responda al instante
             setTimeout(() => {
                 autoInitFirebaseIfConfigured();
                 if (initialTrack) loadSimilarTracks(initialTrack, false);
@@ -1374,7 +1615,8 @@
             document.addEventListener('click', (e) => {
                 const dropdown = document.getElementById('autocomplete-dropdown');
                 const input = document.getElementById('yt-search-input');
-                if (dropdown && !dropdown.contains(e.target) && e.target !== input) {
+                const vk = document.getElementById('app-virtual-keyboard');
+                if (dropdown && !dropdown.contains(e.target) && e.target !== input && (!vk || !vk.contains(e.target))) {
                     dropdown.classList.add('hidden');
                 }
             });
@@ -1464,9 +1706,6 @@
             dot.className = appState.brand.ytApiKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
         }
 
-        /**
-         * MODO KARAOKE: FILTRA BÚSQUEDAS Y SUGERENCIAS SOLO PARA KARAOKE CON LETRA
-         */
         function toggleKaraokeMode() {
             appState.karaokeMode = !appState.karaokeMode;
             const btn = document.getElementById('btn-karaoke-mode');
@@ -1479,7 +1718,7 @@
                 btn.classList.remove('bg-stage-card', 'text-zinc-200');
                 banner.classList.remove('hidden');
                 input.placeholder = 'Escribe canción o artista para buscar SOLO KARAOKE...';
-                icon.className = 'fa-solid fa-microphone-lines absolute left-3.5 text-pink-400 text-xs sm:text-sm pointer-events-none';
+                icon.className = 'fa-solid fa-microphone-lines absolute left-3.5 text-pink-400 text-xs sm:text-sm pointer-events-none z-10';
                 selectCategory('karaoke');
                 showSingleToast('🎤 Modo Karaoke activado: solo canciones Karaoke con letra', 'success');
             } else {
@@ -1487,7 +1726,7 @@
                 btn.classList.add('bg-stage-card', 'text-zinc-200');
                 banner.classList.add('hidden');
                 input.placeholder = 'Buscar en YouTube (ej. Boza, Bad Bunny, merengue) o pegar link...';
-                icon.className = 'fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none';
+                icon.className = 'fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none z-10';
                 showSingleToast('Modo Karaoke desactivado (búsqueda normal)', 'info');
             }
             loadSimilarTracks(currentTrack(), true);
@@ -1498,9 +1737,6 @@
             return /(karaoke|pista|instrumental|con letra|sing along|canta)/i.test(title || '');
         }
 
-        /**
-         * VISUALIZADOR ANIMADO INTELIGENTE PARA MÚSICA SIN VIDEO
-         */
         function isAudioOnlyTrack(track) {
             if (!track) return false;
             const title = (track.title || '').toLowerCase();
@@ -1731,9 +1967,6 @@
             clearInterval(visualizerRotateTimer);
         }
 
-        /**
-         * BÚSQUEDA UNIFICADA EN YOUTUBE (APK NATIVO -> API v3 -> PIPED/INVIDIOUS)
-         */
         async function fetchYouTubeTracks(rawQuery, limit = 12) {
             let results = [];
 
@@ -1801,9 +2034,6 @@
             return results.slice(0, limit);
         }
 
-        /**
-         * TENDENCIAS EN VIVO (CANCIONES INDIVIDUALES DEL MOMENTO)
-         */
         async function refreshLiveTrends() {
             const btnIcon = document.getElementById('trends-refresh-icon');
             if (btnIcon) btnIcon.classList.add('fa-spin');
@@ -1839,9 +2069,6 @@
             }
         }
 
-        /**
-         * SUGERENCIAS DE CANCIONES PARECIDAS A LA ACTUAL + AUTO-DJ + CACHÉ
-         */
         function toggleAutoAddSimilar() {
             appState.autoAddSimilar = !appState.autoAddSimilar;
             const btn = document.getElementById('btn-auto-similar');
@@ -1975,9 +2202,6 @@
             }).join('');
         }
 
-        /**
-         * SINCRONIZACIÓN EN LA NUBE CON FIREBASE REALTIME DATABASE
-         */
         function parseFirebaseInput(raw) {
             const text = (raw || '').trim();
             if (!text) return null;
@@ -2120,12 +2344,17 @@
                 const localLogo = appState.brand.customLogo;
                 const localSplit = appState.brand.landscapeSplitMode;
                 const localOrient = appState.brand.screenOrientation;
+                const localUseKb = appState.brand.useAppKeyboard;
+                const localVkCompact = appState.brand.vkCompact;
                 appState.brand = { ...appState.brand, ...remote.brand };
                 if (!appState.brand.customLogo && localLogo) appState.brand.customLogo = localLogo;
                 appState.brand.landscapeSplitMode = localSplit;
                 appState.brand.screenOrientation = localOrient;
+                appState.brand.useAppKeyboard = localUseKb;
+                appState.brand.vkCompact = localVkCompact;
                 try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
                 applyBrandUI();
+                syncKeyboardModeUI();
                 updateApiStatusIndicator();
             }
 
@@ -2235,9 +2464,6 @@
             showSingleToast('Desconectado de Firebase', 'info');
         }
 
-        /**
-         * CONTROL REMOTO EN TIEMPO REAL VIA FIREBASE
-         */
         function setupRemoteChannels(db, roomPath) {
             if (fbCmdRef) { try { fbCmdRef.off(); } catch (e) {} }
             if (fbRemoteStateRef) { try { fbRemoteStateRef.off(); } catch (e) {} }
@@ -2293,26 +2519,16 @@
 
         function executeIncomingRemoteCommand(cmd) {
             switch (cmd.action) {
-                case 'togglePlay':
-                    togglePlay();
-                    break;
-                case 'next':
-                    playNext();
-                    break;
-                case 'prev':
-                    playPrev();
-                    break;
+                case 'togglePlay': togglePlay(); break;
+                case 'next': playNext(); break;
+                case 'prev': playPrev(); break;
                 case 'toggleCurtain': {
                     const isHidden = document.getElementById('curtain-screen').classList.contains('hidden');
                     toggleCurtain(isHidden);
                     break;
                 }
-                case 'toggleVisualizer':
-                    toggleAudioOnlyMode();
-                    break;
-                case 'toggleKaraoke':
-                    toggleKaraokeMode();
-                    break;
+                case 'toggleVisualizer': toggleAudioOnlyMode(); break;
+                case 'toggleKaraoke': toggleKaraokeMode(); break;
                 case 'playIndex':
                     if (typeof cmd.index === 'number') playIndex(cmd.index);
                     break;
@@ -2465,6 +2681,7 @@
 
         async function handleRemoteSearchSubmit(e) {
             e.preventDefault();
+            hideVirtualKeyboard();
             const input = document.getElementById('remote-search-input');
             const container = document.getElementById('remote-search-results');
             const q = input.value.trim();
@@ -2512,7 +2729,6 @@
             sendRemoteCmd(action, { track });
         }
 
-        // Reproductor Web (solo cuando se abre fuera del APK)
         function buildEmbedUrl(videoId, useJsApi = true) {
             const params = new URLSearchParams({
                 rel: '0',
@@ -2636,9 +2852,6 @@
             executeSearch(q);
         }
 
-        /**
-         * CONTROLES DE REPRODUCCIÓN CON COLA PROTEGIDA
-         */
         function currentTrack() {
             if (appState.adHocTrack) return appState.adHocTrack;
             return appState.queue[appState.currentIndex] || null;
@@ -2686,11 +2899,9 @@
             renderQueue();
             scheduleRemoteStatePublish();
 
-            // Actualizar sugerencias parecidas sin frenar la carga del video
             setTimeout(() => loadSimilarTracks(track, false), 450);
         }
 
-        // Reproduce cualquier canción SIN borrar ni alterar la cola existente
         function playTrackPreservingQueue(track, customToast) {
             if (!track || !track.id) return;
             const existingIdx = appState.queue.findIndex(q => q.id === track.id);
@@ -2759,7 +2970,6 @@
         }
 
         function playNext() {
-            // Si estaba sonando una canción directa fuera de la cola, retomar la cola justo donde iba
             if (appState.adHocTrack) {
                 const resumeIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex < appState.queue.length)
                     ? appState.resumeQueueIndex
@@ -2824,7 +3034,6 @@
             const adHocBadge = document.getElementById('adhoc-playing-badge');
             if (adHocBadge) adHocBadge.classList.toggle('hidden', !appState.adHocTrack);
 
-            // Actualizar vista previa de "A continuación en cola" con miniatura
             const nextTrack = getNextQueueTrack();
             const nextBar = document.getElementById('next-up-bar');
             if (nextBar) {
@@ -2840,7 +3049,7 @@
             }
         }
 
-        // Buscador estilo YouTube + Autocompletado + Modo Karaoke + Búsqueda Nativa en APK
+        // Buscador estilo YouTube + Autocompletado con contraste oscuro garantizado
         function handleSearchInput(val) {
             const clearBtn = document.getElementById('btn-clear-search');
             if (val.trim().length > 0) {
@@ -2899,30 +3108,38 @@
         function renderAutocompleteDropdown(query, list) {
             const dropdown = document.getElementById('autocomplete-dropdown');
             const items = list.length > 0 ? list : [query];
+            // Usamos div role="button" con fondo oscuro fijo para evitar cualquier fondo blanco de Android WebView
             dropdown.innerHTML = items.map(text => {
-                const escaped = String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const escaped = String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 return `
-                    <button type="button" onclick="selectSuggestion('${escaped}')" class="w-full px-3.5 py-2.5 text-left text-xs sm:text-sm text-zinc-200 hover:bg-white/10 flex items-center gap-2.5 transition border-b border-white/5 last:border-0">
-                        <i class="fa-solid ${appState.karaokeMode ? 'fa-microphone-lines text-pink-400' : 'fa-magnifying-glass text-zinc-500'} text-xs shrink-0"></i>
-                        <span class="truncate font-medium">${text}</span>
-                    </button>
+                    <div role="button" tabindex="0" onclick="selectSuggestion('${escaped}')" style="background-color:#0b0f19;color:#ffffff;" class="autocomplete-item w-full px-3.5 py-2.5 text-left text-xs sm:text-sm flex items-center gap-2.5 transition border-b border-white/10 last:border-0">
+                        <i class="fa-solid ${appState.karaokeMode ? 'fa-microphone-lines text-pink-400' : 'fa-magnifying-glass text-cyan-400'} text-xs shrink-0"></i>
+                        <span class="truncate font-semibold text-white">${text}</span>
+                    </div>
                 `;
             }).join('');
             dropdown.classList.remove('hidden');
         }
 
         function selectSuggestion(text) {
-            document.getElementById('yt-search-input').value = text;
+            const input = document.getElementById('yt-search-input');
+            if (input) {
+                input.value = text;
+                input.blur();
+            }
             document.getElementById('autocomplete-dropdown').classList.add('hidden');
+            hideVirtualKeyboard();
             executeSearch(text);
         }
 
         function handleSearchSubmit(e) {
             e.preventDefault();
-            const q = document.getElementById('yt-search-input').value.trim();
+            hideVirtualKeyboard();
+            const input = document.getElementById('yt-search-input');
+            const q = input ? input.value.trim() : '';
             if (!q) return;
             document.getElementById('autocomplete-dropdown').classList.add('hidden');
-            document.getElementById('yt-search-input').blur();
+            if (input) input.blur();
             executeSearch(q);
         }
 
@@ -2993,6 +3210,8 @@
                 : `"${query}"`;
             section.classList.remove('hidden');
             fallbackBanner.classList.add('hidden');
+            // Garantizar que se vea inmediatamente debajo del buscador
+            window.scrollTo({ top: 0, behavior: 'smooth' });
 
             if (directId) {
                 const track = await fetchNoEmbedTrack(directId);
@@ -3104,6 +3323,9 @@
         }
 
         function playTrackEncoded(encoded) {
+            hideVirtualKeyboard();
+            const dropdown = document.getElementById('autocomplete-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
             const track = JSON.parse(decodeURIComponent(encoded));
             playTrackPreservingQueue(track);
         }
@@ -3291,28 +3513,28 @@
                 : (MUSIC_CATALOG[appState.activeCategory] || []);
             if (tracks.length === 0) return;
             appState.queue = [...tracks];
-            saveQueue();
-            playIndex(0);
-            showSingleToast(`Categoría cargada (${tracks.length} canciones)`, 'success');
+        function getNativeInputModeFor(el) {
+            if (!el) return 'text';
+            const orig = (el.dataset.origInputmode || '').toLowerCase();
+            if (el.id === 'unlock-pin-input' || el.id === 'cfg-kiosk-pin' || orig === 'numeric') {
+                return 'numeric';
+            }
+            return orig || 'text';
         }
 
-        function loadSavedPlaylist(idx, replace) {
-            const pl = appState.savedPlaylists[idx];
-            if (!pl || pl.tracks.length === 0) {
-                showSingleToast('Esta lista está vacía', 'warn');
-                return;
+        function applyInputModeToElement(el, useApp) {
+            if (!isTextEditableElement(el)) return;
+            if (el.dataset.origInputmode === undefined) {
+                const rawAttr = (el.getAttribute('inputmode') || '').trim().toLowerCase();
+                el.dataset.origInputmode = (rawAttr && rawAttr !== 'none') ? rawAttr : '';
             }
-            if (replace) {
-                appState.queue = [...pl.tracks];
-                saveQueue();
-                playIndex(0);
-                showSingleToast(`Reproduciendo lista: ${pl.name}`, 'success');
+            if (useApp) {
+                el.setAttribute('inputmode', 'none');
+                try { el.inputMode = 'none'; } catch (e) {}
             } else {
-                appState.queue.push(...pl.tracks);
-                saveQueue();
-                renderQueue();
-                updateNowPlayingUI();
-                showSingleToast(`${pl.tracks.length} canciones añadidas a la cola`, 'info');
+                const nativeMode = getNativeInputModeFor(el);
+                el.setAttribute('inputmode', nativeMode);
+                try { el.inputMode = nativeMode; } catch (e) {}
             }
         }
 
@@ -3358,7 +3580,6 @@
             const container = document.getElementById('queue-list-container');
             document.getElementById('queue-count-badge').textContent = appState.queue.length;
 
-            // Mostrar u ocultar banner de canción directa fuera de la cola
             const adHocBanner = document.getElementById('queue-adhoc-banner');
             if (adHocBanner) {
                 if (appState.adHocTrack) {
@@ -3690,6 +3911,8 @@
             document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
             document.getElementById('cfg-landscape-split').checked = !!tempBrand.landscapeSplitMode;
             document.getElementById('cfg-screen-orientation').value = tempBrand.screenOrientation || 'auto';
+            document.getElementById('cfg-use-app-keyboard').checked = tempBrand.useAppKeyboard !== false;
+            document.getElementById('cfg-vk-compact').checked = !!tempBrand.vkCompact;
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
             document.getElementById('cfg-auto-visualizer').checked = tempBrand.autoVisualizer !== false;
             document.getElementById('cfg-visualizer-idle').value = String(tempBrand.visualizerIdleSeconds || 8);
@@ -3739,13 +3962,19 @@
             tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
             tempBrand.landscapeSplitMode = !!document.getElementById('cfg-landscape-split').checked;
             tempBrand.screenOrientation = document.getElementById('cfg-screen-orientation').value || 'auto';
+            tempBrand.useAppKeyboard = !!document.getElementById('cfg-use-app-keyboard').checked;
+            tempBrand.vkCompact = !!document.getElementById('cfg-vk-compact').checked;
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
             tempBrand.autoVisualizer = !!document.getElementById('cfg-auto-visualizer').checked;
             tempBrand.visualizerIdleSeconds = Number(document.getElementById('cfg-visualizer-idle').value) || 8;
 
             appState.brand = { ...tempBrand };
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+            if (typeof syncCompactStateWithSavedVkLayout === 'function') {
+                syncCompactStateWithSavedVkLayout(!!appState.brand.vkCompact);
+            }
             applyBrandUI();
+            syncKeyboardModeUI();
             updateApiStatusIndicator();
             scheduleCloudPush();
             closeBrandModal();
@@ -3821,6 +4050,855 @@
             toastTimeout = setTimeout(() => {
                 container.innerHTML = '';
             }, 3400);
+        }
+
+        // =====================================================================
+        // MOTOR DEL TECLADO VIRTUAL INTEGRADO (PARTES 1 Y 2)
+        // =====================================================================
+        const VK_LAYOUT_STORAGE_KEY = 'keiler_pro_vk_layout_v1';
+
+        const vkState = {
+            activeInput: null,
+            shift: false,
+            symbols: false,
+            visible: false,
+            initialized: false,
+            calibrating: false,
+            layout: null, // { x, y, w, h, compact }
+            interaction: null, // 'drag' | 'resize' | null
+            pointerId: null,
+            dragStart: null,
+            backspaceTimer: null,
+            backspaceInterval: null
+        };
+
+        const VK_LAYOUT_LETTERS = [
+            ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+            ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ñ'],
+            [
+                { type: 'shift', label: '⇧', flex: 1.45, cls: 'vk-key-action' },
+                'z', 'x', 'c', 'v', 'b', 'n', 'm',
+                { type: 'backspace', label: '⌫', flex: 1.55, cls: 'vk-key-action' }
+            ],
+            [
+                { type: 'symbols', label: '123', flex: 1.35, cls: 'vk-key-action' },
+                { type: 'clear', label: 'Limpiar', flex: 1.45, cls: 'vk-key-action' },
+                { type: 'space', label: 'Espacio', flex: 3.1, cls: '' },
+                { type: 'enter', label: 'Buscar', flex: 1.9, cls: 'vk-key-primary' }
+            ]
+        ];
+
+        const VK_LAYOUT_SYMBOLS = [
+            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+            ['-', '/', ':', ';', '(', ')', '$', '&', '@', '"'],
+            [
+                '.', ',', '?', '!', "'", '_', '+', '=', '#',
+                { type: 'backspace', label: '⌫', flex: 1.5, cls: 'vk-key-action' }
+            ],
+            [
+                { type: 'symbols', label: 'ABC', flex: 1.35, cls: 'vk-key-action' },
+                { type: 'clear', label: 'Limpiar', flex: 1.45, cls: 'vk-key-action' },
+                { type: 'space', label: 'Espacio', flex: 3.1, cls: '' },
+                { type: 'enter', label: 'Buscar', flex: 1.9, cls: 'vk-key-primary' }
+            ]
+        ];
+
+        function isTextEditableElement(el) {
+            if (!el || !el.tagName) return false;
+            const tag = el.tagName.toUpperCase();
+            if (tag === 'TEXTAREA') return !el.disabled && !el.readOnly;
+            if (tag === 'INPUT') {
+                const type = (el.type || 'text').toLowerCase();
+                const nonTextTypes = ['checkbox', 'radio', 'file', 'color', 'range', 'hidden', 'button', 'submit', 'reset'];
+                return !nonTextTypes.includes(type) && !el.disabled && !el.readOnly;
+            }
+            return false;
+        }
+
+        function applyInputModeToElement(el, useApp) {
+            if (!isTextEditableElement(el)) return;
+            if (el.dataset.origInputmode === undefined) {
+                el.dataset.origInputmode = el.getAttribute('inputmode') || '';
+            }
+            if (useApp) {
+                el.setAttribute('inputmode', 'none');
+                try { el.inputMode = 'none'; } catch (e) {}
+            } else {
+                const orig = el.dataset.origInputmode || '';
+                if (orig) {
+                    el.setAttribute('inputmode', orig);
+                    try { el.inputMode = orig; } catch (e) {}
+                } else {
+                    el.removeAttribute('inputmode');
+                    try { el.inputMode = ''; } catch (e) {}
+                }
+            }
+        }
+
+        function applyInputModeToAllFields() {
+            const useApp = appState.brand.useAppKeyboard !== false;
+            document.querySelectorAll('input, textarea').forEach(el => applyInputModeToElement(el, useApp));
+        }
+
+        function getEnterButtonLabel(el) {
+            if (!el) return '↵ Enter';
+            if (el.id === 'yt-search-input' || el.id === 'remote-search-input') return '🔍 Buscar';
+            if (el.id === 'unlock-pin-input') return '🔓 Entrar';
+            if (el.id === 'quick-yt-link-input') return '▶ Cargar';
+            if (el.tagName && el.tagName.toUpperCase() === 'TEXTAREA') return '✓ Listo';
+            return '✓ Enter';
+        }
+
+        // Carga posición, tamaño y modo compacto guardados en localStorage
+        function loadVirtualKeyboardLayout() {
+            try {
+                const raw = localStorage.getItem(VK_LAYOUT_STORAGE_KEY);
+                if (!raw) {
+                    vkState.layout = null;
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    const x = Number(parsed.x);
+                    const y = Number(parsed.y);
+                    const w = Number(parsed.w);
+                    const h = Number(parsed.h);
+                    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h)) {
+                        vkState.layout = {
+                            x,
+                            y,
+                            w,
+                            h,
+                            compact: !!parsed.compact
+                        };
+                        appState.brand.vkCompact = !!parsed.compact;
+                    }
+                }
+            } catch (e) {
+                vkState.layout = null;
+            }
+        }
+
+        function syncCompactStateWithSavedVkLayout(isCompact) {
+            if (!vkState.layout) return;
+            vkState.layout.compact = !!isCompact;
+            vkState.layout.h = isCompact ? Math.min(vkState.layout.h, 210) : Math.max(vkState.layout.h, 238);
+            saveVirtualKeyboardLayout(false);
+        }
+
+        // Calcula la zona segura donde puede vivir el teclado sin salirse ni tapar el video en Pantalla Dividida
+        function getVirtualKeyboardSafeZone() {
+            const vw = window.innerWidth || 360;
+            const vh = window.innerHeight || 640;
+            const pad = 6;
+
+            // 1) En APK con Pantalla Dividida activa, todo este WebView es el panel derecho de búsqueda/controles
+            if (document.body.classList.contains('apk-split-active')) {
+                return {
+                    minX: pad,
+                    maxX: Math.max(pad + 200, vw - pad),
+                    minY: pad,
+                    maxY: Math.max(pad + 150, vh - pad),
+                    label: 'Panel Controles'
+                };
+            }
+
+            // 2) En navegador/web con Modo Horizontal / Pantalla Dividida activo: evitar siempre tapar #player-stage
+            if (document.body.classList.contains('landscape-split-mode')) {
+                const stage = document.getElementById('player-stage');
+                if (stage && stage.offsetParent !== null) {
+                    const rect = stage.getBoundingClientRect();
+                    const videoVisible = rect.width > 40 && rect.height > 40 && rect.bottom > 0 && rect.top < vh;
+                    if (videoVisible) {
+                        const spaceRight = vw - rect.right - pad;
+                        const spaceBelow = vh - rect.bottom - pad;
+                        // Si hay panel derecho libre al lado del video (desktop/TV horizontal), restringir al panel derecho
+                        if (spaceRight >= 250) {
+                            return {
+                                minX: Math.min(vw - 250, Math.ceil(rect.right) + 8),
+                                maxX: vw - pad,
+                                minY: pad,
+                                maxY: vh - pad,
+                                label: 'Panel Controles'
+                            };
+                        }
+                        // Si el video está arriba en pantalla cuadrada/tablet, restringir por debajo del video
+                        if (spaceBelow >= 168) {
+                            return {
+                                minX: pad,
+                                maxX: vw - pad,
+                                minY: Math.max(pad, Math.ceil(rect.bottom) + 6),
+                                maxY: vh - pad,
+                                label: 'Zona Controles'
+                            };
+                        }
+                    }
+                }
+            }
+
+            return {
+                minX: pad,
+                maxX: Math.max(pad + 200, vw - pad),
+                minY: pad,
+                maxY: Math.max(pad + 150, vh - pad),
+                label: 'Flotante'
+            };
+        }
+
+        function applyVirtualKeyboardBounds() {
+            const vk = document.getElementById('app-virtual-keyboard');
+            if (!vk) return;
+
+            const zone = getVirtualKeyboardSafeZone();
+            const zoneW = Math.max(220, zone.maxX - zone.minX);
+            const zoneH = Math.max(158, zone.maxY - zone.minY);
+            const compact = !!appState.brand.vkCompact;
+            vk.classList.toggle('vk-compact', compact);
+
+            const zoneBadge = document.getElementById('vk-zone-badge');
+            if (zoneBadge) zoneBadge.textContent = zone.label;
+
+            const minW = Math.min(260, zoneW);
+            const maxW = Math.min(zoneW, 760);
+            const minH = Math.min(compact ? 158 : 186, zoneH);
+            const maxH = Math.min(zoneH, 420);
+
+            let targetW;
+            let targetH;
+            let targetX;
+            let targetY;
+
+            if (vkState.layout) {
+                targetW = Math.max(minW, Math.min(maxW, Math.round(vkState.layout.w)));
+                targetH = Math.max(minH, Math.min(maxH, Math.round(vkState.layout.h)));
+                targetX = Math.round(vkState.layout.x);
+                targetY = Math.round(vkState.layout.y);
+            } else {
+                const defaultW = compact ? 380 : 520;
+                const defaultH = compact ? 192 : 244;
+                targetW = Math.max(minW, Math.min(maxW, defaultW));
+                targetH = Math.max(minH, Math.min(maxH, defaultH));
+                targetX = Math.round(zone.minX + (zoneW - targetW) / 2);
+                targetY = Math.round(zone.maxY - targetH);
+            }
+
+            // Bloquea que el teclado se salga por cualquiera de los 4 bordes de la zona segura
+            const maxAllowedX = Math.max(zone.minX, zone.maxX - targetW);
+            const maxAllowedY = Math.max(zone.minY, zone.maxY - targetH);
+            targetX = Math.max(zone.minX, Math.min(maxAllowedX, targetX));
+            targetY = Math.max(zone.minY, Math.min(maxAllowedY, targetY));
+
+            vk.style.width = `${targetW}px`;
+            vk.style.height = `${targetH}px`;
+            vk.style.left = `${targetX}px`;
+            vk.style.top = `${targetY}px`;
+
+            if (vkState.layout) {
+                vkState.layout.x = targetX;
+                vkState.layout.y = targetY;
+                vkState.layout.w = targetW;
+                vkState.layout.h = targetH;
+                vkState.layout.compact = compact;
+            }
+        }
+
+        function getEventClientPoint(e) {
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            if (e.changedTouches && e.changedTouches.length > 0) {
+                return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function bindVirtualKeyboardDragAndResize() {
+            const vk = document.getElementById('app-virtual-keyboard');
+            const dragHandle = document.getElementById('vk-drag-handle');
+            const resizeHandle = document.getElementById('vk-resize-handle');
+            if (!vk || !dragHandle || !resizeHandle) return;
+
+            const startInteraction = (mode, e) => {
+                if (mode === 'drag' && e.target && e.target.closest('button')) return;
+                if (e.type === 'mousedown' && e.button !== 0) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const pt = getEventClientPoint(e);
+                const rect = vk.getBoundingClientRect();
+                vkState.interaction = mode;
+                vkState.pointerId = (typeof e.pointerId === 'number') ? e.pointerId : null;
+                vkState.dragStart = {
+                    clientX: pt.x,
+                    clientY: pt.y,
+                    x: rect.left,
+                    y: rect.top,
+                    w: rect.width,
+                    h: rect.height
+                };
+                vk.classList.add('vk-interacting');
+
+                const captureTarget = mode === 'drag' ? dragHandle : resizeHandle;
+                if (vkState.pointerId !== null && captureTarget.setPointerCapture) {
+                    try { captureTarget.setPointerCapture(vkState.pointerId); } catch (err) {}
+                }
+            };
+
+            const moveInteraction = (e) => {
+                if (!vkState.interaction || !vkState.dragStart) return;
+                if (vkState.pointerId !== null && typeof e.pointerId === 'number' && e.pointerId !== vkState.pointerId) return;
+
+                if (e.cancelable) e.preventDefault();
+                const pt = getEventClientPoint(e);
+                const dx = pt.x - vkState.dragStart.clientX;
+                const dy = pt.y - vkState.dragStart.clientY;
+                const compact = !!appState.brand.vkCompact;
+
+                if (vkState.interaction === 'drag') {
+                    vkState.layout = {
+                        x: vkState.dragStart.x + dx,
+                        y: vkState.dragStart.y + dy,
+                        w: vkState.dragStart.w,
+                        h: vkState.dragStart.h,
+                        compact
+                    };
+                } else if (vkState.interaction === 'resize') {
+                    vkState.layout = {
+                        x: vkState.dragStart.x,
+                        y: vkState.dragStart.y,
+                        w: vkState.dragStart.w + dx,
+                        h: vkState.dragStart.h + dy,
+                        compact
+                    };
+                }
+                applyVirtualKeyboardBounds();
+            };
+
+            const endInteraction = (e) => {
+                if (!vkState.interaction) return;
+                if (vkState.pointerId !== null && typeof e.pointerId === 'number' && e.pointerId !== vkState.pointerId) return;
+
+                const captureTarget = vkState.interaction === 'drag' ? dragHandle : resizeHandle;
+                if (vkState.pointerId !== null && captureTarget.releasePointerCapture) {
+                    try { captureTarget.releasePointerCapture(vkState.pointerId); } catch (err) {}
+                }
+
+                vkState.interaction = null;
+                vkState.pointerId = null;
+                vkState.dragStart = null;
+                vk.classList.remove('vk-interacting');
+                saveVirtualKeyboardLayout(false);
+            };
+
+            if ('PointerEvent' in window) {
+                dragHandle.addEventListener('pointerdown', (e) => startInteraction('drag', e));
+                resizeHandle.addEventListener('pointerdown', (e) => startInteraction('resize', e));
+                window.addEventListener('pointermove', moveInteraction, { passive: false });
+                window.addEventListener('pointerup', endInteraction);
+                window.addEventListener('pointercancel', endInteraction);
+            } else {
+                dragHandle.addEventListener('touchstart', (e) => startInteraction('drag', e), { passive: false });
+                resizeHandle.addEventListener('touchstart', (e) => startInteraction('resize', e), { passive: false });
+                dragHandle.addEventListener('mousedown', (e) => startInteraction('drag', e));
+                resizeHandle.addEventListener('mousedown', (e) => startInteraction('resize', e));
+                window.addEventListener('touchmove', moveInteraction, { passive: false });
+                window.addEventListener('mousemove', moveInteraction);
+                window.addEventListener('touchend', endInteraction);
+                window.addEventListener('touchcancel', endInteraction);
+                window.addEventListener('mouseup', endInteraction);
+            }
+        }
+
+        function renderVirtualKeyboardKeys() {
+            const container = document.getElementById('vk-keys-container');
+            if (!container) return;
+
+            const rows = vkState.symbols ? VK_LAYOUT_SYMBOLS : VK_LAYOUT_LETTERS;
+            const enterLabel = getEnterButtonLabel(vkState.activeInput);
+            const fragment = document.createDocumentFragment();
+
+            rows.forEach((row) => {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'flex items-center gap-1 w-full flex-1';
+
+                row.forEach((item) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.setAttribute('tabindex', '-1');
+
+                    if (typeof item === 'string') {
+                        const ch = (!vkState.symbols && vkState.shift) ? item.toUpperCase() : item;
+                        btn.className = 'vk-key text-xs sm:text-sm';
+                        btn.textContent = ch;
+                        btn.dataset.vkType = 'char';
+                        btn.dataset.vkVal = ch;
+                    } else {
+                        const isShiftActive = item.type === 'shift' && vkState.shift;
+                        btn.className = `vk-key text-[11px] sm:text-xs ${isShiftActive ? 'vk-key-primary' : (item.cls || '')}`;
+                        btn.textContent = item.type === 'enter' ? enterLabel : item.label;
+                        btn.style.flex = `${item.flex || 1} 1 0%`;
+                        btn.dataset.vkType = item.type;
+                    }
+
+                    btn.addEventListener('pointerdown', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        btn.classList.add('vk-pressed');
+                        handleVirtualKeyAction(btn.dataset.vkType, btn.dataset.vkVal || '');
+
+                        if (btn.dataset.vkType === 'backspace') {
+                            clearVirtualBackspaceTimers();
+                            vkState.backspaceTimer = setTimeout(() => {
+                                vkState.backspaceInterval = setInterval(() => {
+                                    handleVirtualKeyAction('backspace', '');
+                                }, 65);
+                            }, 380);
+                        }
+                    });
+
+                    const releaseKey = () => {
+                        btn.classList.remove('vk-pressed');
+                        if (btn.dataset.vkType === 'backspace') clearVirtualBackspaceTimers();
+                    };
+                    btn.addEventListener('pointerup', releaseKey);
+                    btn.addEventListener('pointercancel', releaseKey);
+                    btn.addEventListener('pointerleave', releaseKey);
+
+                    rowEl.appendChild(btn);
+                });
+
+                fragment.appendChild(rowEl);
+            });
+
+            container.innerHTML = '';
+            container.appendChild(fragment);
+        }
+
+        function clearVirtualBackspaceTimers() {
+            if (vkState.backspaceTimer) {
+                clearTimeout(vkState.backspaceTimer);
+                vkState.backspaceTimer = null;
+            }
+            if (vkState.backspaceInterval) {
+                clearInterval(vkState.backspaceInterval);
+                vkState.backspaceInterval = null;
+            }
+        }
+
+        function dispatchVirtualInputEvents(el) {
+            if (!el) return;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function insertTextIntoActiveInput(text) {
+            const el = vkState.activeInput;
+            if (!el) return;
+
+            const maxLen = (typeof el.maxLength === 'number' && el.maxLength > 0) ? el.maxLength : -1;
+            const currentVal = String(el.value || '');
+            let start = currentVal.length;
+            let end = currentVal.length;
+            let hasSelection = false;
+
+            try {
+                if (typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+                    start = el.selectionStart;
+                    end = el.selectionEnd;
+                    hasSelection = true;
+                }
+            } catch (e) {}
+
+            let nextVal = currentVal.slice(0, start) + text + currentVal.slice(end);
+            if (maxLen > 0 && nextVal.length > maxLen) {
+                nextVal = nextVal.slice(0, maxLen);
+            }
+            el.value = nextVal;
+
+            if (hasSelection) {
+                const nextPos = Math.min(nextVal.length, start + text.length);
+                try { el.setSelectionRange(nextPos, nextPos); } catch (e) {}
+            }
+            dispatchVirtualInputEvents(el);
+        }
+
+        function deleteCharFromActiveInput() {
+            const el = vkState.activeInput;
+            if (!el) return;
+
+            const currentVal = String(el.value || '');
+            if (!currentVal.length) return;
+
+            let start = currentVal.length;
+            let end = currentVal.length;
+            let hasSelection = false;
+
+            try {
+                if (typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+                    start = el.selectionStart;
+                    end = el.selectionEnd;
+                    hasSelection = true;
+                }
+            } catch (e) {}
+
+            let nextPos = start;
+            if (hasSelection && start !== end) {
+                el.value = currentVal.slice(0, start) + currentVal.slice(end);
+                nextPos = start;
+            } else if (start > 0) {
+                el.value = currentVal.slice(0, start - 1) + currentVal.slice(end);
+                nextPos = start - 1;
+            } else {
+                return;
+            }
+
+            if (hasSelection) {
+                try { el.setSelectionRange(nextPos, nextPos); } catch (e) {}
+            }
+            dispatchVirtualInputEvents(el);
+        }
+
+        function triggerVirtualEnterAction() {
+            const el = vkState.activeInput;
+            hideVirtualKeyboard();
+            if (!el) return;
+
+            try { el.blur(); } catch (e) {}
+
+            if (el.id === 'yt-search-input') {
+                const dropdown = document.getElementById('autocomplete-dropdown');
+                if (dropdown) dropdown.classList.add('hidden');
+                const q = el.value.trim();
+                if (q) executeSearch(q);
+                return;
+            }
+
+            if (el.id === 'unlock-pin-input') {
+                verifyUnlockPin();
+                return;
+            }
+
+            if (el.form) {
+                if (typeof el.form.requestSubmit === 'function') {
+                    el.form.requestSubmit();
+                } else {
+                    el.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+                return;
+            }
+
+            if (el.id === 'new-pl-name') { confirmSaveQueueAsPlaylist(); return; }
+            if (el.id === 'empty-pl-name') { confirmCreatePlaylist(); return; }
+
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+        }
+
+        function handleVirtualKeyAction(type, val) {
+            if (!vkState.activeInput && type !== 'shift' && type !== 'symbols') return;
+
+            switch (type) {
+                case 'char':
+                    insertTextIntoActiveInput(val);
+                    if (vkState.shift) {
+                        vkState.shift = false;
+                        renderVirtualKeyboardKeys();
+                    }
+                    break;
+                case 'space':
+                    insertTextIntoActiveInput(' ');
+                    break;
+                case 'backspace':
+                    deleteCharFromActiveInput();
+                    break;
+                case 'clear':
+                    if (vkState.activeInput) {
+                        vkState.activeInput.value = '';
+                        dispatchVirtualInputEvents(vkState.activeInput);
+                    }
+                    break;
+                case 'shift':
+                    vkState.shift = !vkState.shift;
+                    renderVirtualKeyboardKeys();
+                    break;
+                case 'symbols':
+                    vkState.symbols = !vkState.symbols;
+                    renderVirtualKeyboardKeys();
+                    break;
+                case 'enter':
+                    triggerVirtualEnterAction();
+                    break;
+            }
+        }
+
+        function showVirtualKeyboardFor(el) {
+            if (appState.brand.useAppKeyboard === false) return;
+            if (!isTextEditableElement(el)) return;
+
+            applyInputModeToElement(el, true);
+            vkState.activeInput = el;
+            vkState.visible = true;
+
+            // En campos numéricos/PIN abre directamente en modo números (123)
+            const origMode = (el.dataset.origInputmode || '').toLowerCase();
+            vkState.symbols = (el.id === 'unlock-pin-input' || el.id === 'cfg-kiosk-pin' || origMode === 'numeric');
+
+            const vk = document.getElementById('app-virtual-keyboard');
+            if (!vk) return;
+
+            applyVirtualKeyboardBounds();
+            renderVirtualKeyboardKeys();
+            vk.classList.add('vk-visible');
+        }
+
+        function initVirtualKeyboardEngine() {
+            if (vkState.initialized) return;
+            vkState.initialized = true;
+
+            loadVirtualKeyboardLayout();
+            syncKeyboardModeUI();
+            applyInputModeToAllFields();
+            renderVirtualKeyboardKeys();
+            bindVirtualKeyboardDragAndResize();
+
+            // Intercepta antes del focus para impedir que Android WebView abra el teclado nativo
+            const interceptBeforeFocus = (e) => {
+                if (appState.brand.useAppKeyboard === false) return;
+                const target = e.target;
+                if (isTextEditableElement(target)) {
+                    applyInputModeToElement(target, true);
+                    showVirtualKeyboardFor(target);
+                }
+            };
+            document.addEventListener('pointerdown', interceptBeforeFocus, true);
+            document.addEventListener('focusin', (e) => {
+                if (appState.brand.useAppKeyboard === false) return;
+                if (isTextEditableElement(e.target)) {
+                    showVirtualKeyboardFor(e.target);
+                }
+            }, true);
+
+            // Cierra el teclado virtual al tocar fuera de él y fuera de campos editables
+            document.addEventListener('pointerdown', (e) => {
+                if (!vkState.visible || vkState.interaction) return;
+                const vk = document.getElementById('app-virtual-keyboard');
+                const dropdown = document.getElementById('autocomplete-dropdown');
+                const clearBtn = document.getElementById('btn-clear-search');
+                const kbToggleBtn = document.getElementById('btn-keyboard-mode');
+                const target = e.target;
+
+                if (vk && vk.contains(target)) return;
+                if (isTextEditableElement(target)) return;
+                if (dropdown && dropdown.contains(target)) return;
+                if (clearBtn && clearBtn.contains(target)) return;
+                if (kbToggleBtn && kbToggleBtn.contains(target)) return;
+
+                hideVirtualKeyboard();
+            });
+
+            window.addEventListener('resize', () => {
+                if (vkState.visible) applyVirtualKeyboardBounds();
+            });
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    if (vkState.visible) applyVirtualKeyboardBounds();
+                }, 220);
+            });
+            window.addEventListener('scroll', () => {
+                if (vkState.visible && !IS_NATIVE_APK && document.body.classList.contains('landscape-split-mode')) {
+                    applyVirtualKeyboardBounds();
+                }
+            }, { passive: true });
+        }
+
+        function syncKeyboardModeUI() {
+            const useApp = appState.brand.useAppKeyboard !== false;
+            const btn = document.getElementById('btn-keyboard-mode');
+            const label = document.getElementById('label-keyboard-mode');
+            const compactIcon = document.getElementById('vk-compact-icon');
+
+            if (btn) btn.classList.toggle('keyboard-app-active-btn', useApp);
+            if (label) label.textContent = useApp ? 'Teclado App' : 'Nativo';
+            if (compactIcon) {
+                compactIcon.className = appState.brand.vkCompact ? 'fa-solid fa-expand text-[10px]' : 'fa-solid fa-compress text-[10px]';
+            }
+
+            applyInputModeToAllFields();
+            if (!useApp) hideVirtualKeyboard();
+            else if (vkState.visible) applyVirtualKeyboardBounds();
+
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge && typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
+                window.AndroidBridge.setUseAppKeyboard(useApp);
+            }
+        }
+
+        function toggleAppKeyboardMode() {
+            const useApp = !(appState.brand.useAppKeyboard !== false);
+            appState.brand.useAppKeyboard = useApp;
+            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+            syncKeyboardModeUI();
+            if (!useApp) {
+                applyInputModeToAllFields();
+                hideVirtualKeyboard();
+            }
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge && typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
+                window.AndroidBridge.setUseAppKeyboard(useApp);
+            }
+            showSingleToast(useApp ? '⌨️ Teclado Integrado activado' : '📱 Teclado Nativo de la pantalla activado', 'info');
+        }
+        }
+
+        function toggleAppKeyboardMode() {
+            appState.brand.useAppKeyboard = !(appState.brand.useAppKeyboard !== false);
+            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+            syncKeyboardModeUI();
+            if (!appState.brand.useAppKeyboard) hideVirtualKeyboard();
+            showSingleToast(appState.brand.useAppKeyboard ? '⌨️ Teclado Integrado activado' : '📱 Teclado Nativo de la pantalla activado', 'info');
+        }
+
+        function toggleVirtualKeyboardCompact() {
+            appState.brand.vkCompact = !appState.brand.vkCompact;
+            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+
+            const vk = document.getElementById('app-virtual-keyboard');
+            const rect = (vk && vkState.visible) ? vk.getBoundingClientRect() : null;
+            const baseLayout = vkState.layout || (rect && rect.width > 0 ? {
+                x: rect.left,
+                y: rect.top,
+                w: rect.width,
+                h: rect.height
+            } : null);
+
+            if (baseLayout) {
+                if (appState.brand.vkCompact) {
+                    vkState.layout = {
+                        x: baseLayout.x,
+                        y: baseLayout.y + 32,
+                        w: Math.max(260, Math.min(baseLayout.w, 390)),
+                        h: Math.max(158, Math.min(baseLayout.h, 194)),
+                        compact: true
+                    };
+                } else {
+                    vkState.layout = {
+                        x: baseLayout.x,
+                        y: Math.max(6, baseLayout.y - 32),
+                        w: Math.max(baseLayout.w, 460),
+                        h: Math.max(baseLayout.h, 244),
+                        compact: false
+                    };
+                }
+            }
+
+            syncKeyboardModeUI();
+            applyVirtualKeyboardBounds();
+            saveVirtualKeyboardLayout(false);
+            showSingleToast(appState.brand.vkCompact ? 'Teclado recogido (modo pequeño)' : 'Teclado en tamaño normal', 'info');
+        }
+
+        function saveVirtualKeyboardLayout(showToast = false) {
+            const vk = document.getElementById('app-virtual-keyboard');
+            if (!vkState.layout && vk && vkState.visible) {
+                const rect = vk.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    vkState.layout = {
+                        x: Math.round(rect.left),
+                        y: Math.round(rect.top),
+                        w: Math.round(rect.width),
+                        h: Math.round(rect.height),
+                        compact: !!appState.brand.vkCompact
+                    };
+                }
+            }
+
+            if (vkState.layout) {
+                vkState.layout.compact = !!appState.brand.vkCompact;
+                try {
+                    localStorage.setItem(VK_LAYOUT_STORAGE_KEY, JSON.stringify({
+                        x: Math.round(vkState.layout.x),
+                        y: Math.round(vkState.layout.y),
+                        w: Math.round(vkState.layout.w),
+                        h: Math.round(vkState.layout.h),
+                        compact: !!vkState.layout.compact
+                    }));
+                } catch (e) {}
+            }
+
+            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+
+            if (vkState.calibrating) {
+                vkState.calibrating = false;
+                if (vk) vk.classList.remove('vk-calibrating');
+            }
+
+            if (showToast) {
+                showSingleToast('💾 Posición y tamaño del teclado guardados en ajustes', 'success');
+            }
+        }
+
+        function switchToNativeKeyboardQuick() {
+            const prevInput = vkState.activeInput;
+            appState.brand.useAppKeyboard = false;
+            try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+            syncKeyboardModeUI();
+            hideVirtualKeyboard();
+            if (prevInput) {
+                setTimeout(() => {
+                    try { prevInput.focus(); } catch (e) {}
+                }, 60);
+            }
+            showSingleToast('📱 Cambiado a Teclado Nativo de la pantalla', 'info');
+        }
+
+        function hideVirtualKeyboard() {
+            clearVirtualBackspaceTimers();
+            vkState.visible = false;
+            vkState.calibrating = false;
+            vkState.interaction = null;
+            vkState.pointerId = null;
+            vkState.dragStart = null;
+            const vk = document.getElementById('app-virtual-keyboard');
+            if (vk) {
+                vk.classList.remove('vk-visible', 'vk-calibrating', 'vk-interacting');
+            }
+        }
+
+        function openKeyboardCalibrationFromSettings() {
+            closeBrandModal();
+            if (appState.brand.useAppKeyboard === false) {
+                appState.brand.useAppKeyboard = true;
+                try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+                syncKeyboardModeUI();
+            }
+
+            const vk = document.getElementById('app-virtual-keyboard');
+            const searchInput = document.getElementById('yt-search-input');
+            vkState.activeInput = searchInput || vkState.activeInput;
+            vkState.visible = true;
+            vkState.calibrating = true;
+            vkState.symbols = false;
+
+            if (vk) {
+                applyVirtualKeyboardBounds();
+                renderVirtualKeyboardKeys();
+                vk.classList.add('vk-visible', 'vk-calibrating');
+            }
+            showSingleToast('Arrastra la barra superior, redimensiona en la esquina y pulsa 💾 Guardar', 'info');
+        }
+
+        function resetVirtualKeyboardLayout() {
+            vkState.layout = null;
+            appState.brand.vkCompact = false;
+            try {
+                localStorage.removeItem(VK_LAYOUT_STORAGE_KEY);
+                localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand));
+            } catch (e) {}
+
+            const cfgCompact = document.getElementById('cfg-vk-compact');
+            if (cfgCompact) cfgCompact.checked = false;
+
+            syncKeyboardModeUI();
+            applyVirtualKeyboardBounds();
+            showSingleToast('Posición y tamaño del teclado restablecidos', 'info');
         }
     </script>
 </body>
