@@ -345,7 +345,7 @@ fillPaint.setAlpha(255);
 }
 }
 EOF
-​- name: Generar motor nativo de YouTube v4.9 (AudioFocus + DJ Sin Cortes + Calidad Adaptativa + Modo TV)
+​- name: Generar motor nativo de YouTube v4.9 Calidad Adaptativa + Modo TV + Transición DJ Sin Cortes
 run: |
 cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
 package com.keiler.player;
@@ -461,9 +461,9 @@ private boolean visualizerManualOff = false;
 private String screenOrientationMode = "auto";
 private boolean lastReportedSplitState = false;
 private boolean useAppKeyboard = true;
-​// Calidad de video adaptativa y Modo TV nativo (v4.9)
+​// v4.9: Calidad adaptativa según velocidad de internet + Modo TV nativo
 private String videoQualityMode = "auto_max";
-private boolean tvModeActive = false;
+private boolean tvMode = false;
 ​// Estado de Auto-DJ Pro y Transición DJ de Un Solo Dueño de Audio
 private boolean autoDjEnabled = false;
 private int autoDjCrossfadeSec = 8;
@@ -691,14 +691,14 @@ scheduleAutoVisualizer(visualizerIdleSeconds * 1000L);
 ​uiWebView = new WebView(this) {
 @Override
 public boolean onCheckIsTextEditor() {
-if (useAppKeyboard) {
+if (useAppKeyboard && !tvMode) {
 return false;
 }
 return super.onCheckIsTextEditor();
 }
 ​@Override
 public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
-if (useAppKeyboard) {
+if (useAppKeyboard && !tvMode) {
 hideAndroidSoftKeyboard();
 return null;
 }
@@ -966,7 +966,7 @@ String wakeJs = "(function(){"
 + "window.__keilerWatchdogKickDone=false;"
 + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
 + "var mp=document.getElementById('movie_player');"
-+ "if(!v) return;"
++ "if(!v) return 'UNKNOWN';"
 + "var shouldPlay=" + (shouldResume ? "true" : "false") + ";"
 + "if(shouldPlay && !window.__keilerUserPaused && !v.ended){"
 + " try{v.muted=false; v.volume=1.0;}catch(e){}"
@@ -979,13 +979,19 @@ String wakeJs = "(function(){"
 + "var playingNow = !v.paused && !v.ended;"
 + "window.__keilerLastPlaying = playingNow;"
 + "if(window.YTPlayerBridge && window.YTPlayerBridge.onPlaybackState){window.YTPlayerBridge.onPlaybackState(playingNow);}"
++ "return playingNow ? 'PLAYING' : 'PAUSED';"
 + "})();";
-getActiveDeck().evaluateJavascript(wakeJs, null);
+getActiveDeck().evaluateJavascript(wakeJs, res -> {
+boolean playingNow = res != null && res.contains("PLAYING");
+if (res != null && (res.contains("PLAYING") || res.contains("PAUSED"))) {
+isCurrentlyPlaying = playingNow;
+}
 if (uiWebView != null) {
 uiWebView.evaluateJavascript(
 "if(window.__onNativeAppResumed) window.__onNativeAppResumed(" + isCurrentlyPlaying + ");",
 null);
 }
+});
 }, 260L);
 }
 ​@Override
@@ -1057,10 +1063,11 @@ DisplayMetrics dm = getResources().getDisplayMetrics();
 int screenW = dm.widthPixels;
 int screenH = dm.heightPixels;
 boolean isLandscapeScreen = screenW > screenH;
-boolean useSplitLayout = landscapeSplitEnabled && isLandscapeScreen;
+boolean useSplitLayout = !tvMode && landscapeSplitEnabled && isLandscapeScreen;
 ​FrameLayout.LayoutParams pLp = (FrameLayout.LayoutParams) playerContainer.getLayoutParams();
 FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) uiWebView.getLayoutParams();
 ​if (playerFullscreen) {
+uiWebView.setBackgroundColor(Color.parseColor("#07090e"));
 if (pLp.width != ViewGroup.LayoutParams.MATCH_PARENT || pLp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
 pLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
 pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -1070,21 +1077,23 @@ if (uiWebView.getVisibility() != View.GONE) {
 uiWebView.setVisibility(View.GONE);
 }
 exitFsBtn.setVisibility(View.VISIBLE);
-} else if (tvModeActive) {
+} else if (tvMode) {
+// Modo TV: video a pantalla completa detrás y uiWebView transparente encima con HUD + Buscador TV
 if (pLp.width != ViewGroup.LayoutParams.MATCH_PARENT || pLp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
 pLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
 pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
 playerContainer.setLayoutParams(pLp);
 }
-if (uiWebView.getVisibility() != View.VISIBLE) {
-uiWebView.setVisibility(View.VISIBLE);
-}
-uiWebView.setBackgroundColor(Color.TRANSPARENT);
 if (uLp.topMargin != 0 || uLp.leftMargin != 0) {
 uLp.topMargin = 0;
 uLp.leftMargin = 0;
 uiWebView.setLayoutParams(uLp);
 }
+uiWebView.setBackgroundColor(Color.TRANSPARENT);
+if (uiWebView.getVisibility() != View.VISIBLE) {
+uiWebView.setVisibility(View.VISIBLE);
+}
+uiWebView.bringToFront();
 if (customView == null) {
 exitFsBtn.setVisibility(View.GONE);
 }
@@ -1186,7 +1195,7 @@ wv.evaluateJavascript(js, null);
 applyFullscreenRestrictionInDeck(deckA);
 applyFullscreenRestrictionInDeck(deckB);
 }
-​private void applyVideoQualityModeToDeck(WebView wv) {
+​private void applyVideoQualityToDeck(WebView wv) {
 if (wv == null) return;
 String safeMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 ? videoQualityMode.replaceAll("[^a-zA-Z0-9_]", "")
@@ -1194,7 +1203,6 @@ String safeMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 String js = "(function(){"
 + "window.__keilerQualityMode = '" + safeMode + "';"
 + "window.__keilerQualityStepDown = 0;"
-+ "window.__keilerLastQualityVid = '';"
 + "if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(true); }"
 + "})();";
 wv.evaluateJavascript(js, null);
@@ -1203,10 +1211,14 @@ wv.evaluateJavascript(js, null);
 WebView wv = getDeckByIndex(deckIndex);
 if (wv == null) return;
 boolean isStandby = (deckIndex != activeDeck) && !isCrossfading;
+String safeMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
+? videoQualityMode.replaceAll("[^a-zA-Z0-9_]", "")
+: "auto_max";
 String js = "(function(){"
 + "window.__keilerDeckIndex = " + deckIndex + ";"
 + "window.__keilerIsStandby = " + (isStandby ? "true" : "false") + ";"
 + "window.__keilerAutoDj = " + (autoDjEnabled ? "true" : "false") + ";"
++ "window.__keilerQualityMode = '" + safeMode + "';"
 + "})();";
 wv.evaluateJavascript(js, null);
 }
@@ -1322,7 +1334,6 @@ deckHasYouTube[standbyIdx] = false;
 ​standby.setAlpha(0f);
 standby.setZ(1f);
 getActiveDeck().setZ(2f);
-// Carga el deck secundario completamente silenciado para no perturbar el AudioFocus del deck activo
 standby.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
 ​if (crossfadeOnStandbyReady) {
 if (crossfadeWaitTask != null) mainHandler.removeCallbacks(crossfadeWaitTask);
@@ -1371,8 +1382,7 @@ crossfadeStageStartMs = SystemClock.uptimeMillis();
 crossfadeLastKickMs = crossfadeStageStartMs;
 crossfadeInStartTime = -1.0;
 crossfadeInDeckAdvanced = false;
-​// Arranca inDeck UNA sola vez (sin spammear play() cada 60ms)
-inDeck.evaluateJavascript(
+​inDeck.evaluateJavascript(
 "(function(){"
 + "window.__keilerIsStandby=false;"
 + "window.__keilerCrossfading=true;"
@@ -1404,8 +1414,7 @@ inDeck.evaluateJavascript(
 + "else if(v){try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}"
 + "if(typeof window.__keilerApplyOptimalQuality==='function'){window.__keilerApplyOptimalQuality(true);}"
 + "})();", null);
-​// Seguro de 4 segundos a partir del relevo: si inDeck no avanza, carga limpio en el deck activo
-if (crossfadeSafetyTask != null) mainHandler.removeCallbacks(crossfadeSafetyTask);
+​if (crossfadeSafetyTask != null) mainHandler.removeCallbacks(crossfadeSafetyTask);
 crossfadeSafetyTask = () -> {
 if (gen != crossfadeGeneration || !isCrossfading) return;
 if (!crossfadeInDeckAdvanced) {
@@ -1432,11 +1441,9 @@ final String targetTitle = preloadedVideoTitle;
 ​final long totalMs = Math.max(2400L, autoDjCrossfadeSec * 1000L);
 final long fadeOutMs = Math.max(900L, Math.min(3400L, Math.round(totalMs * 0.42f)));
 final long fadeInMs = Math.max(1000L, Math.min(3600L, Math.round(totalMs * 0.48f)));
-​// Si el deck actual no está reproduciendo, salta directo al relevo sin espera
-if (!isCurrentlyPlaying) {
+​if (!isCurrentlyPlaying) {
 enterCrossfadeHandoff(gen, outIdx, inIdx, targetVideoId, targetTitle);
 } else {
-// Etapa 1: Fade-Out limpio en outDeck mientras inDeck permanece silenciado y en pausa
 crossfadeStage = 1;
 crossfadeStageStartMs = SystemClock.uptimeMillis();
 outDeck.setZ(2f);
@@ -1463,7 +1470,6 @@ inDeck.setAlpha(0f);
 public void run() {
 if (gen != crossfadeGeneration || !isCrossfading) return;
 ​if (crossfadeStage == 1) {
-// Etapa 1: Fade-Out suave de outDeck (curva coseno, sin tocar inDeck)
 long elapsedOut = SystemClock.uptimeMillis() - crossfadeStageStartMs;
 float pOut = Math.min(1f, Math.max(0f, elapsedOut / (float) fadeOutMs));
 float outVol = (float) Math.cos(pOut * Math.PI * 0.5);
@@ -1486,7 +1492,6 @@ mainHandler.postDelayed(this, 90L);
 return;
 }
 ​if (crossfadeStage == 2) {
-// Etapa 2: Confirmar arranque real de inDeck antes de subir el volumen (sin spammear play)
 long nowMs = SystemClock.uptimeMillis();
 final boolean allowRetryKick = (nowMs - crossfadeLastKickMs) >= 900L;
 if (allowRetryKick) {
@@ -1532,7 +1537,6 @@ crossfadeStageStartMs = SystemClock.uptimeMillis();
 return;
 }
 ​if (crossfadeStage == 3) {
-// Etapa 3: Fade-In suave de inDeck (curva seno de 8% -> 100%, outDeck ya en silencio)
 long elapsedIn = SystemClock.uptimeMillis() - crossfadeStageStartMs;
 float pIn = Math.min(1f, Math.max(0f, elapsedIn / (float) fadeInMs));
 float inVol = 0.08f + 0.92f * (float) Math.sin(pIn * Math.PI * 0.5);
@@ -1605,6 +1609,7 @@ inDeck.evaluateJavascript(
 + "var mp=document.getElementById('movie_player');"
 + "if(mp){try{if(typeof mp.unMute==='function')mp.unMute();if(typeof mp.setVolume==='function')mp.setVolume(100);}catch(e){}}"
 + "if(v){try{v.muted=false;v.volume=1.0;}catch(e){}}"
++ "if(typeof window.__keilerApplyOptimalQuality==='function'){window.__keilerApplyOptimalQuality(true);}"
 + "})();", null);
 ​deckHasYouTube[outIdx] = false;
 outDeck.setAlpha(0f);
@@ -1618,7 +1623,7 @@ null);
 WebView targetWv = getDeckByIndex(deckIndex);
 if (targetWv == null) return;
 boolean isStandby = (deckIndex != activeDeck) && !isCrossfading;
-String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
+String safeQualityMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 ? videoQualityMode.replaceAll("[^a-zA-Z0-9_]", "")
 : "auto_max";
 ​String js = "(function(){"
@@ -1626,7 +1631,7 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + "window.__keilerIsStandby = " + (isStandby ? "true" : "false") + ";"
 + "window.__keilerAutoDj = " + (autoDjEnabled ? "true" : "false") + ";"
 + "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
-+ "window.__keilerQualityMode = '" + safeQMode + "';"
++ "window.__keilerQualityMode = '" + safeQualityMode + "';"
 + "try{"
 + " if(window.__keilerIsStandby || window.__keilerCrossfading){ document.documentElement.classList.add('keiler-mixing'); }"
 + " else { document.documentElement.classList.remove('keiler-mixing'); }"
@@ -1693,31 +1698,28 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + " window.__keilerNoVideoStart = 0;"
 + " window.__keilerQualityStepDown = 0;"
 + " window.__keilerLastQualityVid = '';"
++ " window.__keilerLastQualityApplyTs = 0;"
 + "}"
-+ "function getCurrentVideoId(mp){"
-+ " try{ if(mp && typeof mp.getVideoData === 'function'){ var vd = mp.getVideoData(); if(vd && vd.video_id) return vd.video_id; } }catch(e){}"
-+ " try{ var sp = new URLSearchParams(window.location.search || ''); var qv = sp.get('v'); if(qv) return qv; }catch(e){}"
-+ " return '';"
-+ "}"
-+ "window.__keilerApplyOptimalQuality = function(force){"
++ "window.__keilerApplyOptimalQuality = function(forceApply){"
 + " try{"
 + "  var mp = document.getElementById('movie_player');"
 + "  if(!mp || typeof mp.getAvailableQualityLevels !== 'function') return;"
 + "  var avail = mp.getAvailableQualityLevels();"
 + "  if(!avail || !avail.length) return;"
 + "  var vid = getCurrentVideoId(mp);"
-+ "  if(!force && vid && window.__keilerLastQualityVid === vid) return;"
++ "  var nowQ = Date.now();"
++ "  if(!forceApply && vid === window.__keilerLastQualityVid && (nowQ - (window.__keilerLastQualityApplyTs || 0)) < 15000) return;"
 + "  var ladder = ['highres','hd2160','hd1440','hd1080','hd720','large','medium'];"
 + "  var mode = window.__keilerQualityMode || 'auto_max';"
 + "  var target = 'hd1080';"
 + "  if(mode === 'hd1080' || mode === 'hd720' || mode === 'large'){"
 + "   target = mode;"
 + "  } else {"
-+ "   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;"
-+ "   var dl = conn && Number(conn.downlink) ? Number(conn.downlink) : 10;"
-+ "   var et = conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '4g';"
++ "   var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;"
++ "   var dl = c && Number(c.downlink) ? Number(c.downlink) : 10;"
++ "   var et = c && c.effectiveType ? String(c.effectiveType).toLowerCase() : '4g';"
 + "   var idx = 3;"
-+ "   if(conn && conn.saveData) idx = 5;"
++ "   if(c && c.saveData) idx = 5;"
 + "   else if(dl >= 22 && et === '4g') idx = 1;"
 + "   else if(dl >= 12 && et === '4g') idx = 2;"
 + "   else if(dl >= 5 && et === '4g') idx = 3;"
@@ -1726,19 +1728,23 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + "   idx = Math.min(ladder.length - 1, idx + (window.__keilerQualityStepDown || 0));"
 + "   target = ladder[idx];"
 + "  }"
-+ "  var startIdx = Math.max(0, ladder.indexOf(target));"
-+ "  var chosen = '';"
-+ "  for(var i = startIdx; i < ladder.length; i++){"
-+ "   if(avail.indexOf(ladder[i]) !== -1){ chosen = ladder[i]; break; }"
-+ "  }"
++ "  var startIdx = ladder.indexOf(target); if(startIdx < 0) startIdx = 3;"
++ "  var chosen = null;"
++ "  for(var i = startIdx; i < ladder.length; i++){ if(avail.indexOf(ladder[i]) !== -1){ chosen = ladder[i]; break; } }"
 + "  if(!chosen) chosen = avail[0];"
 + "  if(chosen){"
 + "   if(typeof mp.setPlaybackQualityRange === 'function'){ mp.setPlaybackQualityRange(chosen, chosen); }"
 + "   if(typeof mp.setPlaybackQuality === 'function'){ mp.setPlaybackQuality(chosen); }"
-+ "   if(vid) window.__keilerLastQualityVid = vid;"
++ "   window.__keilerLastQualityVid = vid;"
++ "   window.__keilerLastQualityApplyTs = nowQ;"
 + "  }"
 + " }catch(e){}"
 + "};"
++ "function getCurrentVideoId(mp){"
++ " try{ if(mp && typeof mp.getVideoData === 'function'){ var vd = mp.getVideoData(); if(vd && vd.video_id) return vd.video_id; } }catch(e){}"
++ " try{ var sp = new URLSearchParams(window.location.search || ''); var qv = sp.get('v'); if(qv) return qv; }catch(e){}"
++ " return '';"
++ "}"
 + "function dismissIdleDialogs(){"
 + " try{"
 + "  var btns = document.querySelectorAll('ytm-confirm-dialog-renderer button, .yt-confirm-dialog-renderer button, tp-yt-paper-dialog button');"
@@ -1785,7 +1791,6 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + " v.addEventListener('play', function(){"
 + "  if(window.__keilerIsStandby){ try{ v.muted = true; v.volume = 0; }catch(e){} return; }"
 + "  window.__keilerUserPaused = false;"
-+ "  if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(false); }"
 + " });"
 + " v.addEventListener('pause', function(){"
 + "  if(window.__keilerIsStandby || window.__keilerAppPaused || window.__keilerCrossfading) return;"
@@ -1859,7 +1864,7 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + "  return;"
 + " }"
 + " if(window.__keilerAppPaused || window.__keilerCrossfading) return;"
-+ " if(typeof window.__keilerApplyOptimalQuality === 'function' && v.readyState >= 1){ window.__keilerApplyOptimalQuality(false); }"
++ " if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(false); }"
 + " var isMpMuted = mp && typeof mp.isMuted === 'function' && mp.isMuted();"
 + " if(v.muted || isMpMuted){"
 + "  var btn = findUnmuteBtn();"
@@ -1918,12 +1923,12 @@ String safeQMode = (videoQualityMode != null && !videoQualityMode.isEmpty())
 + "  } else {"
 + "   if(!window.__keilerWatchdogStallStart) window.__keilerWatchdogStallStart = wNow;"
 + "   var stalledMs = wNow - window.__keilerWatchdogStallStart;"
-+ "   if(stalledMs >= 4500 && !window.__keilerWatchdogKickDone){"
++ "   if(stalledMs >= 4200 && (window.__keilerQualityMode || 'auto_max') === 'auto_max' && (window.__keilerQualityStepDown || 0) < 2){"
++ "    window.__keilerQualityStepDown = (window.__keilerQualityStepDown || 0) + 1;"
++ "    if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(true); }"
++ "   }"
++ "   if(stalledMs >= 5000 && !window.__keilerWatchdogKickDone){"
 + "    window.__keilerWatchdogKickDone = true;"
-+ "    if((window.__keilerQualityMode || 'auto_max') === 'auto_max' && (window.__keilerQualityStepDown || 0) < 2){"
-+ "     window.__keilerQualityStepDown = (window.__keilerQualityStepDown || 0) + 1;"
-+ "     if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(true); }"
-+ "    }"
 + "    try{"
 + "     if(v.muted) v.muted = false;"
 + "     var nextT = ctNow + 0.15;"
@@ -2141,22 +2146,19 @@ null);
 public void setVideoQualityMode(String mode) {
 mainHandler.post(() -> {
 videoQualityMode = (mode != null && !mode.isEmpty()) ? mode : "auto_max";
-applyVideoQualityModeToDeck(deckA);
-applyVideoQualityModeToDeck(deckB);
+applyVideoQualityToDeck(deckA);
+applyVideoQualityToDeck(deckB);
 });
 }
 ​@JavascriptInterface
-public void setTvMode(boolean active) {
+public void setTvMode(boolean enabled) {
 mainHandler.post(() -> {
-tvModeActive = active;
-if (active) {
+tvMode = enabled;
+if (enabled) {
 playerFullscreen = false;
 playerCollapsed = false;
 }
 applyPlayerLayout();
-if (active && uiWebView != null) {
-uiWebView.requestFocus();
-}
 mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 160);
 });
 }
@@ -2266,11 +2268,12 @@ String fastSwitchJs = "(function(){"
 + "  window.__keilerWatchdogReloadSent=false;"
 + "  window.__keilerWatchdogStallSent=false;"
 + "  window.__keilerNoVideoStart=0;"
++ "  window.__keilerQualityStepDown=0;"
 + "  window.__keilerLastQualityVid='';"
 + "  mp.loadVideoById('" + cleanId + "');"
 + "  if(typeof mp.unMute==='function') mp.unMute();"
 + "  if(typeof mp.playVideo==='function') mp.playVideo();"
-+ "  if(typeof window.__keilerApplyOptimalQuality==='function'){setTimeout(function(){window.__keilerApplyOptimalQuality(true);},700);}"
++ "  setTimeout(function(){ if(typeof window.__keilerApplyOptimalQuality==='function') window.__keilerApplyOptimalQuality(true); }, 900);"
 + "  return 'FAST';"
 + " }"
 + "}catch(e){}"
@@ -2343,6 +2346,7 @@ null);
 ​@JavascriptInterface
 public void setPlayerCollapsed(boolean collapsed) {
 mainHandler.post(() -> {
+if (tvMode) return;
 playerCollapsed = collapsed;
 if (collapsed) playerFullscreen = false;
 applyPlayerLayout();
@@ -2366,7 +2370,7 @@ screenOrientationMode = (orientationMode != null && !orientationMode.isEmpty()) 
 applyOrientationPreference();
 applyPlayerLayout();
 DisplayMetrics dm = getResources().getDisplayMetrics();
-boolean splitNow = landscapeSplitEnabled && (dm.widthPixels > dm.heightPixels);
+boolean splitNow = !tvMode && landscapeSplitEnabled && (dm.widthPixels > dm.heightPixels);
 notifySplitStateToJs(splitNow);
 mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 150);
 });
@@ -2375,7 +2379,7 @@ mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 150);
 public void setUseAppKeyboard(boolean enabled) {
 mainHandler.post(() -> {
 useAppKeyboard = enabled;
-if (enabled) {
+if (enabled && !tvMode) {
 getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 hideAndroidSoftKeyboard();
 } else {
@@ -2522,32 +2526,29 @@ collectVideos(root, out, new HashSet<>());
 } catch (Exception ignored) {}
 return out;
 }
-​private long parseViewCount(String viewText) {
-if (viewText == null || viewText.isEmpty()) return 0L;
+​private long parseViewCount(String raw) {
+if (raw == null || raw.isEmpty()) return 0L;
 try {
-String s = viewText.toLowerCase(Locale.US).replace("\u00A0", " ").trim();
+String lower = raw.toLowerCase(Locale.US).trim();
+if (lower.contains("m") || lower.contains("k") || lower.contains("b") || lower.contains("mil")) {
 double mult = 1.0;
-if (s.contains("b") || s.contains("mil m")) {
-mult = 1_000_000_000.0;
-} else if (s.contains("m")) {
-mult = 1_000_000.0;
-} else if (s.contains("k") || s.contains("mil")) {
-mult = 1_000.0;
-}
-if (mult > 1.0) {
-String num = s.replaceAll("[^0-9.,]", "").replace(',', '.');
-int firstDot = num.indexOf('.');
+if (lower.contains("mil m") || lower.contains("b")) mult = 1_000_000_000.0;
+else if (lower.contains("m")) mult = 1_000_000.0;
+else if (lower.contains("k") || lower.contains("mil")) mult = 1_000.0;
+​String numPart = lower.replaceAll("[^0-9.,]", "").replace(",", ".");
+int firstDot = numPart.indexOf('.');
 if (firstDot >= 0) {
-num = num.substring(0, firstDot + 1) + num.substring(firstDot + 1).replace(".", "");
+String before = numPart.substring(0, firstDot);
+String after = numPart.substring(firstDot + 1).replace(".", "");
+numPart = before + "." + after;
 }
-if (!num.isEmpty()) {
-return Math.round(Double.parseDouble(num) * mult);
+if (!numPart.isEmpty()) {
+return Math.round(Double.parseDouble(numPart) * mult);
 }
-} else {
-String digits = s.replaceAll("[^0-9]", "");
+}
+String digits = lower.replaceAll("[^0-9]", "");
 if (!digits.isEmpty()) {
 return Long.parseLong(digits);
-}
 }
 } catch (Exception ignored) {}
 return 0L;
@@ -2613,7 +2614,7 @@ return "";
 }
 ​@Override
 public boolean onKeyDown(int keyCode, KeyEvent event) {
-if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
+if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
 if (uiWebView != null) {
 uiWebView.evaluateJavascript("if(typeof togglePlay==='function') togglePlay();", null);
 }
