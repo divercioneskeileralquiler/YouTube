@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 13
-                  versionName "4.3"
+                  versionCode 14
+                  versionName "4.4"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -390,7 +390,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v4.3 Turbo
+      - name: Generar motor nativo de YouTube v4.4 Turbo + Teclado App
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -398,6 +398,7 @@ jobs:
           import android.animation.ObjectAnimator;
           import android.animation.ValueAnimator;
           import android.app.Activity;
+          import android.content.Context;
           import android.content.Intent;
           import android.content.pm.ActivityInfo;
           import android.content.res.Configuration;
@@ -415,6 +416,9 @@ jobs:
           import android.view.View;
           import android.view.ViewGroup;
           import android.view.WindowManager;
+          import android.view.inputmethod.EditorInfo;
+          import android.view.inputmethod.InputConnection;
+          import android.view.inputmethod.InputMethodManager;
           import android.webkit.CookieManager;
           import android.webkit.JavascriptInterface;
           import android.webkit.ValueCallback;
@@ -497,6 +501,7 @@ jobs:
               private boolean landscapeSplitEnabled = false;
               private String screenOrientationMode = "auto";
               private boolean lastReportedSplitState = false;
+              private boolean useAppKeyboard = true;
 
               private int loadGeneration = 0;
               private int lastOrientation = Configuration.ORIENTATION_UNDEFINED;
@@ -505,6 +510,7 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
                   lastOrientation = getResources().getConfiguration().orientation;
 
                   rootLayout = new FrameLayout(this);
@@ -697,7 +703,24 @@ jobs:
 
                   playerContainer.addView(djOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-                  uiWebView = new WebView(this);
+                  uiWebView = new WebView(this) {
+                      @Override
+                      public boolean onCheckIsTextEditor() {
+                          if (useAppKeyboard) {
+                              return false;
+                          }
+                          return super.onCheckIsTextEditor();
+                      }
+
+                      @Override
+                      public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                          if (useAppKeyboard) {
+                              hideAndroidSoftKeyboard();
+                              return null;
+                          }
+                          return super.onCreateInputConnection(outAttrs);
+                      }
+                  };
                   uiWebView.setBackgroundColor(Color.parseColor("#07090e"));
                   WebSettings uiS = uiWebView.getSettings();
                   uiS.setJavaScriptEnabled(true);
@@ -780,6 +803,21 @@ jobs:
                   applyPlayerLayout();
                   // Carga usando caché HTTP normal para arranque casi instantáneo
                   uiWebView.loadUrl(LIVE_UI_URL);
+              }
+
+              private void hideAndroidSoftKeyboard() {
+                  try {
+                      InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                      if (imm != null) {
+                          if (uiWebView != null && uiWebView.getWindowToken() != null) {
+                              imm.hideSoftInputFromWindow(uiWebView.getWindowToken(), 0);
+                          }
+                          View currentFocus = getCurrentFocus();
+                          if (currentFocus != null && currentFocus.getWindowToken() != null) {
+                              imm.hideSoftInputFromWindow(currentFocus.getWindowToken(), 0);
+                          }
+                      }
+                  } catch (Exception ignored) {}
               }
 
               private void applyOrientationPreference() {
@@ -1439,6 +1477,22 @@ jobs:
                           boolean splitNow = landscapeSplitEnabled && (dm.widthPixels > dm.heightPixels);
                           notifySplitStateToJs(splitNow);
                           mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 150);
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void setUseAppKeyboard(boolean enabled) {
+                      mainHandler.post(() -> {
+                          useAppKeyboard = enabled;
+                          if (enabled) {
+                              getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                              hideAndroidSoftKeyboard();
+                          } else {
+                              getWindow().setSoftInputMode(
+                                  WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                                  | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+                              );
+                          }
                       });
                   }
 
