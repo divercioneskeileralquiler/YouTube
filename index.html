@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo y futuro control remoto) -->
+    <!-- Firebase SDK v10 (Realtime Database para sincronización multi-dispositivo y control remoto) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
@@ -152,6 +152,49 @@
         }
         body.apk-mode #btn-api-header {
             display: none !important;
+        }
+
+        /* MODO HORIZONTAL / PANTALLA DIVIDIDA (TV TÁCTIL Y PANTALLA 14" DE AUTO) */
+        body.landscape-split-mode button,
+        body.landscape-split-mode .cat-pill {
+            min-height: 40px;
+        }
+        body.landscape-split-mode #yt-search-input {
+            padding-top: 0.65rem;
+            padding-bottom: 0.65rem;
+            font-size: 0.9rem;
+        }
+        body.landscape-split-mode .touch-ctrl-btn {
+            width: 2.85rem !important;
+            height: 2.85rem !important;
+        }
+        body.landscape-split-mode .touch-queue-btn {
+            padding: 0.45rem !important;
+            font-size: 0.85rem !important;
+        }
+
+        /* En APK con pantalla dividida activa (video izquierda, panel derecho), optimizar el panel derecho en 1 columna cómoda */
+        body.apk-mode.apk-split-active main {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0.85rem !important;
+            padding: 0.65rem 0.75rem !important;
+        }
+        body.apk-mode.apk-split-active #search-results-grid,
+        body.apk-mode.apk-split-active #category-content-area .grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }
+        body.apk-mode.apk-split-active aside > div {
+            position: static !important;
+            max-height: none !important;
+        }
+
+        /* En navegador web horizontal con Modo Horizontal activado: reproductor fijo a la izquierda y cola/catálogo cómodos */
+        @media (min-width: 960px) {
+            body:not(.apk-mode).landscape-split-mode #player-stage {
+                position: sticky;
+                top: 5.25rem;
+            }
         }
     </style>
 </head>
@@ -393,6 +436,9 @@
                                 <span id="apk-native-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
                                     APK Nativo
                                 </span>
+                                <span id="split-mode-badge" class="hidden px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                    TV / Auto
+                                </span>
                             </div>
                             <div class="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-400 truncate">
                                 <span id="current-video-channel" class="font-semibold brand-text truncate">Diversiones Keiler</span>
@@ -402,13 +448,13 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                            <button onclick="playPrev()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Anterior">
+                            <button onclick="playPrev()" class="touch-ctrl-btn w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Anterior">
                                 <i class="fa-solid fa-backward-step text-xs"></i>
                             </button>
-                            <button onclick="togglePlay()" class="w-9 h-9 rounded-full brand-bg text-zinc-950 hover:brightness-110 flex items-center justify-center transition brand-shadow-sm" title="Reproducir / Pausar">
+                            <button onclick="togglePlay()" class="touch-ctrl-btn w-9 h-9 rounded-full brand-bg text-zinc-950 hover:brightness-110 flex items-center justify-center transition brand-shadow-sm" title="Reproducir / Pausar">
                                 <i id="icon-play" class="fa-solid fa-play ml-0.5 text-xs"></i>
                             </button>
-                            <button onclick="playNext()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Siguiente">
+                            <button onclick="playNext()" class="touch-ctrl-btn w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="Siguiente">
                                 <i class="fa-solid fa-forward-step text-xs"></i>
                             </button>
                             <button id="btn-audio-only" onclick="toggleAudioOnlyMode()" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 transition" title="Activar o pausar Animaciones Visuales">
@@ -658,6 +704,34 @@
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">PIN Modo Evento</label>
                         <input id="cfg-kiosk-pin" type="text" maxlength="6" placeholder="1234" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none font-mono">
+                    </div>
+                </div>
+
+                <!-- Control de Modo Horizontal / Pantalla Dividida (TV & Auto 14") -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-cyan-500/25 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="cfg-landscape-split" class="block text-xs font-bold text-white cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-solid fa-tv brand-text"></i>
+                                <span>Modo Horizontal / Pantalla Dividida (TV & Auto 14")</span>
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Activado: divide la pantalla horizontal con el video a la izquierda y controles táctiles grandes a la derecha. Desactivado: funciona como siempre (video arriba).
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-landscape-split" type="checkbox" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                        <label for="cfg-screen-orientation" class="text-[11px] font-semibold text-zinc-300">
+                            Orientación en APK:
+                        </label>
+                        <select id="cfg-screen-orientation" class="bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                            <option value="auto">Automática (al girar pantalla)</option>
+                            <option value="landscape">Forzar siempre Horizontal</option>
+                        </select>
                     </div>
                 </div>
 
@@ -966,12 +1040,11 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (PARTE 1: KARAOKE + TENDENCIAS + SUGERENCIAS SIMILARES)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.2: MODO HORIZONTAL TV & AUTO 14")
          */
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
 
-        // Catálogo curado con videos reales de YouTube (Canciones individuales en tendencia, Karaoke real y Mixes)
         const MUSIC_CATALOG = {
             tendencias: [
                 { id: 'qXOV5lNU8wM', title: 'Boza, Don Pablo Mures, Andiex - Caldero Panameño (Official Video)', channel: 'BozaVEVO', category: '🔥 Tendencias Hoy', duration: '3:13' },
@@ -1030,7 +1103,9 @@
             kioskPin: '1234',
             allowFullscreen: false,
             autoVisualizer: true,
-            visualizerIdleSeconds: 8
+            visualizerIdleSeconds: 8,
+            landscapeSplitMode: false,
+            screenOrientation: 'auto'
         };
 
         let appState = {
@@ -1070,7 +1145,7 @@
         let visualizerRafId = null;
         let visualizerRotateTimer = null;
         let visualizerAutoTimer = null;
-        let visualizerManualOverride = null; // null = automático, true = forzado encendido, false = forzado apagado
+        let visualizerManualOverride = null;
         let currentTrackIsAudioOnly = false;
         let visualizerParticles = [];
 
@@ -1101,6 +1176,12 @@
                 window.AndroidBridge.setSmartVisualizerConfig(
                     appState.brand.autoVisualizer !== false,
                     Number(appState.brand.visualizerIdleSeconds) || 8
+                );
+            }
+            if (window.AndroidBridge.setLandscapeSplitConfig) {
+                window.AndroidBridge.setLandscapeSplitConfig(
+                    !!appState.brand.landscapeSplitMode,
+                    appState.brand.screenOrientation || 'auto'
                 );
             }
         }
@@ -1150,6 +1231,13 @@
             appState.visualizerStyle = Number(styleIdx) % VISUALIZER_STYLES.length;
             const label = document.getElementById('visualizer-style-label');
             if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+        };
+
+        // Notificado por Android v4.2 cuando entra o sale del modo pantalla dividida horizontal
+        window.__onNativeSplitStateChanged = function(isSplitActive) {
+            document.body.classList.toggle('apk-split-active', !!isSplitActive);
+            const badge = document.getElementById('split-mode-badge');
+            if (badge) badge.classList.toggle('hidden', !isSplitActive);
         };
 
         window.__handleNativeBack = function() {
@@ -1213,7 +1301,6 @@
                 }
             }, 1400);
 
-            // Detectar toque sobre el reproductor web para reiniciar el temporizador de inactividad
             const stageEl = document.getElementById('player-stage');
             if (stageEl) {
                 ['pointerdown', 'touchstart'].forEach(evt => {
@@ -1355,19 +1442,16 @@
 
         /**
          * VISUALIZADOR ANIMADO INTELIGENTE PARA MÚSICA SIN VIDEO
-         * Detecta pistas de solo audio / portada fija, rota 4 animaciones y responde al toque en pantalla
          */
         function isAudioOnlyTrack(track) {
             if (!track) return false;
             const title = (track.title || '').toLowerCase();
             const channel = (track.channel || '').toLowerCase();
 
-            // Si es Karaoke con letra o videoclip oficial real, NO cubrir el video
             if (isKaraokeTitle(title)) return false;
             if (/(official\s*(music\s*)?video|video\s*oficial|videoclip|letra|lyrics|live\s*concert|en\s*vivo)/i.test(title)) {
                 return false;
             }
-            // Pistas Topic de YouTube Music, Official Audio, Mixes DJ y Lounge ambiental
             if (channel.includes(' - topic') || channel.endsWith('topic')) return true;
             if (/(official\s*audio|audio\s*oficial|\baudio\b|soundtrack|lounge|chillout|ambient|\bmix\b|megamix|dj\s*set|plena\s*retro|tanda\s*del\s*bus)/i.test(title)) {
                 return true;
@@ -1413,7 +1497,6 @@
 
         function handleVisualizerStageTouch(e) {
             if (e) e.stopPropagation();
-            // Al tocar la animación, se oculta para ver el reproductor y vuelve sola tras X segundos si no tiene video
             setWebVisualizerActive(false);
             if (currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false) {
                 const idleSec = Number(appState.brand.visualizerIdleSeconds) || 8;
@@ -1511,13 +1594,11 @@
                 const colors = [primary, '#a855f7', '#f59e0b'];
                 const beat = 0.65 + 0.35 * Math.sin(t * 6.2) * Math.cos(t * 2.4);
 
-                // Fondo con leve estela
                 ctx.fillStyle = 'rgba(5, 7, 14, 0.24)';
                 ctx.fillRect(0, 0, w, h);
 
                 const style = appState.visualizerStyle % 4;
                 if (style === 0) {
-                    // 0: Espectro Neón DJ
                     const bars = 36;
                     const barW = w / bars;
                     for (let i = 0; i < bars; i++) {
@@ -1532,7 +1613,6 @@
                         ctx.fillRect(x, h - amp, Math.max(2, barW - 4), amp);
                     }
                 } else if (style === 1) {
-                    // 1: Ondas Láser Fluidas
                     for (let l = 0; l < 3; l++) {
                         ctx.beginPath();
                         ctx.lineWidth = 3;
@@ -1545,7 +1625,6 @@
                         ctx.stroke();
                     }
                 } else if (style === 2) {
-                    // 2: Anillos Pulsar & Partículas
                     const cx = w / 2, cy = h / 2;
                     for (let r = 0; r < 5; r++) {
                         const rad = ((t * 55 + r * 48) % (Math.max(w, h) * 0.6)) + 20;
@@ -1566,7 +1645,6 @@
                         ctx.fill();
                     });
                 } else {
-                    // 3: Hiperespacio Estelar
                     const cx = w / 2, cy = h / 2;
                     visualizerParticles.forEach(p => {
                         p.z -= 0.014 * (0.7 + beat * 0.8);
@@ -1688,7 +1766,6 @@
                 collected.push(...found);
             }
 
-            // Filtrar para priorizar canciones individuales (evitar mixes largos de 1 hora en tendencias)
             const seen = new Set();
             const filtered = [];
             for (const item of collected) {
@@ -1760,7 +1837,6 @@
             lastSimilarTrackId = track.id;
 
             const subtitle = document.getElementById('similar-subtitle');
-            const listEl = document.getElementById('similar-tracks-list');
             const refreshIcon = document.getElementById('similar-refresh-icon');
 
             if (subtitle) {
@@ -1769,7 +1845,6 @@
                     : `Parecidas a: ${track.title}`;
             }
 
-            // Mostrar inmediatamente sugerencias locales mientras consulta YouTube en vivo
             const localSeed = getLocalSimilarFallback(track);
             appState.similarTracks = localSeed;
             renderSimilarTracksUI(localSeed);
@@ -1951,7 +2026,6 @@
                     updateCloudStatusUI(false, 'Error permisos Firebase');
                 });
 
-                // Configurar canales en tiempo real para el Control Remoto
                 setupRemoteChannels(db, `${roomKey}${passKey}`);
 
                 updateCloudStatusUI(true);
@@ -1982,8 +2056,13 @@
             }
             if (remote.brand && typeof remote.brand === 'object') {
                 const localLogo = appState.brand.customLogo;
+                const localSplit = appState.brand.landscapeSplitMode;
+                const localOrient = appState.brand.screenOrientation;
                 appState.brand = { ...appState.brand, ...remote.brand };
                 if (!appState.brand.customLogo && localLogo) appState.brand.customLogo = localLogo;
+                // Mantener la preferencia local de pantalla horizontal por dispositivo
+                appState.brand.landscapeSplitMode = localSplit;
+                appState.brand.screenOrientation = localOrient;
                 try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
                 applyBrandUI();
                 updateApiStatusIndicator();
@@ -2252,7 +2331,6 @@
             updateCloudStatusUI(cloudConnected);
 
             if (appState.remoteRole === 'controller') {
-                // Si este teléfono pasa a ser mando remoto, pausar su reproductor local para que no suene doble
                 if (appState.isPlaying) togglePlay();
                 if (remoteLiveState) renderRemoteControllerState(remoteLiveState);
                 showSingleToast('📱 Modo Mando Remoto activo', 'success');
@@ -2576,7 +2654,6 @@
             if (appState.currentIndex < appState.queue.length - 1) {
                 playIndex(appState.currentIndex + 1);
             } else if (appState.autoAddSimilar && appState.similarTracks.length > 0) {
-                // Auto-DJ: añade la primera sugerencia parecida que no esté ya en la cola
                 const nextSimilar = appState.similarTracks.find(s => !appState.queue.some(q => q.id === s.id)) || appState.similarTracks[0];
                 appState.queue.push(nextSimilar);
                 saveQueue();
@@ -2774,7 +2851,6 @@
 
             let results = await fetchYouTubeTracks(effectiveQuery, 15);
 
-            // Si el Modo Karaoke está activo, filtrar estrictamente pistas Karaoke
             if (appState.karaokeMode && results.length > 0) {
                 const karaokeOnly = results.filter(r => isKaraokeTitle(r.title));
                 if (karaokeOnly.length > 0) {
@@ -3150,9 +3226,9 @@
                             <div class="text-[10px] text-zinc-400 truncate">${track.channel || 'YouTube'}</div>
                         </div>
                         <div class="flex items-center gap-0.5 shrink-0">
-                            <button onclick="moveQueueItem(${idx}, -1, event)" class="p-1 text-zinc-400 hover:text-white text-[11px]" title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
-                            <button onclick="moveQueueItem(${idx}, 1, event)" class="p-1 text-zinc-400 hover:text-white text-[11px]" title="Bajar"><i class="fa-solid fa-chevron-down"></i></button>
-                            <button onclick="removeQueueItem(${idx}, event)" class="admin-only p-1 text-zinc-400 hover:text-rose-400 text-[11px]" title="Quitar"><i class="fa-solid fa-xmark"></i></button>
+                            <button onclick="moveQueueItem(${idx}, -1, event)" class="touch-queue-btn p-1 text-zinc-400 hover:text-white text-[11px]" title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
+                            <button onclick="moveQueueItem(${idx}, 1, event)" class="touch-queue-btn p-1 text-zinc-400 hover:text-white text-[11px]" title="Bajar"><i class="fa-solid fa-chevron-down"></i></button>
+                            <button onclick="removeQueueItem(${idx}, event)" class="touch-queue-btn admin-only p-1 text-zinc-400 hover:text-rose-400 text-[11px]" title="Quitar"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </div>
                 `;
@@ -3426,6 +3502,8 @@
             document.getElementById('cfg-brand-color').value = tempBrand.color;
             document.getElementById('cfg-kiosk-pin').value = tempBrand.kioskPin || '1234';
             document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
+            document.getElementById('cfg-landscape-split').checked = !!tempBrand.landscapeSplitMode;
+            document.getElementById('cfg-screen-orientation').value = tempBrand.screenOrientation || 'auto';
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
             document.getElementById('cfg-auto-visualizer').checked = tempBrand.autoVisualizer !== false;
             document.getElementById('cfg-visualizer-idle').value = String(tempBrand.visualizerIdleSeconds || 8);
@@ -3473,6 +3551,8 @@
             tempBrand.color = document.getElementById('cfg-brand-color').value || '#00f0ff';
             tempBrand.kioskPin = document.getElementById('cfg-kiosk-pin').value.trim() || '1234';
             tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
+            tempBrand.landscapeSplitMode = !!document.getElementById('cfg-landscape-split').checked;
+            tempBrand.screenOrientation = document.getElementById('cfg-screen-orientation').value || 'auto';
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
             tempBrand.autoVisualizer = !!document.getElementById('cfg-auto-visualizer').checked;
             tempBrand.visualizerIdleSeconds = Number(document.getElementById('cfg-visualizer-idle').value) || 8;
@@ -3510,6 +3590,12 @@
             document.documentElement.style.setProperty('--brand-primary', color);
             document.documentElement.style.setProperty('--brand-glow', `rgba(${r}, ${g}, ${b}, 0.42)`);
             document.documentElement.style.setProperty('--brand-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
+
+            document.body.classList.toggle('landscape-split-mode', !!appState.brand.landscapeSplitMode);
+            if (!IS_NATIVE_APK) {
+                const splitBadge = document.getElementById('split-mode-badge');
+                if (splitBadge) splitBadge.classList.toggle('hidden', !appState.brand.landscapeSplitMode);
+            }
 
             document.title = `${name} - Event Player Pro`;
             ['splash-brand-name', 'header-brand-name', 'watermark-brand-name', 'curtain-brand-name', 'audio-mode-brand'].forEach(id => {
