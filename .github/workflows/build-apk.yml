@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 12
-                  versionName "4.2"
+                  versionCode 13
+                  versionName "4.3"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -182,7 +182,7 @@ jobs:
           python3 make_icon.py
           rm -f make_icon.py
 
-      - name: Generar visualizador animado nativo
+      - name: Generar visualizador animado nativo ligero
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/SmartVisualizerView.java
           package com.keiler.player;
@@ -212,7 +212,7 @@ jobs:
               private boolean animating = false;
               private long startTimeMs = SystemClock.uptimeMillis();
 
-              private static final int PARTICLE_COUNT = 65;
+              private static final int PARTICLE_COUNT = 42;
               private final float[] px = new float[PARTICLE_COUNT];
               private final float[] py = new float[PARTICLE_COUNT];
               private final float[] pz = new float[PARTICLE_COUNT];
@@ -282,8 +282,8 @@ jobs:
                   float beat = (float) (0.65 + 0.35 * Math.sin(t * 6.0) * Math.cos(t * 2.3));
 
                   fillPaint.setColor(primaryColor);
-                  fillPaint.setAlpha((int) (26 + 18 * beat));
-                  canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * (0.36f + 0.06f * beat), fillPaint);
+                  fillPaint.setAlpha((int) (24 + 16 * beat));
+                  canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * (0.34f + 0.06f * beat), fillPaint);
                   fillPaint.setAlpha(255);
 
                   if (styleIndex == 0) {
@@ -297,16 +297,16 @@ jobs:
                   }
 
                   if (animating && getVisibility() == VISIBLE) {
-                      postInvalidateDelayed(33);
+                      postInvalidateDelayed(38);
                   }
               }
 
               private void drawNeonSpectrum(Canvas canvas, int w, int h, float t, float beat) {
-                  int bars = 30;
+                  int bars = 24;
                   float barW = (float) w / bars;
                   for (int i = 0; i < bars; i++) {
-                      float n1 = (float) (Math.sin(t * 4.6 + i * 0.45) * 0.5 + 0.5);
-                      float n2 = (float) (Math.cos(t * 2.7 - i * 0.28) * 0.5 + 0.5);
+                      float n1 = (float) (Math.sin(t * 4.6 + i * 0.48) * 0.5 + 0.5);
+                      float n2 = (float) (Math.cos(t * 2.7 - i * 0.30) * 0.5 + 0.5);
                       float amp = (0.14f + 0.72f * n1 * n2 * beat) * h * 0.62f;
                       float left = i * barW + 3f;
                       float right = Math.max(left + 3f, (i + 1) * barW - 3f);
@@ -314,7 +314,7 @@ jobs:
                       fillPaint.setColor(colorBySlot(i));
                       fillPaint.setAlpha(220);
                       barRect.set(left, h - amp, right, h);
-                      canvas.drawRoundRect(barRect, 8f, 8f, fillPaint);
+                      canvas.drawRoundRect(barRect, 7f, 7f, fillPaint);
 
                       fillPaint.setColor(Color.WHITE);
                       fillPaint.setAlpha(200);
@@ -325,12 +325,12 @@ jobs:
               }
 
               private void drawLaserWaves(Canvas canvas, int w, int h, float t, float beat) {
-                  strokePaint.setStrokeWidth(6f);
+                  strokePaint.setStrokeWidth(5.5f);
                   for (int l = 0; l < 3; l++) {
                       wavePath.reset();
                       strokePaint.setColor(colorBySlot(l));
                       strokePaint.setAlpha(215);
-                      for (int x = 0; x <= w; x += 12) {
+                      for (int x = 0; x <= w; x += 18) {
                           double y = h * 0.5
                               + Math.sin(x * 0.015 + t * (2.6 + l * 0.75) + l * 2.1)
                               * (h * 0.24 * beat)
@@ -346,11 +346,11 @@ jobs:
               private void drawPulsarRings(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
-                  float maxR = Math.max(w, h) * 0.58f;
-                  strokePaint.setStrokeWidth(4.5f);
+                  float maxR = Math.max(w, h) * 0.56f;
+                  strokePaint.setStrokeWidth(4.2f);
 
-                  for (int r = 0; r < 5; r++) {
-                      float rad = ((t * 68f + r * (maxR / 5f)) % maxR) + 18f;
+                  for (int r = 0; r < 4; r++) {
+                      float rad = ((t * 68f + r * (maxR / 4f)) % maxR) + 18f;
                       int alpha = (int) Math.max(18, 225 * (1f - rad / maxR));
                       strokePaint.setColor(colorBySlot(r));
                       strokePaint.setAlpha(alpha);
@@ -363,7 +363,7 @@ jobs:
                       py[i] = (py[i] + pvy[i] + 1f) % 1f;
                       fillPaint.setColor(colorBySlot(pHue[i]));
                       fillPaint.setAlpha(210);
-                      canvas.drawCircle(px[i] * w, py[i] * h, 3.2f * pz[i] * beat, fillPaint);
+                      canvas.drawCircle(px[i] * w, py[i] * h, 3.0f * pz[i] * beat, fillPaint);
                   }
                   fillPaint.setAlpha(255);
               }
@@ -380,7 +380,7 @@ jobs:
                       }
                       float sx = cx + (px[i] / pz[i]) * w * 0.52f;
                       float sy = cy + (py[i] / pz[i]) * h * 0.52f;
-                      float rad = Math.max(1.5f, (1.75f - pz[i]) * 3.8f);
+                      float rad = Math.max(1.5f, (1.75f - pz[i]) * 3.6f);
                       fillPaint.setColor(colorBySlot(pHue[i]));
                       fillPaint.setAlpha((int) Math.min(255, Math.max(40, (1.7f - pz[i]) * 180)));
                       canvas.drawCircle(sx, sy, rad, fillPaint);
@@ -390,7 +390,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v4.2
+      - name: Generar motor nativo de YouTube v4.3 Turbo
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -440,6 +440,10 @@ jobs:
           import java.net.URLEncoder;
           import java.util.HashSet;
           import java.util.Iterator;
+          import java.util.LinkedHashMap;
+          import java.util.Map;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
 
           public class MainActivity extends Activity {
               private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
@@ -466,6 +470,14 @@ jobs:
               private ValueCallback<Uri[]> filePathCallback;
 
               private final Handler mainHandler = new Handler(Looper.getMainLooper());
+              private final ExecutorService searchExecutor = Executors.newFixedThreadPool(2);
+              private final Map<String, String> searchCache = new LinkedHashMap<String, String>(32, 0.75f, true) {
+                  @Override
+                  protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                      return size() > 30;
+                  }
+              };
+
               private Runnable pendingPlayStateTask;
               private Runnable autoVisualizerTask;
               private Runnable styleRotateTask;
@@ -507,6 +519,7 @@ jobs:
                   ytS.setJavaScriptEnabled(true);
                   ytS.setDomStorageEnabled(true);
                   ytS.setDatabaseEnabled(true);
+                  ytS.setCacheMode(WebSettings.LOAD_DEFAULT);
                   ytS.setMediaPlaybackRequiresUserGesture(false);
                   ytS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
                   ytS.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
@@ -539,7 +552,7 @@ jobs:
                           super.onPageFinished(view, url);
                           if (url != null && url.contains("youtube.com")) {
                               injectYouTubeCleaner();
-                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 450);
+                              mainHandler.postDelayed(() -> injectYouTubeCleaner(), 380);
                           }
                       }
                   });
@@ -690,10 +703,12 @@ jobs:
                   uiS.setJavaScriptEnabled(true);
                   uiS.setDomStorageEnabled(true);
                   uiS.setDatabaseEnabled(true);
+                  uiS.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  uiS.setLoadsImagesAutomatically(true);
+                  uiS.setBlockNetworkImage(false);
                   uiS.setAllowFileAccess(true);
                   uiS.setAllowContentAccess(true);
                   uiS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  uiWebView.clearCache(true);
 
                   uiWebView.addJavascriptInterface(new UiBridge(), "AndroidBridge");
                   uiWebView.setWebViewClient(new WebViewClient() {
@@ -763,7 +778,8 @@ jobs:
                   setContentView(rootLayout);
 
                   applyPlayerLayout();
-                  uiWebView.loadUrl(LIVE_UI_URL + "?t=" + System.currentTimeMillis());
+                  // Carga usando caché HTTP normal para arranque casi instantáneo
+                  uiWebView.loadUrl(LIVE_UI_URL);
               }
 
               private void applyOrientationPreference() {
@@ -870,6 +886,7 @@ jobs:
               protected void onDestroy() {
                   cancelAutoVisualizerTimer();
                   stopStyleAutoRotation();
+                  searchExecutor.shutdownNow();
                   super.onDestroy();
               }
 
@@ -882,10 +899,11 @@ jobs:
                   return Math.max(180, Math.min(ideal169, maxH));
               }
 
+              // Panel izquierdo equilibrado para que en pantallas 14" (radio auto) y TVs las miniaturas derechas luzcan grandes
               private int getSplitPlayerWidth(int screenW, int screenH) {
                   float ratio = (float) screenW / Math.max(1, screenH);
-                  float fraction = ratio > 1.55f ? 0.54f : 0.48f;
-                  return Math.max(320, Math.round(screenW * fraction));
+                  float fraction = ratio > 1.55f ? 0.50f : 0.45f;
+                  return Math.max(300, Math.round(screenW * fraction));
               }
 
               private void notifyYouTubeResize() {
@@ -927,7 +945,7 @@ jobs:
                       mainHandler.postDelayed(() -> {
                           applyPlayerLayout();
                           notifyYouTubeResize();
-                      }, 220);
+                      }, 180);
                   }
               }
 
@@ -1001,7 +1019,7 @@ jobs:
                   playerFullscreen = fs;
                   if (fs) playerCollapsed = false;
                   applyPlayerLayout();
-                  mainHandler.postDelayed(this::notifyYouTubeResize, 150);
+                  mainHandler.postDelayed(this::notifyYouTubeResize, 140);
                   if (!fs) {
                       forceAudioResume();
                   }
@@ -1021,8 +1039,8 @@ jobs:
                       + "  }"
                       + "}"
                       + "})();", null);
-                  mainHandler.postDelayed(r, 200);
-                  mainHandler.postDelayed(r, 700);
+                  mainHandler.postDelayed(r, 180);
+                  mainHandler.postDelayed(r, 600);
               }
 
               private void applyFullscreenRestrictionInYt() {
@@ -1102,14 +1120,14 @@ jobs:
                       + "function startFadeIn(v, mp){"
                       + "  if(window.__keilerFadeInDone || window.__keilerFading) return;"
                       + "  window.__keilerFading = 'in';"
-                      + "  var steps = 20, step = 0;"
-                      + "  try{ v.muted = false; v.volume = 0.05; }catch(e){}"
-                      + "  if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(5); }catch(e){} }"
+                      + "  var steps = 9, step = 0;"
+                      + "  try{ v.muted = false; v.volume = 0.12; }catch(e){}"
+                      + "  if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(12); }catch(e){} }"
                       + "  if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
                       + "  window.__keilerFadeTimer = setInterval(function(){"
                       + "    if(window.__keilerFading !== 'in'){ clearInterval(window.__keilerFadeTimer); return; }"
                       + "    step++;"
-                      + "    var vol = Math.min(1.0, 0.05 + 0.95 * (step / steps));"
+                      + "    var vol = Math.min(1.0, 0.12 + 0.88 * (step / steps));"
                       + "    try{ v.muted = false; v.volume = vol; }catch(e){}"
                       + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(vol * 100)); }catch(e){} }"
                       + "    if(step >= steps){"
@@ -1117,7 +1135,7 @@ jobs:
                       + "      window.__keilerFading = null;"
                       + "      window.__keilerFadeInDone = true;"
                       + "    }"
-                      + "  }, 50);"
+                      + "  }, 45);"
                       + "}"
                       + "function attachPauseGuard(v){"
                       + "  if(!v || v.__keilerPauseGuard) return;"
@@ -1142,9 +1160,10 @@ jobs:
                       + "  });"
                       + "}"
                       + "function checkAudioAndState(){"
-                      + "  var v = document.querySelector('video.html5-main-video') || document.querySelector('video');"
-                      + "  var mp = document.getElementById('movie_player');"
+                      + "  var v = (window.__keilerVid && window.__keilerVid.isConnected) ? window.__keilerVid : (document.querySelector('video.html5-main-video') || document.querySelector('video'));"
+                      + "  var mp = (window.__keilerMp && window.__keilerMp.isConnected) ? window.__keilerMp : document.getElementById('movie_player');"
                       + "  if(!v) return;"
+                      + "  window.__keilerVid = v; window.__keilerMp = mp;"
                       + "  attachPauseGuard(v);"
                       + "  var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
                       + "  if(isAd){"
@@ -1163,7 +1182,7 @@ jobs:
                       + "    try{ v.muted = false; }catch(e){}"
                       + "    if(btn){"
                       + "      var now = Date.now();"
-                      + "      if(window.__keilerNativeTapCount < 3 && (now - window.__keilerLastTapTime) > 900){"
+                      + "      if(window.__keilerNativeTapCount < 3 && (now - window.__keilerLastTapTime) > 850){"
                       + "        var rect = btn.getBoundingClientRect();"
                       + "        if(rect.width > 10 && rect.height > 10 && window.innerWidth > 0 && window.innerHeight > 0){"
                       + "          window.__keilerLastTapTime = now;"
@@ -1180,12 +1199,12 @@ jobs:
                       + "    try{ v.volume = 1.0; }catch(e){}"
                       + "    if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(100); }catch(e){} }"
                       + "  }"
-                      + "  if(!v.paused && !v.ended && v.currentTime > 0.4){"
+                      + "  if(!v.paused && !v.ended && v.currentTime > 0.35){"
                       + "    window.__keilerAutoStarted = true;"
                       + "  }"
-                      + "  if(!window.__keilerAutoStarted && !window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 3){"
+                      + "  if(!window.__keilerAutoStarted && !window.__keilerUserPaused && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 2){"
                       + "    var tNow = Date.now();"
-                      + "    if(tNow - window.__keilerLastPlayKick > 1800){"
+                      + "    if(tNow - window.__keilerLastPlayKick > 1400){"
                       + "      window.__keilerLastPlayKick = tNow;"
                       + "      try{ var p = v.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}"
                       + "    }"
@@ -1200,14 +1219,14 @@ jobs:
                       + "  }"
                       + "  if(isFinite(v.duration) && v.duration > 12){"
                       + "    var rem = v.duration - v.currentTime;"
-                      + "    if(rem <= 2.8 && rem > 0.55 && window.__keilerFading !== 'out'){"
+                      + "    if(rem <= 2.4 && rem > 0.5 && window.__keilerFading !== 'out'){"
                       + "      window.__keilerEndFading = true;"
-                      + "      var endVol = Math.max(0.02, Math.min(1.0, rem / 2.8));"
+                      + "      var endVol = Math.max(0.02, Math.min(1.0, rem / 2.4));"
                       + "      try{ v.volume = endVol; }catch(e){}"
                       + "      if(mp && typeof mp.setVolume === 'function'){ try{ mp.setVolume(Math.round(endVol * 100)); }catch(e){} }"
                       + "    }"
                       + "  }"
-                      + "  if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.55))){"
+                      + "  if(isFinite(v.duration) && v.duration > 4 && (v.ended || (v.currentTime > 1 && v.currentTime >= v.duration - 0.5))){"
                       + "    if(!window.__keilerEndedSent){"
                       + "      window.__keilerEndedSent = true;"
                       + "      try{ v.volume = 0; v.pause(); }catch(e){}"
@@ -1217,7 +1236,7 @@ jobs:
                       + "}"
                       + "checkAudioAndState();"
                       + "if(window.__keilerLoop) return;"
-                      + "window.__keilerLoop = setInterval(checkAudioAndState, 400);"
+                      + "window.__keilerLoop = setInterval(checkAudioAndState, 380);"
                       + "})();";
                   ytWebView.evaluateJavascript(js, null);
                   applyFullscreenRestrictionInYt();
@@ -1260,7 +1279,7 @@ jobs:
                           if (pendingPlayStateTask != null) mainHandler.removeCallbacks(pendingPlayStateTask);
                           pendingPlayStateTask = () -> uiWebView.evaluateJavascript(
                               "if(window.__onNativePlaybackState) window.__onNativePlaybackState(" + playing + ");", null);
-                          mainHandler.postDelayed(pendingPlayStateTask, 280);
+                          mainHandler.postDelayed(pendingPlayStateTask, 220);
                       });
                   }
 
@@ -1298,35 +1317,87 @@ jobs:
                   @JavascriptInterface
                   public void loadVideo(String videoId, String title) {
                       mainHandler.post(() -> {
+                          if (videoId == null || videoId.isEmpty()) return;
                           if (title != null && !title.isEmpty()) djTrackTitle.setText(title);
                           final int gen = ++loadGeneration;
-                          if (!hasLoadedFirstVideo || !isCurrentlyPlaying) {
+                          final String cleanId = videoId.replaceAll("[^a-zA-Z0-9_-]", "");
+
+                          if (!hasLoadedFirstVideo) {
                               hasLoadedFirstVideo = true;
-                              ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+                              ytWebView.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
                               return;
                           }
-                          String fadeJs = "(function(){"
-                              + "window.__keilerFading='out';"
-                              + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                              + "var mp=document.getElementById('movie_player');"
-                              + "if(!v||v.paused)return;"
-                              + "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
-                              + "var steps=15,step=0;"
-                              + "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
-                              + "window.__keilerFadeTimer=setInterval(function(){"
-                              + "  step++;"
-                              + "  var vol=Math.max(0,startVol*(1-step/steps));"
-                              + "  try{v.volume=vol;}catch(e){}"
-                              + "  if(mp&&typeof mp.setVolume==='function'){try{mp.setVolume(Math.round(vol*100));}catch(e){}}"
-                              + "  if(step>=steps){clearInterval(window.__keilerFadeTimer);try{v.pause();}catch(e){}}"
-                              + "},50);"
-                              + "})();";
-                          ytWebView.evaluateJavascript(fadeJs, null);
+
+                          long fadeDelay = isCurrentlyPlaying ? 260L : 0L;
+                          if (fadeDelay > 0) {
+                              String fadeJs = "(function(){"
+                                  + "window.__keilerFading='out';"
+                                  + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                                  + "var mp=document.getElementById('movie_player');"
+                                  + "if(!v||v.paused)return;"
+                                  + "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
+                                  + "var steps=6,step=0;"
+                                  + "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
+                                  + "window.__keilerFadeTimer=setInterval(function(){"
+                                  + "  step++;"
+                                  + "  var vol=Math.max(0,startVol*(1-step/steps));"
+                                  + "  try{v.volume=vol;}catch(e){}"
+                                  + "  if(mp&&typeof mp.setVolume==='function'){try{mp.setVolume(Math.round(vol*100));}catch(e){}}"
+                                  + "  if(step>=steps){clearInterval(window.__keilerFadeTimer);}"
+                                  + "},40);"
+                                  + "})();";
+                              ytWebView.evaluateJavascript(fadeJs, null);
+                          }
+
                           mainHandler.postDelayed(() -> {
-                              if (gen == loadGeneration) {
-                                  ytWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
-                              }
-                          }, 780);
+                              if (gen != loadGeneration) return;
+                              // Cambio instantáneo dentro del reproductor sin recargar toda la página de YouTube
+                              String fastSwitchJs = "(function(){"
+                                  + "try{"
+                                  + "  var mp=document.getElementById('movie_player');"
+                                  + "  if(mp && typeof mp.loadVideoById==='function'){"
+                                  + "    if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
+                                  + "    window.__keilerEndedSent=false;"
+                                  + "    window.__keilerUserPaused=false;"
+                                  + "    window.__keilerAutoStarted=false;"
+                                  + "    window.__keilerFading=null;"
+                                  + "    window.__keilerFadeInDone=false;"
+                                  + "    window.__keilerEndFading=false;"
+                                  + "    window.__keilerNativeTapCount=0;"
+                                  + "    mp.loadVideoById('" + cleanId + "');"
+                                  + "    if(typeof mp.unMute==='function') mp.unMute();"
+                                  + "    if(typeof mp.playVideo==='function') mp.playVideo();"
+                                  + "    return 'FAST';"
+                                  + "  }"
+                                  + "}catch(e){}"
+                                  + "return 'RELOAD';"
+                                  + "})();";
+                              ytWebView.evaluateJavascript(fastSwitchJs, res -> {
+                                  if (gen != loadGeneration) return;
+                                  if (res == null || !res.contains("FAST")) {
+                                      ytWebView.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
+                                  } else {
+                                      mainHandler.postDelayed(() -> {
+                                          if (gen != loadGeneration) return;
+                                          String verifyJs = "(function(){"
+                                              + "try{"
+                                              + "  var mp=document.getElementById('movie_player');"
+                                              + "  if(mp && typeof mp.getVideoData==='function'){"
+                                              + "    var d=mp.getVideoData();"
+                                              + "    if(d && d.video_id==='" + cleanId + "') return 'OK';"
+                                              + "  }"
+                                              + "}catch(e){}"
+                                              + "return 'RETRY';"
+                                              + "})();";
+                                          ytWebView.evaluateJavascript(verifyJs, vRes -> {
+                                              if (gen == loadGeneration && (vRes == null || !vRes.contains("OK"))) {
+                                                  ytWebView.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
+                                              }
+                                          });
+                                      }, 3000);
+                                  }
+                              });
+                          }, fadeDelay);
                       });
                   }
 
@@ -1367,7 +1438,7 @@ jobs:
                           DisplayMetrics dm = getResources().getDisplayMetrics();
                           boolean splitNow = landscapeSplitEnabled && (dm.widthPixels > dm.heightPixels);
                           notifySplitStateToJs(splitNow);
-                          mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 160);
+                          mainHandler.postDelayed(MainActivity.this::notifyYouTubeResize, 150);
                       });
                   }
 
@@ -1440,13 +1511,28 @@ jobs:
 
                   @JavascriptInterface
                   public void searchYouTube(String query, String callbackId) {
-                      new Thread(() -> {
+                      final String cacheKey = query != null ? query.trim().toLowerCase() : "";
+                      synchronized (searchCache) {
+                          if (searchCache.containsKey(cacheKey)) {
+                              final String cachedJson = searchCache.get(cacheKey);
+                              mainHandler.post(() -> uiWebView.evaluateJavascript(
+                                  "if(window.__onNativeSearchResults) window.__onNativeSearchResults('" + callbackId + "', " + cachedJson + ");",
+                                  null));
+                              return;
+                          }
+                      }
+                      searchExecutor.execute(() -> {
                           JSONArray results = fetchYouTubeSearchNative(query);
                           String safeJson = results.toString().replace((char) 0x2028, ' ').replace((char) 0x2029, ' ');
+                          if (results.length() > 0 && !cacheKey.isEmpty()) {
+                              synchronized (searchCache) {
+                                  searchCache.put(cacheKey, safeJson);
+                              }
+                          }
                           mainHandler.post(() -> uiWebView.evaluateJavascript(
                               "if(window.__onNativeSearchResults) window.__onNativeSearchResults('" + callbackId + "', " + safeJson + ");",
                               null));
-                      }).start();
+                      });
                   }
               }
 
@@ -1455,13 +1541,13 @@ jobs:
                   try {
                       String urlStr = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8");
                       HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                      conn.setConnectTimeout(7000);
-                      conn.setReadTimeout(7000);
+                      conn.setConnectTimeout(5500);
+                      conn.setReadTimeout(5500);
                       conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
                       conn.setRequestProperty("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
                       conn.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667");
 
-                      BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                      BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"), 16384);
                       StringBuilder sb = new StringBuilder();
                       String line;
                       while ((line = br.readLine()) != null) sb.append(line);
@@ -1505,7 +1591,7 @@ jobs:
               }
 
               private void collectVideos(Object node, JSONArray out, HashSet<String> seen) {
-                  if (node == null || out.length() >= 18) return;
+                  if (node == null || out.length() >= 16) return;
                   if (node instanceof JSONObject) {
                       JSONObject obj = (JSONObject) node;
                       if (obj.has("videoRenderer")) {
@@ -1534,12 +1620,12 @@ jobs:
                           }
                       }
                       Iterator<String> keys = obj.keys();
-                      while (keys.hasNext() && out.length() < 18) {
+                      while (keys.hasNext() && out.length() < 16) {
                           collectVideos(obj.opt(keys.next()), out, seen);
                       }
                   } else if (node instanceof JSONArray) {
                       JSONArray arr = (JSONArray) node;
-                      for (int i = 0; i < arr.length() && out.length() < 18; i++) {
+                      for (int i = 0; i < arr.length() && out.length() < 16; i++) {
                           collectVideos(arr.opt(i), out, seen);
                       }
                   }
