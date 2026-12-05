@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -780,6 +779,8 @@
                                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">Auto-DJ Pro Activo</span>
                                 <span id="autodj-banner-crossfade" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[9px] font-bold">Crossfade 8s</span>
                                 <span id="autodj-banner-mode" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[9px] font-semibold">Alternar 1 a 1</span>
+                                <span id="autodj-badge-hits" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[9px] font-bold">Conocidas</span>
+                                <span id="autodj-badge-dance" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[9px] font-bold">Bailables</span>
                             </div>
                             <div id="autodj-banner-genres" class="text-[11px] text-zinc-200 font-medium truncate mt-0.5">
                                 Merengue • Salsa
@@ -1429,6 +1430,44 @@
                     </div>
                 </div>
 
+                <!-- Filtros de Selección Musical -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-white/10 space-y-3">
+                    <div class="text-[11px] font-bold uppercase text-zinc-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders brand-text"></i>
+                        <span>Filtros de Selección Musical</span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="autodj-only-hits" class="block text-xs font-bold text-white cursor-pointer">
+                                Solo canciones conocidas (Cultura general)
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Prioriza éxitos populares y clásicos reconocidos por todo el público.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="autodj-only-hits" type="checkbox" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-white/10">
+                        <div class="min-w-0">
+                            <label for="autodj-danceable-only" class="block text-xs font-bold text-white cursor-pointer">
+                                Solo canciones bailables
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Mantiene la pista activa evitando canciones lentas o sin ritmo bailable.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="autodj-danceable-only" type="checkbox" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Modo de mezcla y duración de Crossfade -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10">
@@ -1626,6 +1665,8 @@
                 blockSize: 3,
                 crossfadeSec: 8,
                 trimOutro: true,
+                onlyHits: true,
+                danceableOnly: true,
                 genreCursor: 0,
                 blockCount: 0,
                 playedIds: []
@@ -1829,6 +1870,7 @@
                     }
                 } else {
                     initYouTubeIframeAPI();
+                    startPlaybackWatchdog();
                 }
             } catch (e) {}
 
@@ -3080,11 +3122,16 @@
             if (event.data === YT.PlayerState.PLAYING) {
                 hideEmbedBlockedOverlay();
                 appState.isPlaying = true;
+                watchdogShouldBePlaying = true;
+                watchdogUserPaused = false;
+                resetPlaybackWatchdog();
                 iconPlay.className = 'fa-solid fa-pause text-xs';
                 try { player.unMute(); player.setVolume(100); } catch (err) {}
                 updateNowPlayingUI();
             } else if (event.data === YT.PlayerState.PAUSED) {
                 appState.isPlaying = false;
+                watchdogUserPaused = true;
+                resetPlaybackWatchdog();
                 iconPlay.className = 'fa-solid fa-play ml-0.5 text-xs';
             } else if (event.data === YT.PlayerState.ENDED) {
                 appState.isPlaying = false;
@@ -3169,6 +3216,9 @@
 
         function startPlaybackForTrack(track) {
             if (!track) return;
+            watchdogShouldBePlaying = true;
+            watchdogUserPaused = false;
+            resetPlaybackWatchdog(track.id, 0);
             hideEmbedBlockedOverlay();
             addTrackToHistory(track);
             registerAutoDjPlayedId(track.id);
@@ -3247,8 +3297,13 @@
             if (!playerReady || !player) return;
             hideEmbedBlockedOverlay();
             if (appState.isPlaying) {
+                watchdogUserPaused = true;
+                resetPlaybackWatchdog();
                 player.pauseVideo();
             } else {
+                watchdogShouldBePlaying = true;
+                watchdogUserPaused = false;
+                resetPlaybackWatchdog();
                 try { player.unMute(); player.setVolume(100); } catch (e) {}
                 player.playVideo();
             }
@@ -5311,6 +5366,99 @@
             ]
         };
 
+        // Semillas de artistas y éxitos muy conocidos (cultura general) por género
+        const AUTODJ_HITS_SEEDS = {
+            merengue: [
+                'Elvis Crespo',
+                'Juan Luis Guerra',
+                'Olga Tañón',
+                'Wilfrido Vargas',
+                'Sergio Vargas',
+                'Eddy Herrera',
+                'Proyecto Uno',
+                'Los Hermanos Rosario'
+            ],
+            salsa: [
+                'Marc Anthony',
+                'Willie Colón',
+                'Rubén Blades',
+                'Héctor Lavoe',
+                'Gilberto Santa Rosa',
+                'Oscar D León',
+                'Grupo Niche',
+                'Frankie Ruiz',
+                'Jerry Rivera'
+            ],
+            reggae_plena: [
+                'El General',
+                'Nando Boom',
+                'Eddy Lover',
+                'Sech',
+                'Boza',
+                'Flex',
+                'Kafu Banton',
+                'Aldo Ranks',
+                'La Factoría',
+                'Comando Tiburón'
+            ],
+            reggaeton: [
+                'Daddy Yankee',
+                'Don Omar',
+                'Wisin y Yandel',
+                'Karol G',
+                'Bad Bunny',
+                'Feid',
+                'Maluma',
+                'J Balvin',
+                'Ozuna',
+                'Tego Calderón'
+            ],
+            tipico: [
+                'Samy y Sandra Sandoval',
+                'Ulpiano Vergara',
+                'Osvaldo Ayala',
+                'Nenito Vargas',
+                'Alfredo Escudero',
+                'Alejandro Torres'
+            ],
+            bachata: [
+                'Aventura',
+                'Romeo Santos',
+                'Prince Royce',
+                'Juan Luis Guerra bachata',
+                'Frank Reyes'
+            ],
+            electronica: [
+                'David Guetta',
+                'Calvin Harris',
+                'Avicii',
+                'Tiesto',
+                'Martin Garrix',
+                'guaracha hits fiesta'
+            ],
+            retro: [
+                'Soda Stereo',
+                'Maná',
+                'Enanitos Verdes',
+                'Hombres G',
+                'Luis Miguel',
+                'Chayanne',
+                'Shakira clásicos',
+                'Michael Jackson',
+                'Queen'
+            ],
+            lounge: [
+                'bossa nova covers famosos',
+                'chillout lounge hits',
+                'jazz pop instrumental conocido'
+            ],
+            karaoke: [
+                'éxitos latinos clásicos karaoke letra',
+                'plancha karaoke',
+                'salsa merengue karaoke'
+            ]
+        };
+
         const AUTODJ_BLOCKED_KEYWORDS = [
             '1 hora',
             '2 horas',
@@ -5334,6 +5482,8 @@
                 blockSize: 3,
                 crossfadeSec: 8,
                 trimOutro: true,
+                onlyHits: true,
+                danceableOnly: true,
                 genreCursor: 0,
                 blockCount: 0,
                 playedIds: []
@@ -5363,6 +5513,8 @@
                         blockSize: (Number.isFinite(rawBlockSize) && rawBlockSize >= 1 && rawBlockSize <= 10) ? Math.round(rawBlockSize) : 3,
                         crossfadeSec: [4, 6, 8, 10].includes(rawCrossfade) ? rawCrossfade : 8,
                         trimOutro: parsed.trimOutro !== false,
+                        onlyHits: parsed.onlyHits !== false,
+                        danceableOnly: parsed.danceableOnly !== false,
                         genreCursor: Number.isFinite(Number(parsed.genreCursor)) ? Math.max(0, Math.floor(Number(parsed.genreCursor))) : 0,
                         blockCount: Number.isFinite(Number(parsed.blockCount)) ? Math.max(0, Math.floor(Number(parsed.blockCount))) : 0,
                         playedIds: rawPlayed
@@ -5536,8 +5688,9 @@
 
             autoDjFillInProgress = true;
             try {
-                // Si se cambiaron los géneros estando activo, reemplaza solo las pistas futuras sin cortar la actual
+                // Si cambiaron géneros o filtros estando activo, reemplaza solo las pistas futuras sin cortar la actual
                 if (replaceFuture) {
+                    Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
                     if (appState.adHocTrack) {
                         const cutIdx = (appState.resumeQueueIndex !== null && appState.resumeQueueIndex >= 0)
                             ? Math.min(appState.resumeQueueIndex, appState.queue.length)
@@ -5557,17 +5710,144 @@
                     return;
                 }
 
+                const onlyHits = appState.autoDj.onlyHits !== false;
+                const danceableOnly = appState.autoDj.danceableOnly !== false;
+
+                const nonHitsPatterns = [
+                    /\bcovers?\b/,
+                    /\btributos?\b/,
+                    /\btutorial(?:es)?\b/,
+                    /\bslowed\b/,
+                    /\breverb\b/,
+                    /\b8d\b/,
+                    /\bsped\s*up\b/,
+                    /\bparodias?\b/,
+                    /\binstrumental(?:es)?\b/
+                ];
+
+                const nonDanceablePatterns = [
+                    /\bbaladas?\b/,
+                    /\blentas?\b/,
+                    /\bacusticos?\b/,
+                    /\bacoustic\b/,
+                    /\bunplugged\b/,
+                    /\bpiano\b/,
+                    /\bboleros?\b/,
+                    /\btristes?\b/,
+                    /\bdormir\b/,
+                    /\brelax(?:ing|ante)?\b/,
+                    /\bsuaves?\b/
+                ];
+
+                const normalizeTitleForFilter = (title) => String(title || '')
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '');
+
+                const passesSelectionFilters = (track, genreKey) => {
+                    if (!isSingleTrackCandidateForAutoDj(track, genreKey)) return false;
+                    const normTitle = normalizeTitleForFilter(track.title);
+
+                    if (onlyHits && genreKey !== 'karaoke' && genreKey !== 'lounge') {
+                        if (nonHitsPatterns.some(rx => rx.test(normTitle))) return false;
+                    }
+
+                    if (danceableOnly) {
+                        if (nonDanceablePatterns.some(rx => rx.test(normTitle))) return false;
+                    }
+
+                    return true;
+                };
+
                 const excludedIds = new Set();
                 appState.queue.forEach(t => { if (t && t.id) excludedIds.add(t.id); });
                 if (appState.adHocTrack && appState.adHocTrack.id) excludedIds.add(appState.adHocTrack.id);
                 appState.history.forEach(h => { if (h && h.id) excludedIds.add(h.id); });
                 (appState.autoDj.playedIds || []).forEach(id => { if (id) excludedIds.add(id); });
 
+                const usedSeedsThisRun = new Set();
                 let addedCount = 0;
+
                 for (let i = 0; i < needed; i++) {
                     if (!appState.autoDj.enabled) break;
                     const genreKey = pickNextAutoDjGenre();
-                    const candidate = await fetchCandidateForAutoDjGenre(genreKey, excludedIds);
+                    const poolKey = `${genreKey}|h${onlyHits ? 1 : 0}|d${danceableOnly ? 1 : 0}`;
+                    if (!Array.isArray(autoDjGenrePool[poolKey])) {
+                        autoDjGenrePool[poolKey] = [];
+                    }
+
+                    let candidate = null;
+
+                    // 1) Intentar primero desde el pool en caché para este género y combinación de filtros
+                    while (autoDjGenrePool[poolKey].length > 0) {
+                        const pooled = autoDjGenrePool[poolKey].shift();
+                        if (pooled && pooled.id && !excludedIds.has(pooled.id) && passesSelectionFilters(pooled, genreKey)) {
+                            candidate = pooled;
+                            break;
+                        }
+                    }
+
+                    // 2) Buscar en YouTube aplicando filtros de Cultura General (onlyHits) y Bailable (danceableOnly)
+                    if (!candidate) {
+                        const hitSeeds = Array.isArray(AUTODJ_HITS_SEEDS[genreKey]) && AUTODJ_HITS_SEEDS[genreKey].length > 0
+                            ? AUTODJ_HITS_SEEDS[genreKey]
+                            : null;
+                        const fallbackQueries = AUTODJ_GENRE_QUERIES[genreKey] || [`${genreKey} video oficial`];
+                        const maxAttempts = 3;
+
+                        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                            let query = '';
+                            if (onlyHits && hitSeeds) {
+                                const unusedSeeds = hitSeeds.filter(s => !usedSeedsThisRun.has(`${genreKey}:${s}`));
+                                const seedSource = unusedSeeds.length > 0 ? unusedSeeds : hitSeeds;
+                                const pickedSeed = seedSource[Math.floor(Math.random() * seedSource.length)];
+                                usedSeedsThisRun.add(`${genreKey}:${pickedSeed}`);
+                                const hitSuffix = Math.random() < 0.5 ? 'video oficial' : 'exitos';
+                                query = `${pickedSeed} ${hitSuffix}`;
+                            } else {
+                                const qIdx = (autoDjQueryCursor[genreKey] || 0) % fallbackQueries.length;
+                                autoDjQueryCursor[genreKey] = (qIdx + 1) % fallbackQueries.length;
+                                query = fallbackQueries[qIdx];
+                            }
+
+                            if (danceableOnly) {
+                                query = `${query} bailable fiesta`;
+                            }
+
+                            try {
+                                const raw = await fetchYouTubeTracks(query, 12);
+                                const filtered = shuffleArrayShallow(
+                                    (Array.isArray(raw) ? raw : []).filter(t => t && t.id && !excludedIds.has(t.id) && passesSelectionFilters(t, genreKey))
+                                );
+
+                                if (filtered.length > 0) {
+                                    candidate = filtered.shift();
+                                    // Con onlyHits retenemos máximo 1 pista extra por artista para rotar variedad de éxitos
+                                    autoDjGenrePool[poolKey] = onlyHits ? filtered.slice(0, 1) : filtered;
+                                    break;
+                                }
+                            } catch (e) {}
+                        }
+                    }
+
+                    // 3) Respaldo local respetando primero los filtros activos
+                    if (!candidate) {
+                        const localFallbackPool = genreKey === 'karaoke'
+                            ? [...MUSIC_CATALOG.karaoke]
+                            : [...MUSIC_CATALOG.tendencias, ...Object.values(MUSIC_CATALOG).flat()];
+
+                        const strictLocal = shuffleArrayShallow(localFallbackPool)
+                            .find(t => t && t.id && !excludedIds.has(t.id) && passesSelectionFilters(t, genreKey));
+
+                        if (strictLocal) {
+                            candidate = strictLocal;
+                        } else {
+                            const queueIds = new Set(appState.queue.map(q => q && q.id).filter(Boolean));
+                            candidate = shuffleArrayShallow(filterAutoDjSingleTracks(localFallbackPool, genreKey))
+                                .find(t => t && t.id && !queueIds.has(t.id)) || null;
+                        }
+                    }
+
                     if (candidate && candidate.id) {
                         const label = AUTODJ_GENRE_LABELS[genreKey] || genreKey;
                         const entry = {
@@ -5693,11 +5973,15 @@
             const modeEl = document.getElementById('cfg-autodj-mode');
             const crossfadeEl = document.getElementById('cfg-autodj-crossfade');
             const trimEl = document.getElementById('cfg-autodj-trim-outro');
+            const onlyHitsEl = document.getElementById('autodj-only-hits');
+            const danceableEl = document.getElementById('autodj-danceable-only');
 
             if (enabledEl) enabledEl.checked = !!cfg.enabled;
             if (modeEl) modeEl.value = cfg.mixMode === 'blocks' ? 'blocks' : 'alternate';
             if (crossfadeEl) crossfadeEl.value = String(cfg.crossfadeSec || 8);
             if (trimEl) trimEl.checked = cfg.trimOutro !== false;
+            if (onlyHitsEl) onlyHitsEl.checked = cfg.onlyHits !== false;
+            if (danceableEl) danceableEl.checked = cfg.danceableOnly !== false;
 
             renderAutoDjGenreChips();
 
@@ -5752,6 +6036,8 @@
             const genresEl = document.getElementById('autodj-banner-genres');
             const crossfadeEl = document.getElementById('autodj-banner-crossfade');
             const modeEl = document.getElementById('autodj-banner-mode');
+            const hitsBadgeEl = document.getElementById('autodj-badge-hits');
+            const danceBadgeEl = document.getElementById('autodj-badge-dance');
 
             if (headerBtn) {
                 headerBtn.classList.toggle('autodj-active-btn', active);
@@ -5774,6 +6060,12 @@
             if (modeEl) {
                 modeEl.textContent = cfg.mixMode === 'blocks' ? `Tandas de ${cfg.blockSize || 3} seguidas` : 'Alternar 1 a 1';
             }
+            if (hitsBadgeEl) {
+                hitsBadgeEl.classList.toggle('hidden', cfg.onlyHits === false);
+            }
+            if (danceBadgeEl) {
+                danceBadgeEl.classList.toggle('hidden', cfg.danceableOnly === false);
+            }
         }
 
         async function saveAndStartAutoDj() {
@@ -5791,8 +6083,19 @@
             const crossfadeEl = document.getElementById('cfg-autodj-crossfade');
             const trimEl = document.getElementById('cfg-autodj-trim-outro');
             const enabledEl = document.getElementById('cfg-autodj-enabled');
+            const onlyHitsEl = document.getElementById('autodj-only-hits');
+            const danceableEl = document.getElementById('autodj-danceable-only');
+
+            const nextOnlyHits = onlyHitsEl ? !!onlyHitsEl.checked : true;
+            const nextDanceableOnly = danceableEl ? !!danceableEl.checked : true;
+            const filtersChanged = (appState.autoDj.onlyHits !== false) !== nextOnlyHits
+                || (appState.autoDj.danceableOnly !== false) !== nextDanceableOnly;
 
             if (enabledEl) enabledEl.checked = true;
+
+            if (genresChanged || filtersChanged) {
+                Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
+            }
 
             appState.autoDj = {
                 ...appState.autoDj,
@@ -5802,6 +6105,8 @@
                 blockSize: 3,
                 crossfadeSec: crossfadeEl ? (Number(crossfadeEl.value) || 8) : 8,
                 trimOutro: trimEl ? !!trimEl.checked : true,
+                onlyHits: nextOnlyHits,
+                danceableOnly: nextDanceableOnly,
                 genreCursor: genresChanged ? 0 : (appState.autoDj.genreCursor || 0),
                 blockCount: genresChanged ? 0 : (appState.autoDj.blockCount || 0),
                 playedIds: Array.isArray(appState.autoDj.playedIds) ? appState.autoDj.playedIds : []
@@ -5818,9 +6123,38 @@
             );
 
             // Reemplaza las pistas futuras manteniendo intacta la que suena actualmente
-            await fillAutoDjQueue(genresChanged || !wasEnabled || true);
+            await fillAutoDjQueue(genresChanged || filtersChanged || !wasEnabled || true);
             preloadUpcomingTrackForCrossfade();
         }
+
+        function handleAutoDjFilterChange() {
+            const onlyHitsEl = document.getElementById('autodj-only-hits');
+            const danceableEl = document.getElementById('autodj-danceable-only');
+            const nextOnlyHits = onlyHitsEl ? !!onlyHitsEl.checked : true;
+            const nextDanceableOnly = danceableEl ? !!danceableEl.checked : true;
+
+            const prevOnlyHits = appState.autoDj.onlyHits !== false;
+            const prevDanceableOnly = appState.autoDj.danceableOnly !== false;
+            if (prevOnlyHits === nextOnlyHits && prevDanceableOnly === nextDanceableOnly) return;
+
+            appState.autoDj.onlyHits = nextOnlyHits;
+            appState.autoDj.danceableOnly = nextDanceableOnly;
+            Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
+
+            persistAutoDjConfig();
+            updateAutoDjUI();
+
+            // Si el Auto-DJ está sonando, regenera solo las próximas pistas sin interrumpir la actual
+            if (appState.autoDj.enabled) {
+                showSingleToast('🎧 Filtros actualizados: regenerando próximas canciones...', 'info');
+                fillAutoDjQueue(true);
+            }
+        }
+
+        ['autodj-only-hits', 'autodj-danceable-only'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', handleAutoDjFilterChange);
+        });
 
         function disableAutoDjQuick() {
             appState.autoDj.enabled = false;
@@ -5842,7 +6176,117 @@
             showSingleToast('⚡ Pasando a la siguiente pista...', 'info');
             playNext();
         }
+
+        // =====================================================================
+        // WATCHDOG DE REPRODUCCIÓN (SOLO MODO NAVEGADOR WEB, SIN ANDROIDBRIDGE)
+        // =====================================================================
+        let playbackWatchdogTimer = null;
+        let watchdogShouldBePlaying = false;
+        let watchdogUserPaused = false;
+        let watchdogLastTime = null;
+        let watchdogLastTrackId = null;
+        let watchdogStalledSeconds = 0;
+        let watchdogRetryAttempted = false;
+
+        function resetPlaybackWatchdog(trackId = null, initialTime = null) {
+            const cur = currentTrack();
+            watchdogLastTrackId = trackId || (cur ? cur.id : null);
+            watchdogLastTime = initialTime;
+            watchdogStalledSeconds = 0;
+            watchdogRetryAttempted = false;
+        }
+
+        function startPlaybackWatchdog() {
+            // Solo se ejecuta en modo navegador web cuando AndroidBridge NO está activo
+            if (IS_NATIVE_APK || (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null)) {
+                return;
+            }
+
+            if (playbackWatchdogTimer) {
+                clearInterval(playbackWatchdogTimer);
+            }
+
+            playbackWatchdogTimer = setInterval(() => {
+                if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null) {
+                    clearInterval(playbackWatchdogTimer);
+                    playbackWatchdogTimer = null;
+                    return;
+                }
+
+                if (!playerReady || !player || usingDirectFallback || typeof player.getCurrentTime !== 'function') {
+                    return;
+                }
+
+                const cur = currentTrack();
+                const curId = cur ? cur.id : null;
+                if (curId !== watchdogLastTrackId) {
+                    resetPlaybackWatchdog(curId, 0);
+                }
+
+                // Si fue pausado manualmente o todavía no se ha iniciado reproducción, no actúa
+                if (!watchdogShouldBePlaying || watchdogUserPaused) {
+                    watchdogStalledSeconds = 0;
+                    watchdogRetryAttempted = false;
+                    return;
+                }
+
+                let playerState = null;
+                let currentTime = null;
+                try {
+                    if (typeof player.getPlayerState === 'function') {
+                        playerState = player.getPlayerState();
+                    }
+                    currentTime = Number(player.getCurrentTime());
+                } catch (e) {
+                    return;
+                }
+
+                // Respetar pausa manual directa en el reproductor de YouTube
+                if (playerState === 2) {
+                    watchdogStalledSeconds = 0;
+                    watchdogRetryAttempted = false;
+                    return;
+                }
+
+                if (!Number.isFinite(currentTime)) {
+                    currentTime = 0;
+                }
+
+                if (watchdogLastTime === null) {
+                    watchdogLastTime = currentTime;
+                    watchdogStalledSeconds = 0;
+                    watchdogRetryAttempted = false;
+                    return;
+                }
+
+                // Reiniciar el contador cuando el tiempo avanza normalmente
+                if (Math.abs(currentTime - watchdogLastTime) >= 0.25) {
+                    watchdogLastTime = currentTime;
+                    watchdogStalledSeconds = 0;
+                    watchdogRetryAttempted = false;
+                    return;
+                }
+
+                // El tiempo permanece congelado en este ciclo de 2 segundos
+                watchdogStalledSeconds += 2;
+
+                // Al llegar a 10 segundos congelado, intentar destrabarlo con playVideo()
+                if (watchdogStalledSeconds >= 10 && !watchdogRetryAttempted) {
+                    watchdogRetryAttempted = true;
+                    try {
+                        if (typeof player.playVideo === 'function') {
+                            player.playVideo();
+                        }
+                    } catch (e) {}
+                }
+
+                // Al cumplir 15 segundos congelado en el mismo punto, pasar automáticamente a la siguiente canción
+                if (watchdogStalledSeconds >= 15) {
+                    resetPlaybackWatchdog();
+                    playNext();
+                }
+            }, 2000);
+        }
     </script>
 </body>
 </html>
-```
