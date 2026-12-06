@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 24
-                  versionName "5.4"
+                  versionCode 25
+                  versionName "5.5"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -333,7 +333,6 @@ jobs:
                   }
               }
 
-              // 0: Espectro Neón
               private void drawNeonSpectrum(Canvas canvas, int w, int h, float t, float beat) {
                   int bars = 24;
                   float barW = (float) w / bars;
@@ -357,7 +356,6 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
-              // 1: Ondas Láser
               private void drawLaserWaves(Canvas canvas, int w, int h, float t, float beat) {
                   strokePaint.setStrokeWidth(5.5f);
                   for (int l = 0; l < 3; l++) {
@@ -377,7 +375,6 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
-              // 2: Anillos Pulsar
               private void drawPulsarRings(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -403,7 +400,6 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
-              // 3: Hiperespacio
               private void drawHyperspace(Canvas canvas, int w, int h, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -424,7 +420,6 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
-              // 4: Ecualizador Circular (estilo Trap Nation)
               private void drawCircularEqualizer(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -455,7 +450,6 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
-              // 5: Luces Láser Discoteca
               private void drawDiscoLasers(Canvas canvas, int w, int h, float t, float beat) {
                   int beams = 6;
                   for (int i = 0; i < beams; i++) {
@@ -478,7 +472,6 @@ jobs:
                       canvas.drawLine(ox, oy, tx, ty, strokePaint);
                   }
 
-                  // Destellos superiores
                   fillPaint.setColor(Color.WHITE);
                   fillPaint.setAlpha((int) (130 + 110 * beat));
                   canvas.drawCircle(12f, 12f, 12f + 8f * beat, fillPaint);
@@ -487,13 +480,11 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
-              // 6: Túnel Synthwave 3D
               private void drawSynthwaveTunnel(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float horizonY = h * 0.46f;
                   float sunR = Math.min(w, h) * (0.17f + 0.025f * beat);
 
-                  // Sol retro pulsante
                   fillPaint.setColor(pinkColor);
                   fillPaint.setAlpha(210);
                   canvas.drawCircle(cx, horizonY - sunR * 0.25f, sunR, fillPaint);
@@ -501,7 +492,6 @@ jobs:
                   fillPaint.setAlpha(150);
                   canvas.drawCircle(cx, horizonY - sunR * 0.35f, sunR * 0.72f, fillPaint);
 
-                  // Líneas de perspectiva radiales
                   strokePaint.setColor(primaryColor);
                   strokePaint.setStrokeWidth(2.6f);
                   strokePaint.setAlpha(185);
@@ -510,7 +500,6 @@ jobs:
                       canvas.drawLine(cx, horizonY, bx, h, strokePaint);
                   }
 
-                  // Líneas horizontales avanzando hacia el frente
                   strokePaint.setColor(purpleColor);
                   strokePaint.setAlpha(210);
                   float speed = (t * 0.9f) % 1f;
@@ -523,7 +512,6 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
-              // 7: Doble Espectro Espejo
               private void drawMirrorSpectrum(Canvas canvas, int w, int h, float t, float beat) {
                   int bars = 26;
                   float barW = (float) w / bars;
@@ -554,7 +542,6 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
-              // 8: Caleidoscopio Neón
               private void drawNeonKaleidoscope(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -581,7 +568,6 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
-              // 9: Nebulosa Plasma
               private void drawPlasmaNebula(Canvas canvas, int w, int h, float t, float beat) {
                   for (int band = 0; band < 4; band++) {
                       wavePath.reset();
@@ -611,7 +597,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v5.4 (10 Animaciones DJ + Anti-Cortes + Precarga + Remoto)
+      - name: Generar motor nativo de YouTube v5.5 (Anti-Error 0:59 TV Box + 10 Animaciones DJ)
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -668,6 +654,7 @@ jobs:
           import java.net.HttpURLConnection;
           import java.net.URL;
           import java.net.URLEncoder;
+          import java.util.HashMap;
           import java.util.HashSet;
           import java.util.Iterator;
           import java.util.LinkedHashMap;
@@ -675,6 +662,8 @@ jobs:
           import java.util.Map;
           import java.util.concurrent.ExecutorService;
           import java.util.concurrent.Executors;
+          import java.util.regex.Matcher;
+          import java.util.regex.Pattern;
 
           public class MainActivity extends Activity {
               private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
@@ -799,15 +788,37 @@ jobs:
                           .replace("\u2029", " ");
               }
 
-              private String buildNativeMobileUserAgent() {
+              // User-Agent inteligente: si el WebView del equipo (ej. TV Box) es viejo (< Chrome 125),
+              // usa Chrome 134 limpio para evitar el bloqueo anti-bot de YouTube en el segundo 0:59.
+              private String buildSmartMobileUserAgent() {
+                  final String modernFallback = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.6998.135 Mobile Safari/537.36";
                   try {
                       String ua = WebSettings.getDefaultUserAgent(this);
                       if (ua != null && !ua.trim().isEmpty()) {
-                          ua = ua.replace("; wv", "").replace("Version/4.0 ", "");
-                          return ua.trim();
+                          String cleaned = ua.replace("; wv", "").replace("Version/4.0 ", "").trim();
+                          Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(cleaned);
+                          if (m.find()) {
+                              int major = Integer.parseInt(m.group(1));
+                              if (major >= 125) {
+                                  if (!cleaned.contains("Mobile")) {
+                                      cleaned = cleaned.replace("Safari/537.36", "Mobile Safari/537.36");
+                                  }
+                                  return cleaned;
+                              }
+                          }
                       }
                   } catch (Exception ignored) {}
-                  return "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+                  return modernFallback;
+              }
+
+              // Carga YouTube limpiando X-Requested-With para no delatar el paquete del WebView
+              private void loadYouTubeUrlClean(WebView wv, String url) {
+                  if (wv == null || url == null) return;
+                  Map<String, String> headers = new HashMap<>();
+                  headers.put("X-Requested-With", "");
+                  headers.put("Referer", "https://m.youtube.com/");
+                  headers.put("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
+                  wv.loadUrl(url, headers);
               }
 
               private WebView getDeckByIndex(int index) {
@@ -1163,7 +1174,7 @@ jobs:
                   ytS.setCacheMode(WebSettings.LOAD_DEFAULT);
                   ytS.setMediaPlaybackRequiresUserGesture(false);
                   ytS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  ytS.setUserAgentString(buildNativeMobileUserAgent());
+                  ytS.setUserAgentString(buildSmartMobileUserAgent());
 
                   CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
 
@@ -1733,7 +1744,7 @@ jobs:
                       deckHasYouTube[activeDeck] = true;
                       activeWv.setAlpha(1f);
                       activeWv.setZ(2f);
-                      activeWv.loadUrl("https://m.youtube.com/watch?v=" + fallbackVid);
+                      loadYouTubeUrlClean(activeWv, "https://m.youtube.com/watch?v=" + fallbackVid);
 
                       uiWebView.evaluateJavascript(
                               "if(window.__onNativeCrossfadeCompleted) window.__onNativeCrossfadeCompleted('" + fallbackVid + "');",
@@ -1762,7 +1773,7 @@ jobs:
                   standby.setAlpha(0f);
                   standby.setZ(1f);
                   getActiveDeck().setZ(2f);
-                  standby.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
+                  loadYouTubeUrlClean(standby, "https://m.youtube.com/watch?v=" + cleanId);
 
                   mainHandler.postDelayed(() -> {
                       if (!appInBackground && !isCrossfading && isCurrentlyPlaying) {
@@ -2228,12 +2239,19 @@ jobs:
                           + "}"
                           + "function hasVisiblePlayerError(){"
                           + " try{"
-                          + "  var errs = document.querySelectorAll('.ytp-error,.ytp-error-content,ytm-player-error-message-renderer');"
+                          + "  var errs = document.querySelectorAll('.ytp-error,.ytp-error-content,.ytp-error-content-wrap,ytm-player-error-message-renderer,.player-error-message-renderer');"
                           + "  for(var i=0;i<errs.length;i++){"
                           + "   var el = errs[i];"
                           + "   if(el && (el.offsetWidth > 0 || el.offsetHeight > 0)){"
                           + "    var txt = (el.innerText || el.textContent || '').trim();"
                           + "    if(txt.length > 0) return true;"
+                          + "   }"
+                          + "  }"
+                          + "  var container = document.getElementById('movie_player') || document.getElementById('player-container-id') || document.body;"
+                          + "  if(container){"
+                          + "   var bodyTxt = (container.innerText || '').toLowerCase();"
+                          + "   if(bodyTxt.indexOf('se produjo un error') >= 0 || bodyTxt.indexOf('an error occurred') >= 0 || bodyTxt.indexOf('actualiza la página') >= 0 || bodyTxt.indexOf('vuelve a intentarlo más tarde') >= 0 || bodyTxt.indexOf('playback error') >= 0){"
+                          + "    return true;"
                           + "   }"
                           + "  }"
                           + " }catch(e){}"
@@ -2331,12 +2349,12 @@ jobs:
                           + "   var nowNv = Date.now();"
                           + "   if(!window.__keilerNoVideoStart) window.__keilerNoVideoStart = nowNv;"
                           + "   var nvMs = nowNv - window.__keilerNoVideoStart;"
-                          + "   if(nvMs >= 9000 && !window.__keilerWatchdogReloadSent){"
+                          + "   if(nvMs >= 8500 && !window.__keilerWatchdogReloadSent){"
                           + "    window.__keilerWatchdogReloadSent = true;"
                           + "    var nvResume = Math.max(0, Math.floor(window.__keilerLastGoodTime || 0));"
                           + "    if(window.YTPlayerBridge && window.YTPlayerBridge.onDeckNeedsReload){ window.YTPlayerBridge.onDeckNeedsReload(getCurrentVideoId(mp), nvResume); }"
                           + "   }"
-                          + "   if(nvMs >= 14000 && !window.__keilerWatchdogStallSent){"
+                          + "   if(nvMs >= 13500 && !window.__keilerWatchdogStallSent){"
                           + "    window.__keilerWatchdogStallSent = true;"
                           + "    window.__keilerEndedSent = true;"
                           + "    if(window.YTPlayerBridge && window.YTPlayerBridge.onVideoStalled){ window.YTPlayerBridge.onVideoStalled(); }"
@@ -2470,17 +2488,17 @@ jobs:
                           + "  } else {"
                           + "   if(!window.__keilerWatchdogStallStart) window.__keilerWatchdogStallStart = wNow;"
                           + "   var stalledMs = wNow - window.__keilerWatchdogStallStart;"
-                          + "   if(stalledMs >= 5500 && !window.__keilerWatchdogKickDone){"
+                          + "   if(stalledMs >= 4500 && !window.__keilerWatchdogKickDone){"
                           + "    window.__keilerWatchdogKickDone = true;"
                           + "    if(mp && typeof mp.playVideo === 'function'){ try{ if(!window.__keilerUserMuted && typeof mp.unMute === 'function') mp.unMute(); mp.playVideo(); }catch(e){} }"
                           + "    else { try{ var pk = v.play(); if(pk && pk.catch) pk.catch(function(){}); }catch(e){} }"
                           + "   }"
-                          + "   if(stalledMs >= 9000 && !window.__keilerWatchdogReloadSent){"
+                          + "   if(stalledMs >= 8000 && !window.__keilerWatchdogReloadSent){"
                           + "    window.__keilerWatchdogReloadSent = true;"
                           + "    var stallResume = Math.max(0, Math.floor(window.__keilerLastGoodTime || ctNow || 0));"
                           + "    if(window.YTPlayerBridge && window.YTPlayerBridge.onDeckNeedsReload){ window.YTPlayerBridge.onDeckNeedsReload(getCurrentVideoId(mp), stallResume); }"
                           + "   }"
-                          + "   if(stalledMs >= 14000 && !window.__keilerWatchdogStallSent){"
+                          + "   if(stalledMs >= 13000 && !window.__keilerWatchdogStallSent){"
                           + "    window.__keilerWatchdogStallSent = true;"
                           + "    window.__keilerEndedSent = true;"
                           + "    try{ v.volume = 0; v.pause(); }catch(e){}"
@@ -2672,7 +2690,7 @@ jobs:
                           deckHasYouTube[activeDeck] = true;
                           String targetUrl = "https://m.youtube.com/watch?v=" + cleanId
                                   + (resumeSec > 3 ? ("&t=" + resumeSec + "s") : "");
-                          activeWv.loadUrl(targetUrl);
+                          loadYouTubeUrlClean(activeWv, targetUrl);
                       });
                   }
 
@@ -2950,13 +2968,7 @@ jobs:
                           activeWv.setAlpha(1f);
                           activeWv.setZ(2f);
 
-                          if (!deckHasYouTube[targetDeckIdx]) {
-                              deckHasYouTube[targetDeckIdx] = true;
-                              activeWv.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
-                              return;
-                          }
-
-                          long fadeDelay = isCurrentlyPlaying ? 240L : 0L;
+                          long fadeDelay = (deckHasYouTube[targetDeckIdx] && isCurrentlyPlaying) ? 220L : 0L;
                           if (fadeDelay > 0) {
                               String fadeJs = "(function(){"
                                       + "window.__keilerFading='out';"
@@ -2964,7 +2976,7 @@ jobs:
                                       + "var mp=document.getElementById('movie_player');"
                                       + "if(!v||v.paused)return;"
                                       + "var startVol=(typeof v.volume==='number'&&v.volume>0)?v.volume:1.0;"
-                                      + "var steps=6,step=0;"
+                                      + "var steps=5,step=0;"
                                       + "if(window.__keilerFadeTimer)clearInterval(window.__keilerFadeTimer);"
                                       + "window.__keilerFadeTimer=setInterval(function(){"
                                       + " step++;"
@@ -2979,68 +2991,8 @@ jobs:
 
                           mainHandler.postDelayed(() -> {
                               if (gen != loadGeneration || targetDeckIdx != activeDeck) return;
-                              String fastSwitchJs = "(function(){"
-                                      + "try{"
-                                      + " var mp=document.getElementById('movie_player');"
-                                      + " if(mp && typeof mp.loadVideoById==='function'){"
-                                      + "  if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
-                                      + "  window.__keilerIsStandby=false;"
-                                      + "  window.__keilerCrossfading=false;"
-                                      + "  window.__keilerAppPaused=false;"
-                                      + "  window.__keilerManualActionUntil=Date.now()+1000;"
-                                      + "  window.__keilerLastMetaKey='';"
-                                      + "  window.__keilerLastGoodTime=0;"
-                                      + "  window.__keilerLastAdJumpKey='';"
-                                      + "  window.__keilerWasInAd=false;"
-                                      + "  try{document.documentElement.classList.remove('keiler-ad-hide');}catch(e){}"
-                                      + "  window.__keilerEndedSent=false;"
-                                      + "  window.__keilerUserPaused=false;"
-                                      + "  window.__keilerAutoStarted=false;"
-                                      + "  window.__keilerFading=null;"
-                                      + "  window.__keilerFadeInDone=false;"
-                                      + "  window.__keilerEndFading=false;"
-                                      + "  window.__keilerNativeTapCount=0;"
-                                      + "  window.__keilerWatchdogLastTime=-1;"
-                                      + "  window.__keilerWatchdogStallStart=0;"
-                                      + "  window.__keilerWatchdogKickDone=false;"
-                                      + "  window.__keilerWatchdogReloadSent=false;"
-                                      + "  window.__keilerWatchdogStallSent=false;"
-                                      + "  window.__keilerNoVideoStart=0;"
-                                      + "  window.__keilerQualityStepDown=0;"
-                                      + "  window.__keilerLastQualityVid='';"
-                                      + "  mp.loadVideoById('" + cleanId + "');"
-                                      + "  if(typeof mp.unMute==='function') mp.unMute();"
-                                      + "  if(typeof mp.playVideo==='function') mp.playVideo();"
-                                      + "  return 'FAST';"
-                                      + " }"
-                                      + "}catch(e){}"
-                                      + "return 'RELOAD';"
-                                      + "})();";
-                              activeWv.evaluateJavascript(fastSwitchJs, res -> {
-                                  if (gen != loadGeneration || targetDeckIdx != activeDeck) return;
-                                  if (res == null || !res.contains("FAST")) {
-                                      activeWv.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
-                                  } else {
-                                      mainHandler.postDelayed(() -> {
-                                          if (gen != loadGeneration || targetDeckIdx != activeDeck) return;
-                                          String verifyJs = "(function(){"
-                                                  + "try{"
-                                                  + " var mp=document.getElementById('movie_player');"
-                                                  + " if(mp && typeof mp.getVideoData==='function'){"
-                                                  + "  var d=mp.getVideoData();"
-                                                  + "  if(d && d.video_id==='" + cleanId + "') return 'OK';"
-                                                  + " }"
-                                                  + "}catch(e){}"
-                                                  + "return 'RETRY';"
-                                                  + "})();";
-                                          activeWv.evaluateJavascript(verifyJs, vRes -> {
-                                              if (gen == loadGeneration && targetDeckIdx == activeDeck && (vRes == null || !vRes.contains("OK"))) {
-                                                  activeWv.loadUrl("https://m.youtube.com/watch?v=" + cleanId);
-                                              }
-                                          });
-                                      }, 3000);
-                                  }
-                              });
+                              deckHasYouTube[targetDeckIdx] = true;
+                              loadYouTubeUrlClean(activeWv, "https://m.youtube.com/watch?v=" + cleanId);
                           }, fadeDelay);
                       });
                   }
@@ -3234,7 +3186,7 @@ jobs:
                       HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
                       conn.setConnectTimeout(5500);
                       conn.setReadTimeout(5500);
-                      conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+                      conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36");
                       conn.setRequestProperty("Accept-Language", "es-PA,es;q=0.9,en;q=0.8");
                       conn.setRequestProperty("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+667");
 
