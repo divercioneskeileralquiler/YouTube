@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -3862,13 +3862,11 @@
                 changedHistory = true;
             }
             if (remote.brand && typeof remote.brand === 'object') {
-                const localLogo = appState.brand.customLogo;
                 const localSplit = appState.brand.landscapeSplitMode;
                 const localOrient = appState.brand.screenOrientation;
                 const localUseKb = appState.brand.useAppKeyboard;
                 const localVkCompact = appState.brand.vkCompact;
-                appState.brand = { ...appState.brand, ...remote.brand };
-                if (!appState.brand.customLogo && localLogo) appState.brand.customLogo = localLogo;
+                appState.brand = { ...DEFAULT_BRAND, ...appState.brand, ...remote.brand };
                 appState.brand.landscapeSplitMode = localSplit;
                 appState.brand.screenOrientation = localOrient;
                 appState.brand.useAppKeyboard = localUseKb;
@@ -3878,6 +3876,9 @@
                 syncKeyboardModeUI();
                 updateApiStatusIndicator();
                 setupLogoPromoScheduler();
+                if (!notify) {
+                    showSingleToast('☁️ Marca, logo animado y texto sincronizados', 'info');
+                }
             }
 
             if (changedLists && appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
@@ -3899,11 +3900,14 @@
             if (!fbRef) return;
             try {
                 const brandCopy = { ...appState.brand };
-                if (brandCopy.customLogo && brandCopy.customLogo.length > 260000) {
+                let skippedLargeMedia = false;
+                if (brandCopy.customLogo && brandCopy.customLogo.length > 3600000) {
                     brandCopy.customLogo = null;
+                    skippedLargeMedia = true;
                 }
-                if (brandCopy.promoMediaData && brandCopy.promoMediaData.length > 260000) {
+                if (brandCopy.promoMediaData && brandCopy.promoMediaData.length > 3600000) {
                     brandCopy.promoMediaData = null;
+                    skippedLargeMedia = true;
                 }
                 await fbRef.set({
                     savedPlaylists: appState.savedPlaylists,
@@ -3912,7 +3916,11 @@
                     updatedAt: Date.now(),
                     updatedBy: DEVICE_ID
                 });
-                if (notify) showSingleToast('Listas e historial subidos a Firebase', 'success');
+                if (skippedLargeMedia) {
+                    showSingleToast('El archivo del logo excede 2.5 MB para la nube. Usa un GIF más liviano o pega un enlace MP4.', 'warn');
+                } else if (notify) {
+                    showSingleToast('☁️ Marca, logo, listas e historial sincronizados', 'success');
+                }
             } catch (err) {
                 if (notify) showSingleToast('No se pudo subir a Firebase (revisa reglas de escritura)', 'warn');
             }
@@ -4761,24 +4769,65 @@
             }, intervalMs);
         }
 
-        function handlePromoMediaUpload(e) {
+        function compressStaticImageDataUrl(file, maxSide = 720, quality = 0.84) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const rawUrl = ev.target.result;
+                    if (!file.type || file.type === 'image/gif' || file.type.startsWith('video/')) {
+                        resolve(rawUrl);
+                        return;
+                    }
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            let w = img.width;
+                            let h = img.height;
+                            if (w > maxSide || h > maxSide) {
+                                const ratio = Math.min(maxSide / w, maxSide / h);
+                                w = Math.round(w * ratio);
+                                h = Math.round(h * ratio);
+                            }
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.clearRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            const outType = file.type === 'image/png' ? 'image/png' : 'image/webp';
+                            const compressed = canvas.toDataURL(outType, quality);
+                            resolve(compressed.length < rawUrl.length ? compressed : rawUrl);
+                        } catch (err) {
+                            resolve(rawUrl);
+                        }
+                    };
+                    img.onerror = () => resolve(rawUrl);
+                    img.src = rawUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handlePromoMediaUpload(e) {
             const file = e.target.files[0];
             if (!file) return;
-            if (file.size > 4 * 1024 * 1024) {
-                showSingleToast('El archivo pesa más de 4 MB. Usa un GIF/PNG liviano o pega un enlace MP4.', 'warn');
+            const isVid = file.type && file.type.startsWith('video/');
+            const isGif = file.type === 'image/gif';
+            if ((isVid || isGif) && file.size > 2.5 * 1024 * 1024) {
+                showSingleToast('Para sincronizar con la TV, el GIF o video debe pesar menos de 2.5 MB (o pega un enlace MP4).', 'warn');
                 return;
             }
-            const isVid = file.type && file.type.startsWith('video/');
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                tempBrand.promoMediaData = ev.target.result;
-                tempBrand.promoMediaType = isVid ? 'video' : 'image';
-                const btnRem = document.getElementById('btn-remove-promo-media');
-                const statusEl = document.getElementById('cfg-promo-media-status');
-                if (btnRem) btnRem.classList.remove('hidden');
-                if (statusEl) statusEl.textContent = file.name;
-            };
-            reader.readAsDataURL(file);
+            const dataUrl = await compressStaticImageDataUrl(file, 760, 0.84);
+            if (dataUrl.length > 3600000) {
+                showSingleToast('El archivo es muy pesado para sincronizarlo en la nube. Usa uno menor a 2.5 MB o un enlace MP4.', 'warn');
+                return;
+            }
+            tempBrand.promoMediaData = dataUrl;
+            tempBrand.promoMediaType = isVid ? 'video' : 'image';
+            const btnRem = document.getElementById('btn-remove-promo-media');
+            const statusEl = document.getElementById('cfg-promo-media-status');
+            if (btnRem) btnRem.classList.remove('hidden');
+            if (statusEl) statusEl.textContent = `${file.name} (listo para sincronizar)`;
         }
 
         function removePromoMedia() {
@@ -6313,16 +6362,17 @@
             document.getElementById('cfg-brand-color').value = hex;
         }
 
-        function handleLogoUpload(e) {
+        async function handleLogoUpload(e) {
             const file = e.target.files[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                tempBrand.customLogo = ev.target.result;
-                document.getElementById('btn-remove-logo').classList.remove('hidden');
-                document.getElementById('cfg-logo-status').textContent = file.name;
-            };
-            reader.readAsDataURL(file);
+            const dataUrl = await compressStaticImageDataUrl(file, 512, 0.85);
+            if (dataUrl.length > 3600000) {
+                showSingleToast('El logo es muy pesado para la nube (máx 2.5 MB).', 'warn');
+                return;
+            }
+            tempBrand.customLogo = dataUrl;
+            document.getElementById('btn-remove-logo').classList.remove('hidden');
+            document.getElementById('cfg-logo-status').textContent = file.name;
         }
 
         function removeCustomLogo() {
@@ -6331,7 +6381,7 @@
             document.getElementById('cfg-logo-status').textContent = 'Ecualizador SVG activo';
         }
 
-        function saveBrandSettings() {
+        async function saveBrandSettings() {
             tempBrand.name = document.getElementById('cfg-brand-name').value.trim() || 'DIVERSIONES KEILER';
             tempBrand.slogan = document.getElementById('cfg-brand-slogan').value.trim() || 'SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS';
             tempBrand.color = document.getElementById('cfg-brand-color').value || '#00f0ff';
@@ -6362,9 +6412,13 @@
             updateApiStatusIndicator();
             applySmartVideoQuality(true);
             setupLogoPromoScheduler();
-            scheduleCloudPush();
             closeBrandModal();
-            showSingleToast('Marca y ajustes guardados', 'success');
+            if (cloudConnected && fbRef) {
+                await pushStateToCloud(false);
+                showSingleToast('☁️ Marca, logo animado y texto sincronizados con la TV', 'success');
+            } else {
+                showSingleToast('Marca y ajustes guardados localmente', 'success');
+            }
         }
 
         function getAnimatedLogoMarkup() {
