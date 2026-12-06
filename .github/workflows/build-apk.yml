@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Instalar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 20
-                  versionName "5.0"
+                  versionCode 21
+                  versionName "5.1"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -393,7 +393,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v5.0 Cabina + Control Remoto Pro + WhatsApp
+      - name: Generar motor nativo de YouTube v5.1 Cabina + Control Remoto Pro + Fix Barra + Títulos Reales
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -554,6 +554,17 @@ jobs:
                       mainHandler.postDelayed(this::forceAudioResume, 180L);
                   }
               };
+
+              private String jsEsc(String s) {
+                  if (s == null) return "";
+                  return s.replace("\\", "\\\\")
+                          .replace("'", "\\'")
+                          .replace("\"", "\\\"")
+                          .replace("\n", " ")
+                          .replace("\r", " ")
+                          .replace("\u2028", " ")
+                          .replace("\u2029", " ");
+              }
 
               private WebView getDeckByIndex(int index) {
                   return index == 0 ? deckA : deckB;
@@ -1555,6 +1566,7 @@ jobs:
                           + "window.__keilerIsStandby=false;"
                           + "window.__keilerCrossfading=true;"
                           + "window.__keilerFading='in';"
+                          + "window.__keilerLastMetaKey='';"
                           + "try{document.documentElement.classList.add('keiler-mixing');}catch(e){}"
                           + "window.__keilerFadeInDone=true;"
                           + "window.__keilerEndFading=false;"
@@ -1793,6 +1805,7 @@ jobs:
                           + "window.__keilerCrossfading=false;"
                           + "window.__keilerFading=null;"
                           + "window.__keilerFadeInDone=true;"
+                          + "window.__keilerLastMetaKey='';"
                           + "try{document.documentElement.classList.remove('keiler-mixing');}catch(e){}"
                           + "window.__keilerWatchdogLastTime=-1;"
                           + "window.__keilerWatchdogStallStart=0;"
@@ -1846,12 +1859,22 @@ jobs:
                           + "  document.addEventListener('webkitvisibilitychange', stopEv, true);"
                           + "  window.addEventListener('pagehide', stopEv, true);"
                           + "  window.addEventListener('blur', stopEv, true);"
+                          + "  var markSeekTouch = function(ev){"
+                          + "   var t = ev && ev.target;"
+                          + "   if(t && t.closest && t.closest('.ytp-progress-bar-container,.player-controls-bottom,.ytm-progress-bar,input[type=\"range\"]')){"
+                          + "    window.__keilerSeekingUntil = Date.now() + 3800;"
+                          + "    window.__keilerWatchdogStallStart = 0;"
+                          + "    window.__keilerWatchdogKickDone = false;"
+                          + "   }"
+                          + "  };"
                           + "  document.addEventListener('touchstart', function(ev){"
+                          + "   markSeekTouch(ev);"
                           + "   if(Date.now() - (window.__keilerSyntheticTap || 0) <= 400) return;"
                           + "   var t = ev && ev.target;"
                           + "   var isCtrl = t && t.closest && t.closest('button,.ytp-play-button,.icon-button,.player-controls-middle,[aria-label*=\"Pausa\" i],[aria-label*=\"Pause\" i]');"
                           + "   if(isCtrl){ window.__keilerLastVideoTouch = Date.now(); }"
                           + "  }, { capture: true, passive: true });"
+                          + "  document.addEventListener('pointerdown', markSeekTouch, { capture: true, passive: true });"
                           + " }catch(e){}"
                           + "}"
                           + "if(!window.__keilerFsPatched){"
@@ -1880,6 +1903,8 @@ jobs:
                           + " window.__keilerAutoStarted = false;"
                           + " window.__keilerAppPaused = false;"
                           + " window.__keilerManualActionUntil = 0;"
+                          + " window.__keilerSeekingUntil = 0;"
+                          + " window.__keilerLastMetaKey = '';"
                           + " window.__keilerFading = null;"
                           + " window.__keilerCrossfading = false;"
                           + " window.__keilerFadeInDone = false;"
@@ -1988,12 +2013,21 @@ jobs:
                           + "function attachPauseGuard(v){"
                           + " if(!v || v.__keilerPauseGuard) return;"
                           + " v.__keilerPauseGuard = true;"
+                          + " var onSeekEv = function(){"
+                          + "  window.__keilerSeekingUntil = Date.now() + 3500;"
+                          + "  window.__keilerWatchdogStallStart = 0;"
+                          + "  window.__keilerWatchdogKickDone = false;"
+                          + "  window.__keilerWatchdogLastTime = isFinite(v.currentTime) ? v.currentTime : -1;"
+                          + " };"
+                          + " v.addEventListener('seeking', onSeekEv);"
+                          + " v.addEventListener('seeked', onSeekEv);"
                           + " v.addEventListener('play', function(){"
                           + "  if(window.__keilerIsStandby){ try{ v.muted = true; v.volume = 0; }catch(e){} return; }"
                           + "  window.__keilerUserPaused = false;"
                           + " });"
                           + " v.addEventListener('pause', function(){"
                           + "  if(window.__keilerIsStandby || window.__keilerAppPaused || window.__keilerCrossfading) return;"
+                          + "  if(Date.now() < (window.__keilerSeekingUntil || 0)) return;"
                           + "  if(Date.now() < (window.__keilerManualActionUntil || 0)) return;"
                           + "  var mpNow = document.getElementById('movie_player');"
                           + "  var isAdNow = mpNow && (mpNow.classList.contains('ad-showing') || mpNow.classList.contains('ad-interrupting'));"
@@ -2005,7 +2039,7 @@ jobs:
                           + "  if(nowP - window.__keilerLastAutoResume > 900){"
                           + "   window.__keilerLastAutoResume = nowP;"
                           + "   setTimeout(function(){"
-                          + "    if(!window.__keilerIsStandby && !window.__keilerAppPaused && !window.__keilerCrossfading && !window.__keilerUserPaused && !v.ended && v.paused && v.readyState >= 2 && Date.now() >= (window.__keilerManualActionUntil || 0)){"
+                          + "    if(!window.__keilerIsStandby && !window.__keilerAppPaused && !window.__keilerCrossfading && !window.__keilerUserPaused && !v.ended && v.paused && v.readyState >= 2 && Date.now() >= (window.__keilerManualActionUntil || 0) && Date.now() >= (window.__keilerSeekingUntil || 0)){"
                           + "     if(mpNow && typeof mpNow.playVideo === 'function'){ try{ mpNow.playVideo(); }catch(e){} }"
                           + "     else { try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){} }"
                           + "    }"
@@ -2064,6 +2098,20 @@ jobs:
                           + "  return;"
                           + " }"
                           + " if(window.__keilerAppPaused || window.__keilerCrossfading) return;"
+                          + " try{"
+                          + "  if(mp && typeof mp.getVideoData === 'function'){"
+                          + "   var vdMeta = mp.getVideoData();"
+                          + "   if(vdMeta && vdMeta.video_id && vdMeta.title){"
+                          + "    var metaKey = String(vdMeta.video_id) + '|' + String(vdMeta.title);"
+                          + "    if(metaKey !== window.__keilerLastMetaKey){"
+                          + "     window.__keilerLastMetaKey = metaKey;"
+                          + "     if(window.YTPlayerBridge && window.YTPlayerBridge.onTrackMeta){"
+                          + "      window.YTPlayerBridge.onTrackMeta(String(vdMeta.video_id), String(vdMeta.title), String(vdMeta.author || ''));"
+                          + "     }"
+                          + "    }"
+                          + "   }"
+                          + "  }"
+                          + " }catch(e){}"
                           + " if(typeof window.__keilerApplyOptimalQuality === 'function'){ window.__keilerApplyOptimalQuality(false); }"
                           + " var isMpMuted = mp && typeof mp.isMuted === 'function' && mp.isMuted();"
                           + " if(!window.__keilerUserMuted && (v.muted || isMpMuted)){"
@@ -2093,7 +2141,7 @@ jobs:
                           + " if(!v.paused && !v.ended && v.currentTime > 0.35){"
                           + "  window.__keilerAutoStarted = true;"
                           + " }"
-                          + " if(!window.__keilerUserPaused && !window.__keilerCrossfading && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 2 && Date.now() >= (window.__keilerManualActionUntil || 0)){"
+                          + " if(!window.__keilerUserPaused && !window.__keilerCrossfading && window.__keilerFading !== 'out' && v.paused && !v.ended && v.readyState >= 2 && Date.now() >= (window.__keilerManualActionUntil || 0) && Date.now() >= (window.__keilerSeekingUntil || 0)){"
                           + "  var tNow = Date.now();"
                           + "  if(tNow - window.__keilerLastPlayKick > 2200){"
                           + "   window.__keilerLastPlayKick = tNow;"
@@ -2104,7 +2152,11 @@ jobs:
                           + " if(!v.paused && !v.ended && !v.muted && !window.__keilerFadeInDone && !window.__keilerFading && !window.__keilerCrossfading){"
                           + "  startFadeIn(v, mp);"
                           + " }"
-                          + " if(window.__keilerUserPaused || window.__keilerFading === 'out' || v.ended || window.__keilerEndedSent){"
+                          + " if(Date.now() < (window.__keilerSeekingUntil || 0)){"
+                          + "  window.__keilerWatchdogStallStart = 0;"
+                          + "  window.__keilerWatchdogKickDone = false;"
+                          + "  window.__keilerWatchdogLastTime = isFinite(v.currentTime) ? v.currentTime : -1;"
+                          + " } else if(window.__keilerUserPaused || window.__keilerFading === 'out' || v.ended || window.__keilerEndedSent){"
                           + "  window.__keilerWatchdogStallStart = 0;"
                           + "  window.__keilerWatchdogKickDone = false;"
                           + "  window.__keilerWatchdogLastTime = isFinite(v.currentTime) ? v.currentTime : -1;"
@@ -2220,6 +2272,24 @@ jobs:
 
                   PlayerInternalBridge(int deckIndex) {
                       this.deckIndex = deckIndex;
+                  }
+
+                  @JavascriptInterface
+                  public void onTrackMeta(String videoId, String title, String author) {
+                      mainHandler.post(() -> {
+                          if (deckIndex != activeDeck || isCrossfading) return;
+                          if (title != null && !title.isEmpty() && djTrackTitle != null) {
+                              djTrackTitle.setText(title);
+                          }
+                          if (uiWebView != null) {
+                              uiWebView.evaluateJavascript(
+                                      "if(window.__onNativeTrackMeta) window.__onNativeTrackMeta('"
+                                              + jsEsc(videoId) + "','"
+                                              + jsEsc(title) + "','"
+                                              + jsEsc(author) + "');",
+                                      null);
+                          }
+                      });
                   }
 
                   @JavascriptInterface
@@ -2425,14 +2495,44 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public void seekTo(double targetSec) {
+                      mainHandler.post(() -> {
+                          double safeTarget = Math.max(0.0, targetSec);
+                          String js = String.format(Locale.US,
+                                  "(function(){"
+                                  + "window.__keilerSeekingUntil=Date.now()+3800;"
+                                  + "window.__keilerWatchdogStallStart=0;"
+                                  + "window.__keilerWatchdogKickDone=false;"
+                                  + "var mp=document.getElementById('movie_player');"
+                                  + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                                  + "var target=%.3f;"
+                                  + "if(mp && typeof mp.seekTo==='function'){"
+                                  + " try{mp.seekTo(target,true);if(!window.__keilerUserPaused && typeof mp.playVideo==='function')mp.playVideo();return;}catch(e){}"
+                                  + "}"
+                                  + "if(v){try{v.currentTime=target;}catch(e){}}"
+                                  + "})();", safeTarget);
+                          getActiveDeck().evaluateJavascript(js, null);
+                      });
+                  }
+
+                  @JavascriptInterface
                   public void seekDelta(int deltaSec) {
                       mainHandler.post(() -> {
                           String js = "(function(){"
+                                  + "window.__keilerSeekingUntil=Date.now()+3800;"
+                                  + "window.__keilerWatchdogStallStart=0;"
+                                  + "window.__keilerWatchdogKickDone=false;"
+                                  + "var mp=document.getElementById('movie_player');"
                                   + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
-                                  + "if(!v || !isFinite(v.currentTime)) return;"
-                                  + "var dur = isFinite(v.duration) && v.duration > 1 ? v.duration : (v.currentTime + 60);"
-                                  + "var target = Math.max(0, Math.min(dur - 1, v.currentTime + (" + deltaSec + ")));"
-                                  + "try{v.currentTime = target;}catch(e){}"
+                                  + "var cur=(mp && typeof mp.getCurrentTime==='function') ? Number(mp.getCurrentTime()) : (v ? Number(v.currentTime) : NaN);"
+                                  + "if(!isFinite(cur)) return;"
+                                  + "var dur=(mp && typeof mp.getDuration==='function') ? Number(mp.getDuration()) : (v ? Number(v.duration) : 0);"
+                                  + "var maxT=(isFinite(dur) && dur>1) ? (dur-1) : (cur+60);"
+                                  + "var target=Math.max(0, Math.min(maxT, cur+(" + deltaSec + ")));"
+                                  + "if(mp && typeof mp.seekTo==='function'){"
+                                  + " try{mp.seekTo(target,true);if(!window.__keilerUserPaused && typeof mp.playVideo==='function')mp.playVideo();return;}catch(e){}"
+                                  + "}"
+                                  + "if(v){try{v.currentTime=target;}catch(e){}}"
                                   + "})();";
                           getActiveDeck().evaluateJavascript(js, null);
                       });
@@ -2442,8 +2542,14 @@ jobs:
                   public void restartTrack() {
                       mainHandler.post(() -> {
                           String js = "(function(){"
-                                  + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                                  + "window.__keilerSeekingUntil=Date.now()+3800;"
+                                  + "window.__keilerWatchdogStallStart=0;"
+                                  + "window.__keilerWatchdogKickDone=false;"
                                   + "var mp=document.getElementById('movie_player');"
+                                  + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
+                                  + "if(mp && typeof mp.seekTo==='function'){"
+                                  + " try{mp.seekTo(0,true);if(typeof mp.playVideo==='function')mp.playVideo();return;}catch(e){}"
+                                  + "}"
                                   + "if(v){try{v.currentTime=0;}catch(e){}}"
                                   + "if(mp && typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e){}}"
                                   + "else if(v){try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}"
@@ -2577,6 +2683,7 @@ jobs:
                                       + "  window.__keilerCrossfading=false;"
                                       + "  window.__keilerAppPaused=false;"
                                       + "  window.__keilerManualActionUntil=Date.now()+1000;"
+                                      + "  window.__keilerLastMetaKey='';"
                                       + "  window.__keilerEndedSent=false;"
                                       + "  window.__keilerUserPaused=false;"
                                       + "  window.__keilerAutoStarted=false;"
