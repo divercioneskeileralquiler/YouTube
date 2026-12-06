@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -2292,6 +2292,7 @@
             savedPlaylists: [],
             history: [],
             liveTrends: [],
+            liveTrendsByGenre: [],
             similarTracks: [],
             autoAddSimilar: false,
             visualizerStyle: 0,
@@ -3282,39 +3283,184 @@
             return results.slice(0, limit);
         }
 
+        const TRENDS_GENRE_CONFIG = [
+            {
+                key: 'reggaeton',
+                label: '🔥 Reggaetón',
+                queries: [
+                    (y) => `reggaeton mas escuchado ${y} video oficial`,
+                    (y) => `reggaeton tendencia mundial ${y} official video`,
+                    () => `reggaeton hits mas vistos youtube video oficial`,
+                    (y) => `top reggaeton viral fiesta ${y - 1} ${y} oficial`
+                ]
+            },
+            {
+                key: 'panama',
+                label: '🇵🇦 Plena & Panamá',
+                queries: [
+                    (y) => `plena panama mas escuchada ${y} video oficial`,
+                    (y) => `musica urbana panama estreno ${y} video oficial`,
+                    () => `plena panamena exitos mas vistos video oficial`,
+                    (y) => `boza sech panama hits ${y - 1} ${y} video oficial`
+                ]
+            },
+            {
+                key: 'merengue',
+                label: '💃 Merengue',
+                queries: [
+                    () => `merengue mas escuchado exitos video oficial`,
+                    (y) => `merengue bailable fiesta ${y} video oficial`,
+                    () => `merengue clasicos mas vistos youtube oficial`,
+                    () => `elvis crespo juan luis guerra olga tanon video oficial`
+                ]
+            },
+            {
+                key: 'salsa',
+                label: '🎺 Salsa',
+                queries: [
+                    () => `salsa mas escuchada exitos video oficial`,
+                    (y) => `salsa bailable tendencia ${y} video oficial`,
+                    () => `salsa clasica mas vista youtube oficial`,
+                    () => `marc anthony grupo niche gilberto santa rosa video oficial`
+                ]
+            },
+            {
+                key: 'bachata',
+                label: '🌹 Bachata',
+                queries: [
+                    () => `bachata mas escuchada exitos video oficial`,
+                    (y) => `bachata tendencia ${y} video oficial`,
+                    () => `bachata mas vista youtube romeo santos aventura oficial`,
+                    () => `prince royce manuel turizo bachata video oficial`
+                ]
+            },
+            {
+                key: 'tipico',
+                label: '🪗 Típico Panameño',
+                queries: [
+                    (y) => `tipico panameno mas pegado ${y} video oficial`,
+                    () => `musica tipica panama exitos mas vistos oficial`,
+                    () => `samy y sandra ulpiano vergara exitos video oficial`,
+                    () => `jonathan chavez alejandro torres nenito vargas oficial`
+                ]
+            },
+            {
+                key: 'electronica',
+                label: '⚡ Electrónica & Fiesta',
+                queries: [
+                    (y) => `electronic dance hits ${y} official video`,
+                    () => `edm party most viewed official music video`,
+                    (y) => `guaracha electronica fiesta ${y} video oficial`,
+                    () => `david guetta calvin harris avicii official video`
+                ]
+            },
+            {
+                key: 'pop_global',
+                label: '🌎 Pop & Global',
+                queries: [
+                    (y) => `top pop hits ${y} official music video`,
+                    () => `most viewed pop songs youtube official video`,
+                    (y) => `musica pop viral mundial ${y} video oficial`,
+                    () => `bruno mars the weeknd shakira dua lipa official video`
+                ]
+            }
+        ];
+
+        let trendsRefreshCycle = 0;
+        let trendsRefreshBusy = false;
+        let trendsLastShownIds = new Set();
+
+        function isCleanTrendTrack(item) {
+            if (!item || !item.id || item.id.length !== 11) return false;
+            const lower = String(item.title || '').toLowerCase();
+            if (!lower) return false;
+            if (/(1\s*hora|2\s*horas|3\s*horas|megamix|full\s*album|album\s*completo|concierto\s*completo|full\s*concert|non\s*-?\s*stop|playlist|enganchad[oa]s|compilaci[oó]n|mix\s*de\s*)/i.test(lower)) {
+                return false;
+            }
+            if (item.duration) {
+                const secs = parseDurationToSeconds(item.duration);
+                if (secs !== null && (secs < 70 || secs > 600)) return false;
+            }
+            return true;
+        }
+
         async function refreshLiveTrends() {
+            if (trendsRefreshBusy) return;
+            trendsRefreshBusy = true;
+
             const btnIcon = document.getElementById('trends-refresh-icon');
             if (btnIcon) btnIcon.classList.add('fa-spin');
-            showSingleToast('Buscando canciones en tendencia ahora...', 'info');
+
+            const roundNum = trendsRefreshCycle + 1;
+            showSingleToast(`Buscando lo más escuchado por género (Ronda #${roundNum})...`, 'info');
 
             const year = new Date().getFullYear();
-            const queries = [
-                `musica nueva panama ${year} video oficial`,
-                `reggaeton salsa merengue estreno ${year} video oficial`
-            ];
+            const cycleIdx = trendsRefreshCycle;
+            trendsRefreshCycle++;
 
-            const [r1, r2] = await Promise.all(queries.map(q => fetchYouTubeTracks(q, 8)));
-            const collected = [...r1, ...r2];
+            const globalSeen = new Set();
+            const groups = [];
 
-            const seen = new Set();
-            const filtered = [];
-            for (const item of collected) {
-                if (!item.id || seen.has(item.id)) continue;
-                const lower = (item.title || '').toLowerCase();
-                if (lower.includes('1 hora') || lower.includes('2 horas') || lower.includes('megamix')) continue;
-                seen.add(item.id);
-                filtered.push({ ...item, category: '🔥 Tendencias Hoy' });
+            try {
+                // Consultar en 2 bloques paralelos de 4 géneros para rapidez sin saturar
+                for (let i = 0; i < TRENDS_GENRE_CONFIG.length; i += 4) {
+                    const batch = TRENDS_GENRE_CONFIG.slice(i, i + 4);
+                    const batchRes = await Promise.all(batch.map(async (g) => {
+                        const qFn = g.queries[cycleIdx % g.queries.length];
+                        const qStr = qFn(year);
+                        const orderMode = (cycleIdx % 2 === 1) ? 'viewCount' : 'relevance';
+                        const raw = await fetchYouTubeTracks(qStr, 10, { order: orderMode, musicOnly: true }).catch(() => []);
+                        return { genre: g, raw: Array.isArray(raw) ? raw : [] };
+                    }));
+
+                    for (const { genre, raw } of batchRes) {
+                        const cleanList = raw.filter(item => isCleanTrendTrack(item) && !globalSeen.has(item.id));
+                        // Priorizar canciones que no salieron en la ronda anterior
+                        const freshOnes = cleanList.filter(item => !trendsLastShownIds.has(item.id));
+                        const repeatedOnes = cleanList.filter(item => trendsLastShownIds.has(item.id));
+                        const ordered = [...freshOnes, ...repeatedOnes];
+
+                        const picked = [];
+                        for (const item of ordered) {
+                            if (picked.length >= 6) break;
+                            if (globalSeen.has(item.id)) continue;
+                            globalSeen.add(item.id);
+                            picked.push({ ...item, category: `🔥 ${genre.label}` });
+                        }
+
+                        if (picked.length > 0) {
+                            groups.push({
+                                key: genre.key,
+                                label: genre.label,
+                                tracks: picked
+                            });
+                        }
+                    }
+                }
+            } finally {
+                trendsRefreshBusy = false;
+                if (btnIcon) btnIcon.classList.remove('fa-spin');
             }
 
-            if (btnIcon) btnIcon.classList.remove('fa-spin');
-
-            if (filtered.length > 0) {
-                appState.liveTrends = filtered.slice(0, 12);
+            if (groups.length > 0) {
+                appState.liveTrendsByGenre = groups;
+                appState.liveTrends = groups.flatMap(g => g.tracks);
+                trendsLastShownIds = new Set(appState.liveTrends.map(t => t.id));
                 renderCategoryContent('tendencias');
-                showSingleToast(`Tendencias actualizadas (${appState.liveTrends.length} canciones en vivo)`, 'success');
+                showSingleToast(`Tendencias actualizadas: ${appState.liveTrends.length} éxitos en ${groups.length} géneros (Ronda #${roundNum})`, 'success');
             } else {
-                showSingleToast('Mostrando tendencias verificadas (conecta API o usa el APK para en vivo)', 'info');
+                showSingleToast('Mostrando tendencias verificadas (revisa tu conexión a internet)', 'info');
             }
+        }
+
+        function playTrendsGenreGroup(groupIdx) {
+            const grp = appState.liveTrendsByGenre && appState.liveTrendsByGenre[groupIdx];
+            if (!grp || !Array.isArray(grp.tracks) || grp.tracks.length === 0) return;
+            appState.queue = [...grp.tracks];
+            saveQueue();
+            playIndex(0);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showSingleToast(`${grp.label} cargado a la cola (${grp.tracks.length} canciones)`, 'success');
         }
 
         function toggleAutoAddSimilar() {
@@ -5554,17 +5700,46 @@
             const container = document.getElementById('category-content-area');
 
             if (catKey === 'tendencias') {
-                const tracks = appState.liveTrends.length > 0 ? appState.liveTrends : MUSIC_CATALOG.tendencias;
-                container.innerHTML = `
+                const groups = Array.isArray(appState.liveTrendsByGenre) ? appState.liveTrendsByGenre : [];
+                const headerHtml = `
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-white/10">
                         <div class="text-xs text-zinc-300">
-                            <span class="font-bold text-white">Éxitos individuales en tendencia</span> (Panamá & Global)
+                            <span class="font-bold text-white">Éxitos más escuchados por género</span>
+                            ${trendsRefreshCycle > 0 ? `<span class="ml-1.5 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">Ronda #${trendsRefreshCycle}</span>` : '<span class="text-zinc-400"> (Panamá & Global)</span>'}
                         </div>
-                        <button onclick="refreshLiveTrends()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1.5 transition">
+                        <button onclick="refreshLiveTrends()" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-amber-400/30 text-[11px] font-bold text-white flex items-center gap-1.5 transition">
                             <i id="trends-refresh-icon" class="fa-solid fa-fire text-amber-400"></i>
-                            <span>Actualizar Tendencias en Vivo</span>
+                            <span>${trendsRefreshCycle > 0 ? 'Traer Nuevas Tendencias' : 'Actualizar Tendencias en Vivo'}</span>
                         </button>
                     </div>
+                `;
+
+                if (groups.length > 0) {
+                    container.innerHTML = headerHtml + `
+                        <div class="space-y-5">
+                            ${groups.map((grp, gIdx) => `
+                                <div class="space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <h4 class="font-display text-sm sm:text-base font-extrabold text-white truncate">${grp.label}</h4>
+                                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-zinc-300 shrink-0">${grp.tracks.length}</span>
+                                        </div>
+                                        <button onclick="playTrendsGenreGroup(${gIdx})" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10px] sm:text-[11px] font-bold text-cyan-300 shrink-0 transition">
+                                            ▶ Cargar género
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                                        ${grp.tracks.map(t => renderVideoCardHTML(t)).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                    return;
+                }
+
+                const tracks = appState.liveTrends.length > 0 ? appState.liveTrends : MUSIC_CATALOG.tendencias;
+                container.innerHTML = headerHtml + `
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                         ${tracks.map(t => renderVideoCardHTML(t)).join('')}
                     </div>
