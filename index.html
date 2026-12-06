@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -411,6 +412,88 @@
                 top: 5.25rem;
             }
         }
+
+        /* =========================================================
+           MODO TV + NAVEGACIÓN CONTROL REMOTO (D-PAD) + BUSCADOR TV
+           ========================================================= */
+        .tv-active-btn {
+            background: linear-gradient(135deg, #38bdf8, #8b5cf6) !important;
+            color: #05070b !important;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.55) !important;
+            border-color: rgba(125, 211, 252, 0.9) !important;
+        }
+        .tv-active-btn i {
+            color: #05070b !important;
+        }
+
+        body.tv-mode {
+            overflow: hidden !important;
+            background-color: #03050a !important;
+        }
+        body.apk-mode.tv-mode {
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+        body.tv-mode > header,
+        body.tv-mode > main > aside,
+        body.tv-mode #search-results-section,
+        body.tv-mode #similar-tracks-section,
+        body.tv-mode #autodj-active-banner,
+        body.tv-mode main > div > section:last-child,
+        body.tv-mode main > div > section:nth-child(2) > div:nth-child(2) {
+            display: none !important;
+        }
+        body.tv-mode:not(.apk-mode) main {
+            max-width: 100vw !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: block !important;
+        }
+        body.tv-mode:not(.apk-mode) #player-stage {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            aspect-ratio: auto !important;
+            border-radius: 0 !important;
+            border: 0 !important;
+            z-index: 60 !important;
+        }
+
+        #tv-mode-hud {
+            transition: opacity 0.28s ease, transform 0.28s ease;
+        }
+        #tv-mode-hud.tv-hud-dim {
+            opacity: 0.18;
+            transform: translateY(14px);
+        }
+
+        .tv-focusable:focus,
+        .tv-dpad-focused {
+            outline: 3px solid var(--brand-primary) !important;
+            outline-offset: 2px;
+            box-shadow: 0 0 0 4px rgba(0, 240, 255, 0.25), 0 0 22px var(--brand-glow) !important;
+            transform: scale(1.03);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .tv-vk-key {
+            background-color: #172033;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 0.75rem;
+            font-weight: 700;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.1s ease;
+        }
+        .tv-vk-key:hover,
+        .tv-vk-key:focus {
+            background-color: var(--brand-primary);
+            color: #05070b;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
@@ -497,10 +580,20 @@
                     <span class="hidden sm:inline">Control</span>
                 </button>
 
+                <button id="btn-tv-mode" onclick="toggleTvMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Activar Modo Televisor con buscador y navegación por control remoto">
+                    <i class="fa-solid fa-tv text-sky-400 text-xs"></i>
+                    <span class="hidden sm:inline">Modo TV</span>
+                </button>
+
                 <button onclick="openCloudModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Sincronizar con Firebase en la Nube">
                     <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
                     <i class="fa-solid fa-cloud brand-text text-xs"></i>
                     <span class="hidden sm:inline">Nube</span>
+                </button>
+
+                <button onclick="openClientAdminModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-amber-400/25 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Gestionar contraseñas por cliente">
+                    <i class="fa-solid fa-user-shield text-amber-400 text-xs"></i>
+                    <span class="hidden sm:inline">Clientes</span>
                 </button>
 
                 <button id="btn-api-header" onclick="openApiModal()" class="admin-only px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition" title="Configurar YouTube Data API v3">
@@ -779,19 +872,17 @@
                                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">Auto-DJ Pro Activo</span>
                                 <span id="autodj-banner-crossfade" class="px-2 py-0.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[9px] font-bold">Crossfade 8s</span>
                                 <span id="autodj-banner-mode" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[9px] font-semibold">Alternar 1 a 1</span>
-                                <span id="autodj-badge-hits" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[9px] font-bold">Conocidas</span>
-                                <span id="autodj-badge-dance" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[9px] font-bold">Bailables</span>
+                                <span id="autodj-badge-hits" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">🔥 Hits</span>
+                                <span id="autodj-badge-dance" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">💃 Bailable</span>
                             </div>
-                            <div id="autodj-banner-genres" class="text-[11px] text-zinc-200 font-medium truncate mt-0.5">
-                                Merengue • Salsa
-                            </div>
+                            <div id="autodj-banner-genres" class="text-[11px] text-zinc-300 truncate mt-0.5">💃 Merengue</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button id="btn-autodj-mix-now" type="button" onclick="triggerAutoDjMixNow()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 flex items-center gap-1 transition brand-shadow-sm">
+                        <button id="btn-autodj-mix-now" type="button" onclick="triggerAutoDjMixNow()" class="px-3 py-1.5 rounded-full brand-bg text-zinc-950 font-extrabold text-[11px] hover:brightness-110 flex items-center gap-1 transition">
                             <span>⚡ Mezclar ya</span>
                         </button>
-                        <button type="button" onclick="disableAutoDjQuick()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold text-[11px] transition">
+                        <button type="button" onclick="disableAutoDjQuick()" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-rose-500/25 text-zinc-200 hover:text-rose-200 font-bold text-[11px] transition" title="Apagar Auto-DJ">
                             Apagar
                         </button>
                     </div>
@@ -1025,6 +1116,32 @@
                             <option value="auto">Automática (al girar pantalla)</option>
                             <option value="landscape">Forzar siempre Horizontal</option>
                         </select>
+                    </div>
+                </div>
+
+                <!-- Control de Calidad / Resolución Inteligente según velocidad de internet -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-emerald-500/30 space-y-2.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="cfg-video-quality" class="block text-xs font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-high-definition text-emerald-400"></i>
+                                <span>Calidad de Video (Adaptativa por Internet)</span>
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Selecciona automáticamente la resolución más alta (4K / 1080p / 720p) que soporte tu conexión actual sin congelarse.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                        <select id="cfg-video-quality" class="flex-1 min-w-[200px] bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-2 text-xs text-white outline-none">
+                            <option value="auto_max">⚡ Automática Máxima (según velocidad actual)</option>
+                            <option value="hd1080">🔥 Forzar Full HD (1080p)</option>
+                            <option value="hd720">✨ HD Equilibrado (720p)</option>
+                            <option value="large">📶 Ahorro de Datos / Señal Débil (480p)</option>
+                        </select>
+                        <span id="cfg-net-speed-badge" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300 shrink-0">
+                            Red: Detectando...
+                        </span>
                     </div>
                 </div>
 
@@ -1274,31 +1391,44 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#07090e] border border-white/10">
-                    <button id="btn-role-player" onclick="setRemoteRole('player')" class="py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5">
+                    <button type="button" id="btn-role-player" onclick="setRemoteRole('player')" class="py-2 px-3 rounded-xl text-xs font-bold transition brand-bg text-zinc-950 flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-tv"></i>
                         <span>Cabina (Receptor)</span>
                     </button>
-                    <button id="btn-role-controller" onclick="setRemoteRole('controller')" class="py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-gamepad"></i>
+                    <button type="button" id="btn-role-controller" onclick="setRemoteRole('controller')" class="py-2 px-3 rounded-xl text-xs font-semibold transition text-zinc-300 hover:bg-white/10 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
                         <span>Mando Remoto</span>
                     </button>
                 </div>
 
-                <div id="remote-role-player-view" class="p-3.5 rounded-2xl bg-[#07090e] border border-emerald-500/30 text-xs text-zinc-300 space-y-1.5">
+                <div id="remote-role-player-view" class="p-3.5 rounded-2xl bg-[#07090e] border border-emerald-500/30 text-xs text-zinc-300 space-y-2.5">
                     <div class="font-bold text-emerald-400 flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                         <span>Este equipo está recibiendo órdenes remotas</span>
                     </div>
-                    <p class="text-[11px] text-zinc-400">Abre la app en otro celular con la misma cuenta Firebase y selecciona <strong>Mando Remoto</strong> para controlar música, karaoke, cortinilla y cola en vivo.</p>
+                    <p class="text-[11px] text-zinc-400">Abre la app en otro celular con la misma cuenta Firebase y selecciona <strong>Mando Remoto</strong>, o comparte el link directo para controlar desde <strong>iPhone / navegador sin instalar APK</strong>.</p>
+                    <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="copyRemoteWebLink('')" class="flex-1 py-2 px-3 rounded-xl brand-bg text-zinc-950 font-bold text-[11px] hover:brightness-110 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-link"></i>
+                            <span>📋 Copiar Link Remoto</span>
+                        </button>
+                        <button type="button" onclick="shareRemoteWebLinkWhatsApp('')" class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                            <span>WhatsApp</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div id="remote-role-controller-view" class="hidden space-y-3.5">
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-3">
                         <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" alt="" class="w-16 h-10 rounded-lg object-cover bg-black shrink-0 border border-white/10">
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5 mb-0.5">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
                                 <span id="remote-live-pill" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold uppercase">En Espera</span>
+                                <span id="remote-tv-hint" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[9px] font-bold uppercase">📺 Modo TV</span>
+                                <span id="remote-autodj-hint" class="hidden px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[9px] font-bold uppercase">🎧 Auto-DJ</span>
                                 <span id="remote-karaoke-hint" class="hidden px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 text-[9px] font-bold uppercase">🎤 Karaoke</span>
+                                <span id="remote-quality-hint" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[9px] font-bold uppercase">🎬 HD</span>
                             </div>
                             <div id="remote-now-title" class="text-xs font-bold text-white truncate">Esperando estado de cabina...</div>
                             <div id="remote-now-channel" class="text-[10px] text-zinc-400 truncate">Cabina Principal</div>
@@ -1320,36 +1450,263 @@
                         </button>
                     </div>
 
+                    <!-- Control de Volumen y Mute -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-2.5">
+                        <button type="button" id="remote-vol-mute-btn" onclick="sendRemoteCmd('toggleMute')" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition" title="Silenciar / Activar sonido">
+                            <i id="remote-vol-icon" class="fa-solid fa-volume-high text-xs brand-text"></i>
+                        </button>
+                        <input id="remote-vol-slider" type="range" min="0" max="100" value="100" oninput="handleRemoteVolumeInput(this.value)" class="flex-1 accent-cyan-400 cursor-pointer">
+                        <span id="remote-vol-label" class="text-[11px] font-mono font-bold text-cyan-300 w-10 text-right shrink-0">100%</span>
+                    </div>
+
+                    <!-- Barra de Progreso + Reiniciar / -15s / +15s -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-white/10 space-y-2">
+                        <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                            <span id="remote-time-current">0:00</span>
+                            <span id="remote-time-duration">0:00</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div id="remote-progress-fill" class="h-full brand-bg rounded-full transition-all duration-300" style="width: 0%;"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+                            <button type="button" onclick="sendRemoteCmd('seekDelta', { delta: -15 })" class="py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition">⏪ -15s</button>
+                            <button type="button" onclick="sendRemoteCmd('restartTrack')" class="py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-cyan-300 font-bold text-[11px] transition">↺ Reiniciar</button>
+                            <button type="button" onclick="sendRemoteCmd('seekDelta', { delta: 15 })" class="py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition">+15s ⏩</button>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-3 gap-2">
-                        <button onclick="sendRemoteCmd('toggleCurtain')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-wand-magic-sparkles brand-text"></i>
-                            <span>Cortinilla</span>
+                        <button id="remote-btn-tv" onclick="sendRemoteCmd('toggleTvMode')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-sky-400/30 text-[11px] font-bold text-sky-200 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-tv text-sky-400"></i>
+                            <span>Modo TV</span>
                         </button>
-                        <button onclick="sendRemoteCmd('toggleVisualizer')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-wave-square text-purple-400"></i>
-                            <span>Animación</span>
+                        <button id="remote-btn-autodj" onclick="sendRemoteCmd('toggleAutoDj')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-cyan-400/30 text-[11px] font-bold text-cyan-200 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-headphones text-cyan-400"></i>
+                            <span>Auto-DJ</span>
                         </button>
-                        <button onclick="sendRemoteCmd('toggleKaraoke')" class="py-2.5 rounded-xl bg-[#07090e] hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-microphone-lines text-pink-400"></i>
-                            <span>Karaoke</span>
+                        <button onclick="sendRemoteCmd('mixNow')" class="py-2.5 rounded-xl bg-purple-600/30 hover:bg-purple-500/45 border border-purple-400/45 text-[11px] font-bold text-purple-100 flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-bolt text-amber-300"></i>
+                            <span>Mezclar ya</span>
                         </button>
+                    </div>
+
+                    <!-- Selector Remoto de Género Auto-DJ y Calidad de Video de la TV -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-2xl bg-[#07090e] border border-white/10">
+                        <div class="flex flex-col gap-1">
+                            <label for="remote-autodj-genre-select" class="text-[10px] font-bold uppercase text-zinc-400">🎧 Género Auto-DJ en TV</label>
+                            <div class="flex gap-1.5">
+                                <select id="remote-autodj-genre-select" class="flex-1 bg-[#0f131c] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-white outline-none min-w-0">
+                                    <option value="merengue">💃 Merengue</option>
+                                    <option value="salsa">🎺 Salsa</option>
+                                    <option value="reggae_plena">🇵🇦 Reggae / Plena</option>
+                                    <option value="reggaeton">🔥 Reggaetón</option>
+                                    <option value="tipico">🪗 Típico Panameño</option>
+                                    <option value="bachata">🌹 Bachata</option>
+                                    <option value="electronica">⚡ Electrónica / Guaracha</option>
+                                    <option value="retro">🎸 Rock / Pop Retro</option>
+                                    <option value="lounge">🥂 Lounge / Cóctel</option>
+                                    <option value="karaoke">🎤 Karaoke Party</option>
+                                </select>
+                                <button type="button" onclick="sendRemoteAutoDjGenre()" class="px-2.5 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">Poner</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label for="remote-quality-select" class="text-[10px] font-bold uppercase text-zinc-400">🎬 Calidad Video TV</label>
+                            <select id="remote-quality-select" onchange="sendRemoteVideoQuality(this.value)" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-white outline-none">
+                                <option value="auto_max">⚡ Automática Máxima</option>
+                                <option value="hd1080">🔥 Full HD (1080p)</option>
+                                <option value="hd720">✨ HD (720p)</option>
+                                <option value="large">📶 Ahorro (480p)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Control Remoto del Visualizador DJ -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-purple-500/25 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-wave-square text-purple-400 text-xs shrink-0"></i>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase text-zinc-400">Visualizador DJ en TV</div>
+                                <div id="remote-visualizer-style-label" class="text-[11px] font-semibold text-purple-200 truncate">Espectro Neón</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="remote-btn-visualizer" onclick="sendRemoteCmd('toggleVisualizer')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] transition">
+                                ✨ Activar
+                            </button>
+                            <button type="button" onclick="sendRemoteCmd('cycleVisualizerStyle')" class="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-500/45 border border-purple-400/40 text-purple-100 font-bold text-[10px] transition">
+                                🎨 Estilo
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Saludos y Avisos en Vivo en Pantalla -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-cyan-500/25 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase text-cyan-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-bullhorn"></i>
+                                <span>Saludos / Avisos en Pantalla</span>
+                            </span>
+                            <button type="button" onclick="sendRemoteCmd('clearBanner')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-rose-500/25 text-zinc-300 hover:text-rose-200 text-[10px] font-bold transition">
+                                Quitar
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="sendRemoteBannerQuick('🎂 ¡Feliz Cumpleaños! 🎉')" class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[10px] font-bold transition">🎂 Cumpleaños</button>
+                            <button type="button" onclick="sendRemoteBannerQuick('💃 ¡Todo el mundo a la pista de baile! 🔥')" class="px-2.5 py-1 rounded-full bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/35 text-pink-200 text-[10px] font-bold transition">💃 ¡A bailar!</button>
+                            <button type="button" onclick="sendRemoteBannerQuick('🥂 ¡Bienvenidos a la fiesta! ✨')" class="px-2.5 py-1 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/35 text-cyan-200 text-[10px] font-bold transition">🥂 Bienvenidos</button>
+                        </div>
+                        <form onsubmit="handleRemoteBannerSubmit(event)" class="flex gap-1.5">
+                            <input id="remote-banner-input" type="text" maxlength="90" placeholder="Escribe un saludo o aviso para la TV..." class="flex-1 bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-1.5 text-xs text-white outline-none min-w-0">
+                            <button type="submit" class="px-3 py-1.5 rounded-xl brand-bg text-zinc-950 font-bold text-[11px] shrink-0">Enviar</button>
+                        </form>
                     </div>
 
                     <div class="space-y-2 pt-2 border-t border-white/10">
                         <form onsubmit="handleRemoteSearchSubmit(event)" class="flex gap-1.5">
                             <input id="remote-search-input" type="text" placeholder="Buscar canción para mandar a cabina..." class="flex-1 bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none min-w-0">
+                            <button type="button" id="remote-search-karaoke-btn" onclick="toggleRemoteSearchKaraoke()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-400/30 text-pink-300 font-bold text-xs shrink-0 transition" title="Buscar solo Karaoke con letra">🎤</button>
                             <button type="submit" class="px-3.5 py-2 rounded-xl brand-bg text-zinc-950 font-bold text-xs shrink-0">Buscar</button>
                         </form>
-                        <div id="remote-search-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                        <div id="remote-search-results" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
                     </div>
 
                     <div class="space-y-1.5 pt-2 border-t border-white/10">
                         <div class="flex items-center justify-between text-[11px]">
-                            <span class="font-bold text-zinc-300">Cola en Cabina</span>
-                            <span id="remote-queue-count" class="text-zinc-500">0 pistas</span>
+                            <span class="font-bold text-zinc-300">Cola en TV / Cabina</span>
+                            <div class="flex items-center gap-2">
+                                <span id="remote-queue-count" class="text-zinc-500">0 pistas</span>
+                                <button type="button" onclick="sendRemoteCmd('clearQueue')" class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold transition" title="Limpiar cola en TV">Limpiar</button>
+                            </div>
                         </div>
-                        <div id="remote-queue-list" class="space-y-1 max-h-36 overflow-y-auto"></div>
+                        <div id="remote-queue-list" class="space-y-1 max-h-44 overflow-y-auto"></div>
                     </div>
+
+                    <!-- Playlists y Favoritos / Recientes desde el Control Remoto -->
+                    <div class="space-y-2 pt-2 border-t border-white/10">
+                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#07090e] border border-white/10">
+                            <button type="button" id="remote-tab-playlists" onclick="switchRemoteLibraryTab('playlists')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition">
+                                📁 Mis Listas
+                            </button>
+                            <button type="button" id="remote-tab-history" onclick="switchRemoteLibraryTab('history')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition">
+                                ⭐ Recientes
+                            </button>
+                        </div>
+                        <div id="remote-library-list" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 8: PANEL ADMIN CLIENTES & ACCESO POR CONTRASEÑA EN FIREBASE -->
+    <div id="client-gate-modal" class="fixed inset-0 z-[114] bg-[#05070c]/98 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-cyan-400/35 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl brand-soft brand-text flex items-center justify-center text-base">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-base font-extrabold text-white">Acceso de Cliente / Evento</h3>
+                        <p class="text-[11px] text-zinc-400">Ingresa tu código asignado para usar la cabina</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openClientAdminModal()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-cyan-300 transition">
+                    Admin
+                </button>
+            </div>
+
+            <form onsubmit="handleClientPasscodeSubmit(event)" class="space-y-3">
+                <div>
+                    <label for="client-passcode-input" class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Contraseña o Código de Evento</label>
+                    <input id="client-passcode-input" type="text" autocomplete="off" placeholder="Ej: FIESTA-204 o 9821" class="w-full bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none">
+                </div>
+                <div id="client-gate-error" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs"></div>
+                <button type="submit" class="w-full py-3 rounded-full brand-bg text-zinc-950 font-extrabold text-xs sm:text-sm hover:brightness-110 transition brand-shadow-sm">
+                    Entrar a la Aplicación
+                </button>
+            </form>
+
+            <div id="client-active-session-box" class="hidden mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                    <div class="text-emerald-400 font-bold truncate" id="client-session-name">Cliente activo</div>
+                    <div class="text-[10px] text-zinc-400 truncate" id="client-session-exp">Vencimiento automático</div>
+                </div>
+                <button type="button" onclick="logoutClientPasscode()" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold text-[11px] shrink-0">
+                    Salir
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 9: GESTOR DE CLIENTES POR CONTRASEÑA (SOLO ADMINISTRADOR) -->
+    <div id="client-admin-modal" class="fixed inset-0 z-[116] bg-black/92 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-[#0f131c] border border-white/15 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl my-auto">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-base sm:text-lg font-extrabold text-white">Clientes & Contraseñas (Admin)</h3>
+                        <p class="text-[11px] text-zinc-400">Crea claves con vencimiento o elimina clientes al terminar el evento</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeClientAdminModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="client-admin-auth-box" class="space-y-3">
+                <p class="text-xs text-zinc-300">Ingresa tu <strong>PIN Maestro de Administrador</strong> para gestionar clientes (por defecto <code class="text-cyan-300">2026</code>).</p>
+                <div class="flex gap-2">
+                    <input id="client-master-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="PIN Maestro" class="flex-1 bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none">
+                    <button type="button" onclick="unlockClientAdminPanel()" class="px-5 py-2.5 rounded-full brand-bg text-zinc-950 font-bold text-xs shrink-0">
+                        Abrir Panel
+                    </button>
+                </div>
+            </div>
+
+            <div id="client-admin-panel-box" class="hidden space-y-4 max-h-[68vh] overflow-y-auto pr-1">
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-cyan-500/25 space-y-2.5">
+                    <div class="text-[11px] font-bold uppercase text-cyan-300">Nueva Contraseña de Cliente / Evento</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input id="new-client-name" type="text" placeholder="Cliente (ej. Boda Ana)" class="bg-[#0f131c] border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                        <input id="new-client-code" type="text" placeholder="Clave (ej. BODA2026)" class="bg-[#0f131c] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono uppercase outline-none">
+                        <select id="new-client-hours" class="bg-[#0f131c] border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                            <option value="6">Vence en 6 horas</option>
+                            <option value="12">Vence en 12 horas</option>
+                            <option value="24" selected>Vence en 24 horas</option>
+                            <option value="72">Vence en 3 días</option>
+                            <option value="0">Sin vencimiento</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <label class="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                            <input id="new-client-single-device" type="checkbox" checked class="w-4 h-4 accent-cyan-400 rounded">
+                            <span>Restringir a 1 solo dispositivo</span>
+                        </label>
+                        <button type="button" onclick="createClientPasscode()" class="px-4 py-2 rounded-full brand-bg text-zinc-950 font-bold text-xs hover:brightness-110 transition">
+                            + Crear Cliente
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-bold uppercase text-zinc-400">Clientes Registrados en Firebase</span>
+                        <span id="client-admin-count" class="text-cyan-300 font-bold">0</span>
+                    </div>
+                    <div id="client-admin-list" class="space-y-2"></div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-zinc-300">Exigir contraseña de cliente al abrir la app:</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input id="cfg-require-client-passcode" type="checkbox" onchange="toggleRequireClientPasscode(this.checked)" class="sr-only peer">
+                        <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
                 </div>
             </div>
         </div>
@@ -1543,102 +1900,199 @@
         </div>
     </div>
 
+    <!-- HUD INFERIOR DEL MODO TELEVISOR (CONTROLABLE CON D-PAD O DESDE EL TELÉFONO) -->
+    <div id="tv-mode-hud" class="hidden fixed inset-x-0 bottom-0 z-[80] p-3 sm:p-5 bg-gradient-to-t from-black via-black/90 to-transparent pointer-events-auto">
+        <div class="max-w-6xl mx-auto bg-[#0b101b]/95 border border-cyan-400/35 rounded-3xl p-3.5 sm:p-4 shadow-2xl space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <img id="tv-hud-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=TV" alt="" class="w-20 h-12 sm:w-24 sm:h-14 rounded-xl object-cover bg-black border border-white/15 shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                            <span class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px] font-extrabold uppercase tracking-wider">📺 Modo TV</span>
+                            <span id="tv-hud-quality-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-bold">HD Auto</span>
+                            <span id="tv-hud-remote-badge" class="hidden px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold">📱 Control listo</span>
+                        </div>
+                        <div id="tv-hud-title" class="font-display text-sm sm:text-lg font-extrabold text-white truncate">Esperando canción...</div>
+                        <div id="tv-hud-next" class="text-[11px] sm:text-xs text-zinc-400 truncate">Siguiente: --</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="playPrev()" class="tv-focusable px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-backward-step"></i>
+                    </button>
+                    <button type="button" id="tv-hud-play-btn" onclick="togglePlay()" class="tv-focusable px-4 py-2.5 rounded-2xl brand-bg text-zinc-950 font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i id="tv-hud-play-icon" class="fa-solid fa-play"></i>
+                        <span id="tv-hud-play-label">Play</span>
+                    </button>
+                    <button type="button" onclick="playNext()" class="tv-focusable px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-forward-step"></i>
+                    </button>
+                    <button type="button" onclick="openTvSearchOverlay()" class="tv-focusable px-4 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <span>Buscar TV</span>
+                    </button>
+                    <button type="button" onclick="triggerAutoDjMixNow()" class="tv-focusable px-3.5 py-2.5 rounded-2xl bg-purple-600/80 hover:bg-purple-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Mezclar</span>
+                    </button>
+                    <button type="button" onclick="toggleTvMode(false)" class="tv-focusable px-3.5 py-2.5 rounded-2xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Salir TV</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BUSCADOR DE TELEVISOR (TECLADO NORMAL DE TV + TECLADO DE LA APP CON D-PAD) -->
+    <div id="tv-search-overlay" class="hidden fixed inset-0 z-[108] bg-[#04070f]/97 flex-col p-4 sm:p-6 overflow-y-auto">
+        <div class="max-w-6xl w-full mx-auto flex flex-col gap-4 my-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center">
+                        <i class="fa-solid fa-tv text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-lg sm:text-2xl font-extrabold text-white">Buscador para Televisor</h3>
+                        <p class="text-[11px] sm:text-xs text-zinc-400">Usa el control de la TV (↑ ↓ ← → y OK) o escribe con el teclado normal del televisor</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-tv-kb-toggle" onclick="toggleTvSearchKeyboardType()" class="tv-focusable px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5">
+                        <i class="fa-solid fa-keyboard brand-text"></i>
+                        <span id="tv-kb-toggle-label">Teclado App: ON</span>
+                    </button>
+                    <button type="button" onclick="closeTvSearchOverlay()" class="tv-focusable px-4 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-xs font-bold text-rose-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Cerrar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Campo de búsqueda (compatible con teclado normal del televisor y teclado integrado TV) -->
+            <form onsubmit="handleTvSearchSubmit(event)" class="flex items-center gap-2">
+                <input
+                    id="tv-search-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Escribe artista, canción o género para buscar en la TV..."
+                    class="tv-focusable flex-1 bg-[#0c1220] border border-cyan-400/40 rounded-2xl px-4 py-3 text-sm sm:text-lg text-white outline-none"
+                >
+                <button type="submit" class="tv-focusable px-5 py-3 rounded-2xl brand-bg text-zinc-950 font-extrabold text-sm sm:text-base flex items-center gap-2 shrink-0">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>Buscar</span>
+                </button>
+            </form>
+
+            <!-- Teclado D-Pad Integrado de la App para Televisor -->
+            <div id="tv-onscreen-keyboard" class="bg-[#0b101d] border border-white/10 rounded-2xl p-3 space-y-2"></div>
+
+            <!-- Resultados grandes navegables con control remoto -->
+            <div id="tv-search-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[42vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- BANNER FLOTANTE NEÓN PARA SALUDOS Y AVISOS EN VIVO (PANTALLA PRINCIPAL Y MODO TV) -->
+    <div id="live-stage-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[109] w-[94%] max-w-3xl pointer-events-auto">
+        <div class="bg-[#090d18]/95 border-2 brand-border brand-shadow rounded-3xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl brand-bg text-zinc-950 flex items-center justify-center text-lg sm:text-xl shrink-0">
+                    <i class="fa-solid fa-bullhorn"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div id="live-stage-banner-brand" class="text-[10px] font-extrabold uppercase tracking-widest brand-text truncate">DIVERSIONES KEILER • AVISO EN VIVO</div>
+                    <div id="live-stage-banner-text" class="font-display text-base sm:text-2xl font-extrabold text-white leading-tight break-words"></div>
+                </div>
+            </div>
+            <button type="button" onclick="hideLiveStageBanner()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-zinc-200 flex items-center justify-center shrink-0" title="Cerrar aviso">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+    </div>
+
     <!-- CONTENEDOR ÚNICO DE TOAST -->
     <div id="single-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[115] w-[92%] max-w-md pointer-events-none"></div>
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.7 - Auto-DJ 400 Éxitos + Crossfade Fluido)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.9 - Control Remoto Pro + Calidad Adaptativa + Modo TV)
          */
-        function hideSplashScreen(immediate = false) {
-            try {
-                const splash = document.getElementById('splash-screen');
-                if (!splash) return;
-                splash.classList.add('splash-hidden');
-                if (immediate) {
-                    splash.style.display = 'none';
-                } else {
-                    setTimeout(() => {
-                        try { splash.style.display = 'none'; } catch (e) {}
-                    }, 320);
-                }
-            } catch (e) {}
-        }
-
-        // Temporizador de seguridad: garantiza que #splash-screen nunca quede congelado
-        setTimeout(() => {
-            hideSplashScreen(true);
-        }, 1500);
-
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
-        const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
+        const DEVICE_ID = (() => {
+            try {
+                let id = localStorage.getItem('keiler_pro_device_id_v1');
+                if (!id) {
+                    id = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+                    localStorage.setItem('keiler_pro_device_id_v1', id);
+                }
+                return id;
+            } catch (e) {
+                return 'dev_' + Math.random().toString(36).slice(2, 10);
+            }
+        })();
 
-        const MUSIC_CATALOG = {
-            tendencias: [
-                { id: 'qXOV5lNU8wM', title: 'Boza, Don Pablo Mures, Andiex - Caldero Panameño (Official Video)', channel: 'BozaVEVO', category: '🔥 Tendencias Hoy', duration: '3:13' },
-                { id: 'wXUzjwuQuPY', title: 'EMMXNUEL x YEMIL x EL 10 x YEYO PP - PICADILLY (Video Oficial) 🔥🇵🇦', channel: 'EMMXNUEL', category: '🔥 Tendencias Hoy', duration: '6:12' },
-                { id: 'a1Femq4NPxs', title: 'BAD BUNNY - BAILE INoLVIDABLE (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '6:19' },
-                { id: 'KU5V5WZVcVE', title: 'BAD BUNNY - NUEVAYoL (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '3:44' },
-                { id: 'MgsdDfdGdHc', title: 'KAROL G - Si Antes Te Hubiera Conocido (Official Video)', channel: 'KarolGVEVO', category: '🔥 Tendencias Hoy', duration: '4:35' },
-                { id: 'EcABH9j566k', title: 'MR. SAIK x ISACU - LA ROJA VA A BRILLAR (Video Oficial)', channel: 'Mr. Saik', category: '🔥 Tendencias Hoy', duration: '2:00' },
-                { id: 'O-WsQlXaa0E', title: 'BAD BUNNY - BOKeTE (Video Oficial)', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy', duration: '3:48' },
-                { id: 'iaUuZEarx2E', title: 'Marshmello, Manuel Turizo - El Merengue (Letra/Lyrics)', channel: 'Royal Vibes', category: '🔥 Tendencias Hoy', duration: '3:10' }
-            ],
-            karaoke: [
-                { id: 'I2sgPdMRzbg', title: 'Myriam Hernández - El Hombre Que Yo Amo (Versión Karaoke)', channel: 'Party Tyme Karaoke', category: '🎤 Karaoke', duration: '3:38' },
-                { id: 'M69-4Q-rjmE', title: 'Yuridia - Ya Te Olvidé (Versión Karaoke)', channel: 'Party Tyme Karaoke', category: '🎤 Karaoke', duration: '3:40' },
-                { id: 'XsUj1CkFpwg', title: 'Ana Gabriel - Simplemente Amigos (KARAOKE Instrumental y Letra)', channel: 'KaraokeMedia', category: '🎤 Karaoke', duration: '3:51' },
-                { id: 'fqDvMoA3LfE', title: 'Belanova - Rosa Pastel (Versión Karaoke)', channel: 'Echoe Entertainment', category: '🎤 Karaoke', duration: '3:07' },
-                { id: 'rT1AxOsOD3w', title: 'Mix Merengue / Latin Pop Karaoke con Coros (Píntame, Una Vaina Loca)', channel: 'John Espinoza Music', category: '🎤 Karaoke', duration: '11:34' },
-                { id: 'fMAlb3RLT-g', title: 'Mix Merengue Urbano Karaoke con Coros (Si Antes Te Hubiera Conocido)', channel: 'John Espinoza Music', category: '🎤 Karaoke', duration: '13:39' }
-            ],
-            panama: [
-                { id: 'gb5wLytl5L4', title: 'MIX PLENAS 2026 EL PRIVADO PTY 🇵🇦', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá Mix' },
-                { id: 'KbMkirQ2YLQ', title: 'PLENAS NUEVAS PANAMÁ MIX 2026 VOL. 13 🇵🇦', channel: 'DJ Nova 507', category: '🇵🇦 Top Panamá Mix' },
-                { id: 'C0w0f8DJbeE', title: 'LA TANDA DEL BUS 🔥🇵🇦 La Plena Retro Mix', channel: 'DJ Pritty', category: '🇵🇦 Top Panamá Mix' },
-                { id: 'TgyXMPvh6Ss', title: 'Mix Samy y Sandra Sandoval (El Mix del Despecho) 🇵🇦', channel: 'DJ Jonathan Vigil', category: '🇵🇦 Top Panamá Mix' },
-                { id: 'nbREfDqc2oc', title: 'Plena de Panamá 2010 Pa\' Allá (Akim, Kafu Banton, El Kid)', channel: 'Victor Mars DJ', category: '🇵🇦 Top Panamá Mix' },
-                { id: 'Q5k7iLCj97M', title: 'Samy y Sandra Sandoval | Mix Grandes Éxitos 🇵🇦', channel: 'Típico 507', category: '🇵🇦 Top Panamá Mix' }
-            ],
-            merengue_salsa: [
-                { id: 'a1NwE0fjzfM', title: 'Merengue Mix Panamá (Olga Tañón, JL Guerra, Elvis Crespo)', channel: 'DJ Yellow Panamá', category: '💃 Merengue & Salsa' },
-                { id: '8pWBmHM5ux4', title: 'Mix Merengue Clásico Bailable | Éxitos de Siempre', channel: 'DJ Bravo', category: '💃 Merengue & Salsa' },
-                { id: '0e_OGxm5reU', title: 'Merengue Bailable Party Mix | Lo Nuevo y Clásico (Live DJ)', channel: 'DJ Vila', category: '💃 Merengue & Salsa' },
-                { id: 'xcC6Lh5uMRQ', title: 'Mega Mix Salsa Para Bailar | Salsa Party Mix', channel: 'DJ Vila', category: '💃 Merengue & Salsa' },
-                { id: '4uP2iugGCSo', title: 'Salsa Bailables Fiesta Mix | Live DJ Mix', channel: 'DJ Kevanator', category: '💃 Merengue & Salsa' },
-                { id: '-9W4JD1bUaE', title: 'Mix Salsa Dura vs Merengues (Éxitos de Oro Bailables)', channel: 'DJ Monteza', category: '💃 Merengue & Salsa' }
-            ],
-            reggaeton_horaloca: [
-                { id: 'bHOBKpGJBok', title: 'MIX REGGAETON 2026 | Fiesta Latina Hits (Karol G, Bad Bunny)', channel: 'Reggaeton Vibes', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'lDny2XnztCw', title: 'LA HORA LOCA FIESTA 2026 MIX | Live DJ Mix', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'OnyxuP82zwc', title: 'La Hora Loca Fiesta Mix | Animación Non-Stop', channel: 'DJ Kevanator', category: '🕺 Reggaetón & Hora Loca' },
-                { id: 'wxfXRsi-vd8', title: 'Hora Loca Mix | Mix Fiesta Latina Para Bailar (Live DJ)', channel: 'DJ Vila', category: '🕺 Reggaetón & Hora Loca' }
-            ],
-            coctel_infantil: [
-                { id: 'qBcsfm0jGx0', title: 'Cocktail Lounge House 🍸 Deep & Chillout Grooves 4K', channel: 'Chilluxe', category: '🥂 Cóctel & Infantil' },
-                { id: 'N4o2rZmv_QU', title: 'Lounge Covers Popular Songs - Música Elegante Cóctel', channel: 'Music Brokers', category: '🥂 Cóctel & Infantil' },
-                { id: 'Hv7oV-0-Ono', title: 'Cumpleaños Feliz & Canciones Infantiles Clásicas', channel: 'Toy Cantando', category: '🥂 Cóctel & Infantil' },
-                { id: '1rbBUsztVrE', title: 'Mix Infantil Vol. 1 | Hora Loca Infantil para Fiestas', channel: 'Soy Pinina', category: '🥂 Cóctel & Infantil' }
-            ]
-        };
+        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
 
         const DEFAULT_BRAND = {
             name: 'DIVERSIONES KEILER',
             slogan: 'SONIDO • ILUMINACIÓN • PANTALLAS • EVENTOS',
             color: '#00f0ff',
-            customLogo: null,
-            ytApiKey: '',
             kioskPin: '1234',
+            ytApiKey: '',
+            customLogo: null,
             allowFullscreen: false,
             autoVisualizer: true,
             visualizerIdleSeconds: 8,
             landscapeSplitMode: false,
             screenOrientation: 'auto',
             useAppKeyboard: true,
-            vkCompact: false
+            vkCompact: false,
+            videoQuality: 'auto_max'
         };
 
-        let appState = {
+        const MUSIC_CATALOG = {
+            tendencias: [
+                { id: 'qXOV5lNU8wM', title: 'Karol G - Si Antes Te Hubiera Conocido', channel: 'KAROL G', category: '🔥 Tendencias Hoy' },
+                { id: '2Vv-BfVoq4g', title: 'Bad Bunny - Baile Inolvidable', channel: 'Bad Bunny', category: '🔥 Tendencias Hoy' },
+                { id: 'kJQP7kiw5Fk', title: 'Luis Fonsi ft. Daddy Yankee - Despacito', channel: 'Luis Fonsi', category: '🔥 Tendencias Hoy' },
+                { id: 'pRpeEdMmmQ0', title: 'Shakira - Waka Waka (Esto es África)', channel: 'Shakira', category: '🔥 Tendencias Hoy' },
+                { id: 'tgbNymZ7vqY', title: 'Boza - Hecha Pa Mí', channel: 'Boza', category: '🔥 Tendencias Hoy' },
+                { id: 'OPf0YbXqDm0', title: 'Mark Ronson ft. Bruno Mars - Uptown Funk', channel: 'Mark Ronson', category: '🔥 Tendencias Hoy' }
+            ],
+            karaoke: [
+                { id: 'W0DM5lcj6mw', title: 'Marc Anthony - Vivir Mi Vida (Karaoke con Letra)', channel: 'Karaoke Latino', category: '🎤 Karaoke' },
+                { id: '60ItHLz5WEA', title: 'Elvis Crespo - Suavemente (Karaoke con Letra)', channel: 'Karaoke Fiesta', category: '🎤 Karaoke' },
+                { id: 'fRh_vgS2dFE', title: 'Ana Gabriel - Simplemente Amigos (Karaoke)', channel: 'Karaoke Plancha', category: '🎤 Karaoke' },
+                { id: 'JGwWNGJdvx8', title: 'Juan Gabriel - Querida (Karaoke con Letra)', channel: 'Karaoke Clásicos', category: '🎤 Karaoke' },
+                { id: 'YQHsXMglC9A', title: 'Selena - Como La Flor (Karaoke con Letra)', channel: 'Karaoke Party', category: '🎤 Karaoke' }
+            ],
+            panama: [
+                { id: 'qXOV5lNU8wM', title: 'Boza - Hecha Pa Mí (Video Oficial)', channel: 'Boza', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'kJQP7kiw5Fk', title: 'Sech - Otro Trago ft. Darell', channel: 'Sech', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'pRpeEdMmmQ0', title: 'La Factoría ft. Eddy Lover - Perdóname', channel: 'La Factoría', category: '🇵🇦 Top Panamá Mix' },
+                { id: 'OPf0YbXqDm0', title: 'Samy y Sandra Sandoval - La Gallina Fina', channel: 'Samy y Sandra', category: '🇵🇦 Top Panamá Mix' }
+            ],
+            merengue_salsa: [
+                { id: 'W0DM5lcj6mw', title: 'Elvis Crespo - Suavemente', channel: 'Elvis Crespo', category: '💃 Merengue & Salsa' },
+                { id: '60ItHLz5WEA', title: 'Marc Anthony - Vivir Mi Vida', channel: 'Marc Anthony', category: '💃 Merengue & Salsa' },
+                { id: 'JGwWNGJdvx8', title: 'Grupo Niche - Cali Pachanguero', channel: 'Grupo Niche', category: '💃 Merengue & Salsa' },
+                { id: 'YQHsXMglC9A', title: 'Juan Luis Guerra - La Bilirrubina', channel: 'Juan Luis Guerra', category: '💃 Merengue & Salsa' }
+            ],
+            reggaeton_horaloca: [
+                { id: 'fRh_vgS2dFE', title: 'Daddy Yankee - Gasolina', channel: 'Daddy Yankee', category: '🕺 Reggaetón & Hora Loca' },
+                { id: '2Vv-BfVoq4g', title: 'Don Omar - Danza Kuduro', channel: 'Don Omar', category: '🕺 Reggaetón & Hora Loca' },
+                { id: 'kJQP7kiw5Fk', title: 'Karol G - Tusa', channel: 'KAROL G', category: '🕺 Reggaetón & Hora Loca' },
+                { id: 'pRpeEdMmmQ0', title: 'Bad Bunny - Tití Me Preguntó', channel: 'Bad Bunny', category: '🕺 Reggaetón & Hora Loca' }
+            ],
+            coctel_infantil: [
+                { id: 'OPf0YbXqDm0', title: 'Michael Bublé - Feeling Good (Lounge)', channel: 'Lounge Music', category: '🥂 Cóctel & Infantil' },
+                { id: 'YQHsXMglC9A', title: 'Frank Sinatra - Fly Me To The Moon', channel: 'Jazz Classics', category: '🥂 Cóctel & Infantil' },
+                { id: 'JGwWNGJdvx8', title: 'Bruno Mars - Leave The Door Open', channel: 'Bruno Mars', category: '🥂 Cóctel & Infantil' }
+            ]
+        };
+
+        const appState = {
             brand: { ...DEFAULT_BRAND },
             queue: [],
             currentIndex: 0,
@@ -1650,14 +2104,14 @@
             kioskMode: false,
             audioOnlyMode: false,
             karaokeMode: false,
-            autoAddSimilar: false,
             activeCategory: 'tendencias',
             savedPlaylists: [],
             history: [],
             liveTrends: [],
             similarTracks: [],
-            remoteRole: 'player',
+            autoAddSimilar: false,
             visualizerStyle: 0,
+            remoteRole: 'player',
             autoDj: {
                 enabled: false,
                 genres: ['merengue'],
@@ -1678,7 +2132,18 @@
         let usingDirectFallback = false;
         let autocompleteTimer = null;
         let toastTimeout = null;
-        let tempBrand = null;
+        let tempBrand = { ...DEFAULT_BRAND };
+        let visualizerAutoTimer = null;
+        let visualizerRotateTimer = null;
+        let visualizerRafId = null;
+        let visualizerParticles = [];
+        let visualizerManualOverride = null;
+        let currentTrackIsAudioOnly = false;
+        let lastTogglePlayTs = 0;
+
+        const similarTracksCache = new Map();
+        let lastSimilarTrackId = '';
+        const nativeSearchCallbacks = {};
 
         let cloudConfig = null;
         let cloudConnected = false;
@@ -1688,30 +2153,27 @@
         let fbRemoteStateRef = null;
         let cloudPushTimer = null;
         let remoteStatePushTimer = null;
-        let lastProcessedCmdId = null;
+        let lastProcessedCmdId = '';
         let remoteLiveState = null;
 
-        const nativeSearchCallbacks = {};
-        const similarTracksCache = new Map();
-        let lastSimilarTrackId = null;
-
-        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
-        let visualizerAutoTimer = null;
-        let visualizerRotateTimer = null;
-        let visualizerRafId = null;
-        let visualizerParticles = [];
-        let currentTrackIsAudioOnly = false;
-        let visualizerManualOverride = null;
-
-        function normalizeHexColor(val, fallback = '#00f0ff') {
-            if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
-                return val.trim();
-            }
-            return fallback;
+        function normalizeHexColor(hex, fallback = '#00f0ff') {
+            if (typeof hex !== 'string') return fallback;
+            const trimmed = hex.trim();
+            return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed : fallback;
         }
 
+        function hideSplashScreen(immediate = false) {
+            const splash = document.getElementById('splash-screen');
+            if (!splash) return;
+            if (immediate) {
+                splash.style.display = 'none';
+            }
+            splash.classList.add('splash-hidden');
+        }
+        setTimeout(() => hideSplashScreen(false), 1800);
+
         function setNativePlayerCollapsed(collapsed) {
-            if (window.AndroidBridge && typeof window.AndroidBridge.setPlayerCollapsed === 'function') {
+            if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.setPlayerCollapsed === 'function') {
                 try { window.AndroidBridge.setPlayerCollapsed(!!collapsed); } catch (e) {}
             }
         }
@@ -1725,96 +2187,44 @@
         }
 
         function syncNativeSettings() {
-            if (!window.AndroidBridge) return;
+            if (!IS_NATIVE_APK || !window.AndroidBridge) return;
             try {
                 if (typeof window.AndroidBridge.updateBrand === 'function') {
-                    window.AndroidBridge.updateBrand(
-                        appState.brand.name || DEFAULT_BRAND.name,
-                        appState.brand.slogan || DEFAULT_BRAND.slogan,
-                        appState.brand.color || DEFAULT_BRAND.color
-                    );
+                    window.AndroidBridge.updateBrand(appState.brand.name, appState.brand.slogan, appState.brand.color);
                 }
                 if (typeof window.AndroidBridge.setAllowFullscreen === 'function') {
                     window.AndroidBridge.setAllowFullscreen(!!appState.brand.allowFullscreen);
                 }
                 if (typeof window.AndroidBridge.setSmartVisualizerConfig === 'function') {
-                    window.AndroidBridge.setSmartVisualizerConfig(
-                        appState.brand.autoVisualizer !== false,
-                        Number(appState.brand.visualizerIdleSeconds) || 8
-                    );
+                    window.AndroidBridge.setSmartVisualizerConfig(appState.brand.autoVisualizer !== false, Number(appState.brand.visualizerIdleSeconds) || 8);
                 }
                 if (typeof window.AndroidBridge.setLandscapeSplitConfig === 'function') {
-                    window.AndroidBridge.setLandscapeSplitConfig(
-                        !!appState.brand.landscapeSplitMode,
-                        appState.brand.screenOrientation || 'auto'
-                    );
+                    window.AndroidBridge.setLandscapeSplitConfig(!!appState.brand.landscapeSplitMode, appState.brand.screenOrientation || 'auto');
                 }
                 if (typeof window.AndroidBridge.setUseAppKeyboard === 'function') {
                     window.AndroidBridge.setUseAppKeyboard(appState.brand.useAppKeyboard !== false);
                 }
+                if (typeof window.AndroidBridge.setVideoQualityMode === 'function') {
+                    window.AndroidBridge.setVideoQualityMode(appState.brand.videoQuality || 'auto_max');
+                }
             } catch (e) {}
-            syncAutoDjBridgeConfig();
         }
-
-        let lastTogglePlayTs = 0;
 
         function syncPlayPauseIconUI(playing) {
             appState.isPlaying = !!playing;
-            const iconPlay = document.getElementById('icon-play');
-            if (iconPlay) {
-                iconPlay.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
+            const icon = document.getElementById('icon-play');
+            if (icon) {
+                icon.className = appState.isPlaying ? 'fa-solid fa-pause text-xs' : 'fa-solid fa-play ml-0.5 text-xs';
             }
+            if (typeof updateTvModeHud === 'function') updateTvModeHud();
         }
-
-        function syncPlaybackStateOnAppResume() {
-            try {
-                if (IS_NATIVE_APK && window.AndroidBridge) {
-                    if (typeof window.AndroidBridge.isPlaying === 'function') {
-                        const nativePlaying = !!window.AndroidBridge.isPlaying();
-                        syncPlayPauseIconUI(nativePlaying);
-                        scheduleRemoteStatePublish();
-                    } else if (typeof window.AndroidBridge.syncPlaybackState === 'function') {
-                        window.AndroidBridge.syncPlaybackState();
-                    }
-                    return;
-                }
-
-                if (playerReady && player && typeof player.getPlayerState === 'function') {
-                    const st = player.getPlayerState();
-                    if (st === YT.PlayerState.PLAYING) {
-                        syncPlayPauseIconUI(true);
-                        watchdogUserPaused = false;
-                        scheduleRemoteStatePublish();
-                    } else if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.ENDED) {
-                        syncPlayPauseIconUI(false);
-                        scheduleRemoteStatePublish();
-                    }
-                }
-            } catch (e) {}
-        }
-
-        window.__onNativeAppResumed = function(isPlayingNow) {
-            if (typeof isPlayingNow === 'boolean') {
-                syncPlayPauseIconUI(isPlayingNow);
-                scheduleRemoteStatePublish();
-            } else {
-                syncPlaybackStateOnAppResume();
-            }
-        };
-
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) {
-                setTimeout(syncPlaybackStateOnAppResume, 180);
-            }
-        });
-        window.addEventListener('focus', () => {
-            setTimeout(syncPlaybackStateOnAppResume, 180);
-        });
-        window.addEventListener('pageshow', () => {
-            setTimeout(syncPlaybackStateOnAppResume, 180);
-        });
 
         window.__onNativePlaybackState = function(playing) {
+            syncPlayPauseIconUI(playing);
+            scheduleRemoteStatePublish();
+        };
+
+        window.__onNativeAppResumed = function(playing) {
             syncPlayPauseIconUI(playing);
             scheduleRemoteStatePublish();
         };
@@ -1826,7 +2236,7 @@
 
         window.__onNativeSearchResults = function(callbackId, items) {
             const cb = nativeSearchCallbacks[callbackId];
-            if (cb) {
+            if (typeof cb === 'function') {
                 delete nativeSearchCallbacks[callbackId];
                 cb(Array.isArray(items) ? items : []);
             }
@@ -1839,32 +2249,22 @@
         };
 
         window.__onNativeVisualizerStyleChanged = function(styleIdx) {
-            appState.visualizerStyle = Number(styleIdx) % VISUALIZER_STYLES.length;
+            appState.visualizerStyle = Number(styleIdx) || 0;
             const label = document.getElementById('visualizer-style-label');
-            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle % VISUALIZER_STYLES.length];
         };
 
-        window.__onNativeSplitStateChanged = function(isSplitActive) {
-            document.body.classList.toggle('apk-split-active', !!isSplitActive);
+        window.__onNativeSplitStateChanged = function(active) {
+            document.body.classList.toggle('apk-split-active', !!active);
             const badge = document.getElementById('split-mode-badge');
-            if (badge) badge.classList.toggle('hidden', !isSplitActive);
-            if (typeof applyVirtualKeyboardBounds === 'function') applyVirtualKeyboardBounds();
+            if (badge) badge.classList.toggle('hidden', !active);
+            if (vkState && vkState.visible) applyVirtualKeyboardBounds();
         };
 
         window.__handleNativeBack = function() {
-            const vkEl = document.getElementById('app-virtual-keyboard');
-            if (vkEl && vkEl.classList.contains('vk-visible')) {
-                hideVirtualKeyboard();
-                return true;
-            }
-            const curtain = document.getElementById('curtain-screen');
-            if (!curtain.classList.contains('hidden')) {
-                toggleCurtain(false);
-                return true;
-            }
-            const modals = ['autodj-modal', 'remote-modal', 'cloud-modal', 'brand-modal', 'api-modal', 'playlist-modal', 'pin-modal'];
-            for (const mId of modals) {
-                const el = document.getElementById(mId);
+            const modals = ['tv-search-overlay', 'client-admin-modal', 'autodj-modal', 'remote-modal', 'cloud-modal', 'brand-modal', 'playlist-modal', 'api-modal', 'pin-modal'];
+            for (const id of modals) {
+                const el = document.getElementById(id);
                 if (el && !el.classList.contains('hidden')) {
                     el.classList.add('hidden');
                     el.classList.remove('flex');
@@ -1872,47 +2272,39 @@
                     return true;
                 }
             }
-            const searchSec = document.getElementById('search-results-section');
-            if (searchSec && !searchSec.classList.contains('hidden')) {
-                closeSearchResults();
+            if (typeof tvModeState !== 'undefined' && tvModeState.active) {
+                toggleTvMode(false);
                 return true;
             }
-            return appState.kioskMode;
+            return false;
         };
 
-        window.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             try {
                 if (IS_NATIVE_APK) {
                     document.body.classList.add('apk-mode');
-                    const nativeBadge = document.getElementById('apk-native-badge');
-                    if (nativeBadge) nativeBadge.classList.remove('hidden');
+                    const apkBadge = document.getElementById('apk-native-badge');
+                    if (apkBadge) apkBadge.classList.remove('hidden');
                 }
+                loadPersistedData();
+                loadAutoDjConfig();
+                applyBrandUI();
+                updateApiStatusIndicator();
+                updateAutoDjUI();
+                syncAutoDjBridgeConfig();
+                initVirtualKeyboardEngine();
+                selectCategory('tendencias');
+                renderQueue();
+                updateNowPlayingUI();
             } catch (e) {}
 
-            try { loadPersistedData(); } catch (e) { appState.queue = [...MUSIC_CATALOG.tendencias]; }
-            try { applyBrandUI(); } catch (e) {}
-            try { syncKeyboardModeUI(); } catch (e) {}
-            try { initVirtualKeyboardEngine(); } catch (e) {}
-            try { updateApiStatusIndicator(); } catch (e) {}
-            try { renderCategoryContent('tendencias'); } catch (e) {}
-            try { renderQueue(); } catch (e) {}
-            try { updateNowPlayingUI(); } catch (e) {}
-            try { loadAutoDjConfig(); } catch (e) {}
-            try { updateAutoDjUI(); } catch (e) {}
-            try { syncNativeSettings(); } catch (e) {}
-
-            let initialTrack = null;
+            const initialTrack = currentTrack();
             try {
-                initialTrack = currentTrack();
-                if (initialTrack) {
-                    const seed = getLocalSimilarFallback(initialTrack);
-                    appState.similarTracks = seed;
-                    renderSimilarTracksUI(seed);
-                }
-            } catch (e) {}
-
-            try {
-                if (IS_NATIVE_APK) {
+                const isRemoteLaunch = new URLSearchParams(window.location.search || '').get('remote') === '1';
+                if (isRemoteLaunch) {
+                    appState.remoteRole = 'controller';
+                    setNativePlayerCollapsed(true);
+                } else if (IS_NATIVE_APK) {
                     setNativePlayerCollapsed(false);
                     if (initialTrack) {
                         notifyNativeTrackAudioOnly(initialTrack);
@@ -1928,21 +2320,23 @@
 
             setTimeout(() => {
                 hideSplashScreen(false);
-                if (!IS_NATIVE_APK) {
+                if (!IS_NATIVE_APK && appState.remoteRole !== 'controller') {
                     try { evaluateSmartVisualizerForTrack(currentTrack()); } catch (e) {}
                 }
             }, 350);
 
             setTimeout(() => {
                 try { autoInitFirebaseIfConfigured(); } catch (e) {}
-                try { if (initialTrack) loadSimilarTracks(initialTrack, false); } catch (e) {}
-                try {
-                    if (appState.autoDj && appState.autoDj.enabled) {
-                        fillAutoDjQueue(false);
-                    } else {
-                        preloadUpcomingTrackForCrossfade();
-                    }
-                } catch (e) {}
+                if (appState.remoteRole !== 'controller') {
+                    try { if (initialTrack) loadSimilarTracks(initialTrack, false); } catch (e) {}
+                    try {
+                        if (appState.autoDj && appState.autoDj.enabled) {
+                            fillAutoDjQueue(false);
+                        } else {
+                            preloadUpcomingTrackForCrossfade();
+                        }
+                    } catch (e) {}
+                }
             }, 900);
 
             try {
@@ -1992,17 +2386,29 @@
             if (!appState.brand.slogan || typeof appState.brand.slogan !== 'string') appState.brand.slogan = DEFAULT_BRAND.slogan;
 
             try {
-                const q = localStorage.getItem('keiler_pro_queue_v5');
-                if (q) {
-                    const parsed = JSON.parse(q);
-                    const validQueue = Array.isArray(parsed) ? parsed.filter(item => item && typeof item.id === 'string' && item.id.trim()) : [];
-                    appState.queue = validQueue.length > 0 ? validQueue : [...MUSIC_CATALOG.tendencias];
-                } else {
-                    appState.queue = [...MUSIC_CATALOG.tendencias];
+                const savedMasterPin = localStorage.getItem('keiler_pro_master_pin_v1');
+                if (savedMasterPin && savedMasterPin.trim()) {
+                    clientAccessState.masterPin = savedMasterPin.trim();
                 }
-            } catch (e) {
-                appState.queue = [...MUSIC_CATALOG.tendencias];
-            }
+            } catch (e) {}
+            try {
+                const cachedClients = localStorage.getItem('keiler_pro_clients_cache_v1');
+                if (cachedClients) {
+                    const parsedClients = JSON.parse(cachedClients);
+                    if (parsedClients && typeof parsedClients === 'object') {
+                        clientAccessState.clients = parsedClients;
+                    }
+                }
+            } catch (e) {}
+            try {
+                const activeSess = localStorage.getItem('keiler_pro_client_session_v1');
+                if (activeSess) {
+                    const parsedSess = JSON.parse(activeSess);
+                    if (parsedSess && parsedSess.code) {
+                        clientAccessState.activeSession = parsedSess;
+                    }
+                }
+            } catch (e) {}
 
             try {
                 const pl = localStorage.getItem('keiler_pro_lists_v5');
@@ -2515,55 +2921,136 @@
             const btn = document.getElementById('btn-auto-similar');
             if (appState.autoAddSimilar) {
                 btn.className = 'px-2.5 py-1.5 rounded-full brand-bg text-zinc-950 font-bold text-[11px] flex items-center gap-1.5 transition';
-                showSingleToast('Auto-DJ activado: agregará canciones parecidas al final de tu cola', 'success');
+                showSingleToast('✨ Auto-Similar activado: agregando canciones parecidas a tu cola...', 'success');
+                ensureAutoSimilarQueue(true);
             } else {
                 btn.className = 'px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-300 flex items-center gap-1.5 transition';
-                showSingleToast('Auto-DJ desactivado', 'info');
+                showSingleToast('Auto-Similar desactivado', 'info');
             }
+        }
+
+        async function ensureAutoSimilarQueue(immediateFeedback = false) {
+            if (!appState.autoAddSimilar) return;
+            const cur = currentTrack();
+            if (cur && (!Array.isArray(appState.similarTracks) || appState.similarTracks.length === 0)) {
+                await loadSimilarTracks(cur, true);
+            }
+
+            const futureCount = getAutoDjFutureTrackCount();
+            const targetAdd = immediateFeedback ? 2 : (futureCount < 2 ? (2 - futureCount) : 0);
+            if (targetAdd <= 0) return;
+
+            const existingIds = new Set(appState.queue.map(q => q && q.id).filter(Boolean));
+            if (cur && cur.id) existingIds.add(cur.id);
+
+            const candidates = (appState.similarTracks || []).filter(s => s && s.id && !existingIds.has(s.id));
+            if (candidates.length === 0 && cur) {
+                await loadSimilarTracks(cur, true);
+            }
+
+            const freshCandidates = (appState.similarTracks || []).filter(s => s && s.id && !existingIds.has(s.id));
+            let added = 0;
+            for (const item of freshCandidates) {
+                if (added >= targetAdd) break;
+                appState.queue.push({ ...item, category: appState.karaokeMode ? '🎤 Karaoke Similar' : '✨ Auto-Similar' });
+                existingIds.add(item.id);
+                added++;
+            }
+
+            if (added > 0) {
+                saveQueue();
+                renderQueue();
+                updateNowPlayingUI();
+                preloadUpcomingTrackForCrossfade();
+                if (immediateFeedback) {
+                    showSingleToast(`✨ Se agregaron ${added} canciones parecidas a la cola`, 'success');
+                }
+            }
+        }
+
+        function buildSimilarQueriesFromTrack(track) {
+            if (!track) {
+                return appState.karaokeMode
+                    ? ['exitos latinos karaoke letra', 'baladas karaoke con letra']
+                    : ['musica latina fiesta video oficial', 'exitos bailables video oficial'];
+            }
+            const cleanTitle = (track.title || '')
+                .replace(/\(.*?\)|\[.*?\]|🔥|🇵🇦|💃|🎤|official video|video oficial|video lyrics|lyrics|letra|hd|4k|audio oficial|official audio/gi, '')
+                .replace(/\|.*$/g, '')
+                .trim();
+
+            let artistPart = '';
+            if (cleanTitle.includes('-')) {
+                artistPart = cleanTitle.split('-')[0].trim();
+            } else if (track.channel && !/youtube|vevo|topic|music|dj|oficial|official|karaoke|records/i.test(track.channel)) {
+                artistPart = track.channel.trim();
+            } else {
+                artistPart = cleanTitle.split(/\s+/).slice(0, 3).join(' ').trim();
+            }
+            const cleanArtist = artistPart.replace(/vevo|\s*-\s*topic/gi, '').trim();
+            const base = cleanArtist.length >= 3 ? cleanArtist : cleanTitle.split(/\s+/).slice(0, 4).join(' ');
+            const catHint = String(track.category || '').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/Auto-DJ|Sugerida|YouTube|Hoy|Top|Mix|En Cola/gi, '').trim();
+
+            if (appState.karaokeMode || isKaraokeTitle(track.title)) {
+                return [
+                    `${base} karaoke letra`,
+                    `${catHint || base} exitos karaoke con letra`
+                ];
+            }
+
+            const queries = [
+                `${base} mejores canciones video oficial`,
+                `${catHint ? catHint + ' ' : ''}${base} canciones parecidas exitos`
+            ];
+            return queries;
         }
 
         function buildSimilarQueryFromTrack(track) {
-            if (!track) return appState.karaokeMode ? 'exitos latinos karaoke letra' : 'musica latina fiesta video oficial';
-            const cleanTitle = (track.title || '')
-                .replace(/\(.*?\)|\[.*?\]|🔥|🇵🇦|💃|🎤|official video|video oficial|lyrics|letra|hd|4k/gi, '')
-                .trim();
-            const artistPart = cleanTitle.includes('-') ? cleanTitle.split('-')[0].trim() : (track.channel || cleanTitle.split(' ').slice(0, 3).join(' '));
-            const base = artistPart.length >= 3 ? artistPart : cleanTitle.split(' ').slice(0, 4).join(' ');
-            if (appState.karaokeMode || isKaraokeTitle(track.title)) {
-                return `${base} karaoke letra`;
-            }
-            return `${base} exitos canciones`;
+            return buildSimilarQueriesFromTrack(track)[0];
         }
 
-        function getLocalSimilarFallback(track) {
+        function getLocalSimilarFallback(track, shuffleResult = false) {
             const all = Object.values(MUSIC_CATALOG).flat();
             const curId = track ? track.id : '';
             const curCat = track ? (track.category || '') : '';
             const wantKaraoke = appState.karaokeMode || (track && isKaraokeTitle(track.title));
 
             let pool = wantKaraoke
-                ? [...MUSIC_CATALOG.karaoke]
+                ? [...MUSIC_CATALOG.karaoke].filter(t => t.id !== curId)
                 : all.filter(t => t.id !== curId && (t.category === curCat || curCat === ''));
 
-            if (pool.length < 5) {
+            if (pool.length < 8) {
                 pool = [...pool, ...all.filter(t => t.id !== curId && !pool.some(p => p.id === t.id))];
+            }
+            if (shuffleResult) {
+                pool = shuffleArrayShallow(pool);
             }
             return pool.slice(0, 8);
         }
 
         async function loadSimilarTracks(track, forceRefresh = false) {
-            if (!track) return;
-            const cacheKey = `${track.id}_${appState.karaokeMode ? 'k' : 'n'}`;
-            if (!forceRefresh && lastSimilarTrackId === cacheKey && appState.similarTracks.length > 0) return;
+            const targetTrack = track || currentTrack();
+            if (!targetTrack) {
+                if (forceRefresh) showSingleToast('Reproduce una canción primero para buscar similares', 'warn');
+                return;
+            }
+
+            const cacheKey = `${targetTrack.id}_${appState.karaokeMode ? 'k' : 'n'}`;
+            if (forceRefresh) {
+                similarTracksCache.delete(cacheKey);
+            } else if (lastSimilarTrackId === cacheKey && appState.similarTracks.length > 0) {
+                return;
+            }
             lastSimilarTrackId = cacheKey;
 
             const subtitle = document.getElementById('similar-subtitle');
             const refreshIcon = document.getElementById('similar-refresh-icon');
+            const prevIds = new Set((appState.similarTracks || []).map(t => t && t.id).filter(Boolean));
 
             if (subtitle) {
                 subtitle.textContent = appState.karaokeMode
-                    ? `Karaoke parecido a: ${track.title}`
-                    : `Parecidas a: ${track.title}`;
+                    ? `Karaoke parecido a: ${targetTrack.title}`
+                    : `Parecidas a: ${targetTrack.title}`;
             }
 
             if (!forceRefresh && similarTracksCache.has(cacheKey)) {
@@ -2572,30 +3059,75 @@
                 return;
             }
 
-            const localSeed = getLocalSimilarFallback(track);
-            appState.similarTracks = localSeed;
-            renderSimilarTracksUI(localSeed);
+            if (!forceRefresh) {
+                const localSeed = getLocalSimilarFallback(targetTrack, false);
+                appState.similarTracks = localSeed;
+                renderSimilarTracksUI(localSeed);
+            } else {
+                showSingleToast('🔍 Buscando canciones parecidas...', 'info');
+            }
 
             if (refreshIcon) refreshIcon.classList.add('fa-spin');
             try {
-                const query = buildSimilarQueryFromTrack(track);
-                let live = await fetchYouTubeTracks(query, 8);
+                const queries = buildSimilarQueriesFromTrack(targetTrack);
+                const queryToRun = forceRefresh ? queries[Math.floor(Math.random() * queries.length)] : queries[0];
+                let live = await fetchYouTubeTracks(queryToRun, 12);
+
+                if (live.length < 4 && queries[1] && queries[1] !== queryToRun) {
+                    const extra = await fetchYouTubeTracks(queries[1], 10);
+                    live = [...live, ...extra];
+                }
+
                 if (appState.karaokeMode) {
                     const onlyK = live.filter(t => isKaraokeTitle(t.title));
                     if (onlyK.length > 0) live = onlyK;
                 }
-                const cleaned = live
-                    .filter(t => t.id && t.id !== track.id)
-                    .map(t => ({ ...t, category: appState.karaokeMode ? '🎤 Karaoke Similar' : '✨ Sugerida' }));
+
+                const seen = new Set([targetTrack.id]);
+                const cleaned = [];
+                for (const t of live) {
+                    if (!t || !t.id || seen.has(t.id)) continue;
+                    const low = String(t.title || '').toLowerCase();
+                    if (/\b[1-9]\s*horas?\b|megamix|full album|concierto completo/.test(low)) continue;
+                    seen.add(t.id);
+                    cleaned.push({
+                        ...t,
+                        category: appState.karaokeMode ? '🎤 Karaoke Similar' : '✨ Sugerida'
+                    });
+                }
 
                 if (cleaned.length > 0) {
-                    const topList = cleaned.slice(0, 8);
+                    const ordered = forceRefresh
+                        ? [
+                            ...shuffleArrayShallow(cleaned.filter(t => !prevIds.has(t.id))),
+                            ...shuffleArrayShallow(cleaned.filter(t => prevIds.has(t.id)))
+                        ]
+                        : cleaned;
+                    const topList = ordered.slice(0, 10);
                     similarTracksCache.set(cacheKey, topList);
                     appState.similarTracks = topList;
                     renderSimilarTracksUI(topList);
+                    if (forceRefresh) {
+                        showSingleToast(`✨ ${topList.length} canciones parecidas encontradas`, 'success');
+                    }
+                } else {
+                    const localFallback = getLocalSimilarFallback(targetTrack, forceRefresh);
+                    appState.similarTracks = localFallback;
+                    renderSimilarTracksUI(localFallback);
+                    if (forceRefresh) {
+                        showSingleToast('Mostrando sugerencias similares del catálogo local', 'info');
+                    }
                 }
-            } catch (e) {}
-            if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            } catch (e) {
+                const localFallback = getLocalSimilarFallback(targetTrack, true);
+                appState.similarTracks = localFallback;
+                renderSimilarTracksUI(localFallback);
+                if (forceRefresh) {
+                    showSingleToast('Sugerencias actualizadas desde el catálogo', 'info');
+                }
+            } finally {
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            }
         }
 
         function renderSimilarTracksUI(items) {
@@ -2756,6 +3288,7 @@
                 setupRemoteChannels(db, `${roomKey}${passKey}`);
 
                 updateCloudStatusUI(true);
+                initClientAccessSync(db, `${roomKey}${passKey}`);
                 if (isManualConnect) {
                     showSingleToast('Conectado a Firebase y sincronizado', 'success');
                 }
@@ -2943,14 +3476,45 @@
                 try {
                     const cur = currentTrack();
                     const curtainOpen = !document.getElementById('curtain-screen').classList.contains('hidden');
+                    const optQ = typeof getOptimalYouTubeQuality === 'function' ? getOptimalYouTubeQuality() : 'hd1080';
+                    const qLabel = (typeof QUALITY_LABELS !== 'undefined' && QUALITY_LABELS[optQ]) ? QUALITY_LABELS[optQ] : 'HD';
+                    let curTime = 0;
+                    let durTime = 0;
+                    let curVol = 100;
+                    let isMuted = false;
+                    if (!IS_NATIVE_APK && playerReady && player) {
+                        try {
+                            if (typeof player.getCurrentTime === 'function') curTime = Number(player.getCurrentTime()) || 0;
+                            if (typeof player.getDuration === 'function') durTime = Number(player.getDuration()) || 0;
+                            if (typeof player.getVolume === 'function') curVol = Math.round(Number(player.getVolume()) || 0);
+                            if (typeof player.isMuted === 'function') isMuted = !!player.isMuted();
+                        } catch (e) {}
+                    }
                     fbRemoteStateRef.set({
                         track: cur ? { id: cur.id, title: cur.title, channel: cur.channel || 'YouTube' } : null,
                         isPlaying: !!appState.isPlaying,
+                        volume: curVol,
+                        isMuted,
+                        currentTime: Math.floor(curTime),
+                        duration: Math.floor(durTime),
                         curtainOpen,
                         audioOnlyMode: !!appState.audioOnlyMode,
+                        visualizerStyle: Number(appState.visualizerStyle) || 0,
+                        visualizerStyleName: VISUALIZER_STYLES[(Number(appState.visualizerStyle) || 0) % VISUALIZER_STYLES.length],
                         karaokeMode: !!appState.karaokeMode,
+                        tvMode: !!(typeof tvModeState !== 'undefined' && tvModeState.active),
+                        autoDjEnabled: !!(appState.autoDj && appState.autoDj.enabled),
+                        autoDjGenres: (appState.autoDj && Array.isArray(appState.autoDj.genres)) ? appState.autoDj.genres : [],
+                        videoQuality: (appState.brand && appState.brand.videoQuality) || 'auto_max',
+                        activeQualityLabel: qLabel,
                         currentIndex: appState.adHocTrack ? -1 : appState.currentIndex,
-                        queue: appState.queue.slice(0, 25).map(q => ({ id: q.id, title: q.title, channel: q.channel || '' })),
+                        queue: appState.queue.slice(0, 40).map(q => ({ id: q.id, title: q.title, channel: q.channel || '' })),
+                        savedPlaylists: (appState.savedPlaylists || []).slice(0, 15).map(pl => ({
+                            id: pl.id,
+                            name: pl.name,
+                            tracks: (pl.tracks || []).slice(0, 25).map(t => ({ id: t.id, title: t.title, channel: t.channel || '' }))
+                        })),
+                        recentTracks: (appState.history || []).slice(0, 15).map(h => ({ id: h.id, title: h.title, channel: h.channel || '' })),
                         updatedAt: Date.now(),
                         from: DEVICE_ID
                     });
@@ -2963,15 +3527,170 @@
                 case 'togglePlay': togglePlay(); break;
                 case 'next': playNext(); break;
                 case 'prev': playPrev(); break;
+                case 'setVolume': {
+                    const vol = Math.max(0, Math.min(100, Number(cmd.volume)));
+                    if (!IS_NATIVE_APK && playerReady && player) {
+                        try {
+                            if (vol > 0 && typeof player.unMute === 'function') player.unMute();
+                            if (typeof player.setVolume === 'function') player.setVolume(vol);
+                        } catch (e) {}
+                    }
+                    break;
+                }
+                case 'toggleMute': {
+                    if (!IS_NATIVE_APK && playerReady && player) {
+                        try {
+                            if (typeof player.isMuted === 'function' && player.isMuted()) {
+                                if (typeof player.unMute === 'function') player.unMute();
+                            } else if (typeof player.mute === 'function') {
+                                player.mute();
+                            }
+                        } catch (e) {}
+                    }
+                    break;
+                }
+                case 'seekDelta': {
+                    const delta = Number(cmd.delta) || 0;
+                    if (!IS_NATIVE_APK && playerReady && player && typeof player.getCurrentTime === 'function' && typeof player.seekTo === 'function') {
+                        try {
+                            const cur = Number(player.getCurrentTime()) || 0;
+                            const dur = typeof player.getDuration === 'function' ? (Number(player.getDuration()) || 0) : 0;
+                            const nextT = Math.max(0, dur > 0 ? Math.min(dur - 1, cur + delta) : cur + delta);
+                            player.seekTo(nextT, true);
+                        } catch (e) {}
+                    }
+                    break;
+                }
+                case 'restartTrack': {
+                    if (!IS_NATIVE_APK && playerReady && player && typeof player.seekTo === 'function') {
+                        try {
+                            player.seekTo(0, true);
+                            if (typeof player.playVideo === 'function') player.playVideo();
+                        } catch (e) {}
+                    } else if (IS_NATIVE_APK && currentTrack()) {
+                        startPlaybackForTrack(currentTrack());
+                    }
+                    break;
+                }
                 case 'toggleCurtain': {
                     const isHidden = document.getElementById('curtain-screen').classList.contains('hidden');
                     toggleCurtain(isHidden);
                     break;
                 }
                 case 'toggleVisualizer': toggleAudioOnlyMode(); break;
+                case 'cycleVisualizerStyle': cycleVisualizerStyle(); break;
+                case 'showBanner':
+                    if (cmd.text) showLiveStageBanner(String(cmd.text), Number(cmd.durationMs) || 12000);
+                    break;
+                case 'clearBanner':
+                    hideLiveStageBanner();
+                    break;
+                case 'loadPlaylist': {
+                    let tracksToLoad = [];
+                    if (cmd.playlistId && Array.isArray(appState.savedPlaylists)) {
+                        const found = appState.savedPlaylists.find(pl => pl.id === cmd.playlistId);
+                        if (found && Array.isArray(found.tracks)) tracksToLoad = found.tracks;
+                    }
+                    if (tracksToLoad.length === 0 && Array.isArray(cmd.tracks)) {
+                        tracksToLoad = cmd.tracks.filter(t => t && t.id);
+                    }
+                    if (tracksToLoad.length > 0) {
+                        if (cmd.playNow) {
+                            appState.queue = tracksToLoad.map(t => ({ ...t, category: cmd.name || '📁 Lista Remota' }));
+                            saveQueue();
+                            playIndex(0);
+                            showSingleToast(`📱 Remoto cargó lista: ${cmd.name || 'Playlist'} (${tracksToLoad.length})`, 'success');
+                        } else {
+                            appState.queue = [...appState.queue, ...tracksToLoad.map(t => ({ ...t, category: cmd.name || '📁 Lista Remota' }))];
+                            saveQueue();
+                            renderQueue();
+                            updateNowPlayingUI();
+                            preloadUpcomingTrackForCrossfade();
+                            showSingleToast(`📱 Remoto añadió ${tracksToLoad.length} pistas a la cola`, 'info');
+                        }
+                    }
+                    break;
+                }
                 case 'toggleKaraoke': toggleKaraokeMode(); break;
+                case 'toggleTvMode':
+                    if (typeof toggleTvMode === 'function') toggleTvMode();
+                    break;
+                case 'mixNow':
+                    if (typeof triggerAutoDjMixNow === 'function') triggerAutoDjMixNow();
+                    break;
+                case 'toggleAutoDj':
+                    if (appState.autoDj && appState.autoDj.enabled) {
+                        disableAutoDjQuick();
+                    } else {
+                        if (!appState.autoDj) appState.autoDj = getDefaultAutoDjState();
+                        appState.autoDj.enabled = true;
+                        persistAutoDjConfig();
+                        updateAutoDjUI();
+                        syncAutoDjBridgeConfig();
+                        fillAutoDjQueue(false);
+                        showSingleToast('📱 Remoto activó Auto-DJ Pro', 'success');
+                    }
+                    break;
+                case 'setAutoDjGenre':
+                    if (cmd.genre && Object.prototype.hasOwnProperty.call(AUTODJ_GENRE_LABELS, cmd.genre)) {
+                        if (!appState.autoDj) appState.autoDj = getDefaultAutoDjState();
+                        appState.autoDj.enabled = true;
+                        appState.autoDj.genres = [cmd.genre];
+                        appState.autoDj.genreCursor = 0;
+                        appState.autoDj.blockCount = 0;
+                        Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
+                        persistAutoDjConfig();
+                        updateAutoDjUI();
+                        syncAutoDjBridgeConfig();
+                        showSingleToast(`📱 Remoto puso Auto-DJ: ${AUTODJ_GENRE_LABELS[cmd.genre]}`, 'success');
+                        fillAutoDjQueue(true).then(() => {
+                            preloadUpcomingTrackForCrossfade();
+                            if (!appState.isPlaying) playNext();
+                        });
+                    }
+                    break;
+                case 'setVideoQuality':
+                    if (typeof cmd.quality === 'string' && ['auto_max', 'hd1080', 'hd720', 'large'].includes(cmd.quality)) {
+                        appState.brand.videoQuality = cmd.quality;
+                        dynamicQualityStepDown = 0;
+                        try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
+                        applySmartVideoQuality(true);
+                    }
+                    break;
                 case 'playIndex':
                     if (typeof cmd.index === 'number') playIndex(cmd.index);
+                    break;
+                case 'moveQueueIndex':
+                    if (typeof cmd.index === 'number' && typeof cmd.dir === 'number') {
+                        const target = cmd.index + cmd.dir;
+                        if (cmd.index >= 0 && cmd.index < appState.queue.length && target >= 0 && target < appState.queue.length) {
+                            const tmp = appState.queue[cmd.index];
+                            appState.queue[cmd.index] = appState.queue[target];
+                            appState.queue[target] = tmp;
+                            if (appState.currentIndex === cmd.index) appState.currentIndex = target;
+                            else if (appState.currentIndex === target) appState.currentIndex = cmd.index;
+                            saveQueue();
+                            renderQueue();
+                            updateNowPlayingUI();
+                            preloadUpcomingTrackForCrossfade();
+                        }
+                    }
+                    break;
+                case 'removeQueueIndex':
+                    if (typeof cmd.index === 'number' && appState.queue.length > 1 && cmd.index >= 0 && cmd.index < appState.queue.length) {
+                        appState.queue.splice(cmd.index, 1);
+                        if (appState.currentIndex >= appState.queue.length) appState.currentIndex = 0;
+                        if (appState.resumeQueueIndex !== null && appState.resumeQueueIndex >= appState.queue.length) {
+                            appState.resumeQueueIndex = 0;
+                        }
+                        saveQueue();
+                        renderQueue();
+                        updateNowPlayingUI();
+                        preloadUpcomingTrackForCrossfade();
+                    }
+                    break;
+                case 'clearQueue':
+                    clearQueueKeepCurrent();
                     break;
                 case 'playTrack':
                     if (cmd.track && cmd.track.id) {
@@ -2985,61 +3704,120 @@
                         renderQueue();
                         updateNowPlayingUI();
                         preloadUpcomingTrackForCrossfade();
-                        showSingleToast(`📱 Remoto agregó a cola: ${cmd.track.title}`, 'info');
+                        showSingleToast(`📱 Remoto añadió: ${cmd.track.title}`, 'info');
                     }
                     break;
             }
             scheduleRemoteStatePublish();
         }
 
-        function sendRemoteCmd(action, extra = {}) {
-            if (!cloudConnected || !fbCmdRef) {
-                showSingleToast('Conecta Firebase primero en ☁️ Nube', 'warn');
-                return;
-            }
-            fbCmdRef.set({
-                id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                action,
-                ...extra,
-                from: DEVICE_ID,
-                ts: Date.now()
-            }).then(() => {
-                if (action === 'playTrack') showSingleToast('Enviado a sonar en cabina', 'success');
-                else if (action === 'enqueueTrack') showSingleToast('Agregado a la cola de cabina', 'info');
-            }).catch(() => {
-                showSingleToast('Error enviando orden remota', 'warn');
-            });
+        function updateRemoteModalVisibility() {
+            const noCloud = document.getElementById('remote-no-cloud-box');
+            const connectedBox = document.getElementById('remote-connected-box');
+            const roomBadge = document.getElementById('remote-room-name-badge');
+            if (noCloud) noCloud.classList.toggle('hidden', cloudConnected);
+            if (connectedBox) connectedBox.classList.toggle('hidden', !cloudConnected);
+            if (roomBadge && cloudConfig) roomBadge.textContent = cloudConfig.room || 'diversiones-keiler';
+            setRemoteRoleUI(appState.remoteRole);
         }
 
         function openRemoteModal() {
             setNativePlayerCollapsed(true);
             updateRemoteModalVisibility();
+            if (appState.remoteRole === 'controller' && remoteLiveState) {
+                renderRemoteControllerState(remoteLiveState);
+            }
             const modal = document.getElementById('remote-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
         }
 
         function closeRemoteModal() {
             const modal = document.getElementById('remote-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            setNativePlayerCollapsed(false);
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            if (appState.remoteRole !== 'controller') {
+                setNativePlayerCollapsed(false);
+            }
         }
 
-        function updateRemoteModalVisibility() {
-            const noCloud = document.getElementById('remote-no-cloud-box');
-            const connectedBox = document.getElementById('remote-connected-box');
-            const roomBadge = document.getElementById('remote-room-name-badge');
-            if (!noCloud || !connectedBox) return;
-
-            noCloud.classList.toggle('hidden', cloudConnected);
-            connectedBox.classList.toggle('hidden', !cloudConnected);
-            if (roomBadge && cloudConfig) roomBadge.textContent = cloudConfig.room;
-
-            setRemoteRoleUI(appState.remoteRole);
-            if (appState.remoteRole === 'controller' && remoteLiveState) {
-                renderRemoteControllerState(remoteLiveState);
+        function sendRemoteCmd(action, payload = {}) {
+            if (!cloudConnected || !fbCmdRef) {
+                showSingleToast('Conecta Firebase primero para enviar órdenes remotas', 'warn');
+                return;
             }
+            try {
+                fbCmdRef.set({
+                    id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    action,
+                    ...payload,
+                    from: DEVICE_ID,
+                    ts: Date.now()
+                });
+            } catch (e) {
+                showSingleToast('No se pudo enviar la orden a cabina', 'warn');
+            }
+        }
+
+        let remoteSearchKaraoke = false;
+        let remoteVolumeSendTimer = null;
+
+        function formatRemoteTime(sec) {
+            const s = Math.max(0, Math.floor(Number(sec) || 0));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${m}:${String(r).padStart(2, '0')}`;
+        }
+
+        function handleRemoteVolumeInput(val) {
+            const v = Math.max(0, Math.min(100, Number(val) || 0));
+            const lbl = document.getElementById('remote-vol-label');
+            if (lbl) lbl.textContent = `${v}%`;
+            clearTimeout(remoteVolumeSendTimer);
+            remoteVolumeSendTimer = setTimeout(() => {
+                sendRemoteCmd('setVolume', { volume: v });
+            }, 140);
+        }
+
+        function toggleRemoteSearchKaraoke() {
+            remoteSearchKaraoke = !remoteSearchKaraoke;
+            const btn = document.getElementById('remote-search-karaoke-btn');
+            if (btn) {
+                btn.classList.toggle('karaoke-active-btn', remoteSearchKaraoke);
+            }
+            showSingleToast(remoteSearchKaraoke ? '🎤 Buscador remoto: solo Karaoke' : 'Buscador remoto: normal', 'info');
+        }
+
+        function stopLocalPlaybackForRemoteController() {
+            watchdogShouldBePlaying = false;
+            watchdogUserPaused = true;
+            if (appState.autoDj && appState.autoDj.enabled) {
+                appState.autoDj.enabled = false;
+                updateAutoDjUI();
+                syncAutoDjBridgeConfig();
+            }
+            if (IS_NATIVE_APK) {
+                if (appState.isPlaying && window.AndroidBridge && typeof window.AndroidBridge.togglePlay === 'function') {
+                    try { window.AndroidBridge.togglePlay(); } catch (e) {}
+                }
+                setNativePlayerCollapsed(true);
+            } else {
+                try {
+                    if (playerReady && player) {
+                        if (typeof player.stopVideo === 'function') player.stopVideo();
+                        else if (typeof player.pauseVideo === 'function') player.pauseVideo();
+                    }
+                } catch (e) {}
+                const iframe = document.getElementById('yt-player-frame');
+                if (iframe && iframe.src && iframe.src !== 'about:blank') {
+                    try { iframe.src = 'about:blank'; } catch (e) {}
+                }
+            }
+            syncPlayPauseIconUI(false);
         }
 
         function setRemoteRole(role) {
@@ -3048,10 +3826,11 @@
             updateCloudStatusUI(cloudConnected);
 
             if (appState.remoteRole === 'controller') {
-                if (appState.isPlaying) togglePlay();
+                stopLocalPlaybackForRemoteController();
                 if (remoteLiveState) renderRemoteControllerState(remoteLiveState);
-                showSingleToast('📱 Modo Mando Remoto activo', 'success');
+                showSingleToast('📱 Modo Mando Remoto activo (audio local silenciado)', 'success');
             } else {
+                setNativePlayerCollapsed(false);
                 scheduleRemoteStatePublish();
                 showSingleToast('📺 Modo Cabina (Receptor) activo', 'info');
             }
@@ -3088,6 +3867,13 @@
             const playIcon = document.getElementById('remote-play-icon');
             const playLabel = document.getElementById('remote-play-label');
             const karaokeHint = document.getElementById('remote-karaoke-hint');
+            const tvHint = document.getElementById('remote-tv-hint');
+            const autoDjHint = document.getElementById('remote-autodj-hint');
+            const qualityHint = document.getElementById('remote-quality-hint');
+            const btnTv = document.getElementById('remote-btn-tv');
+            const btnAutoDj = document.getElementById('remote-btn-autodj');
+            const qualitySelect = document.getElementById('remote-quality-select');
+            const genreSelect = document.getElementById('remote-autodj-genre-select');
 
             if (st.track && st.track.id) {
                 if (thumb) thumb.src = `https://i.ytimg.com/vi/${st.track.id}/mqdefault.jpg`;
@@ -3103,6 +3889,54 @@
             if (playIcon) playIcon.className = st.isPlaying ? 'fa-solid fa-pause text-base' : 'fa-solid fa-play text-base';
             if (playLabel) playLabel.textContent = st.isPlaying ? 'Pausar' : 'Reproducir';
             if (karaokeHint) karaokeHint.classList.toggle('hidden', !st.karaokeMode);
+            if (tvHint) tvHint.classList.toggle('hidden', !st.tvMode);
+            if (autoDjHint) autoDjHint.classList.toggle('hidden', !st.autoDjEnabled);
+            if (qualityHint) qualityHint.textContent = `🎬 ${st.activeQualityLabel || 'HD'}`;
+
+            if (btnTv) btnTv.classList.toggle('tv-active-btn', !!st.tvMode);
+            if (btnAutoDj) btnAutoDj.classList.toggle('autodj-active-btn', !!st.autoDjEnabled);
+            const btnVis = document.getElementById('remote-btn-visualizer');
+            const visLbl = document.getElementById('remote-visualizer-style-label');
+            if (btnVis) {
+                btnVis.textContent = st.audioOnlyMode ? '✨ Activo' : '✨ Activar';
+                btnVis.className = st.audioOnlyMode
+                    ? 'px-2.5 py-1.5 rounded-xl brand-bg text-zinc-950 font-bold text-[10px] transition'
+                    : 'px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] transition';
+            }
+            if (visLbl && st.visualizerStyleName) {
+                visLbl.textContent = st.visualizerStyleName;
+            }
+            if (qualitySelect && st.videoQuality && document.activeElement !== qualitySelect) {
+                qualitySelect.value = st.videoQuality;
+            }
+            if (genreSelect && Array.isArray(st.autoDjGenres) && st.autoDjGenres[0] && document.activeElement !== genreSelect) {
+                genreSelect.value = st.autoDjGenres[0];
+            }
+
+            const volSlider = document.getElementById('remote-vol-slider');
+            const volLabel = document.getElementById('remote-vol-label');
+            const volIcon = document.getElementById('remote-vol-icon');
+            if (typeof st.volume === 'number') {
+                if (volSlider && document.activeElement !== volSlider) volSlider.value = String(st.volume);
+                if (volLabel) volLabel.textContent = st.isMuted ? 'MUTE' : `${st.volume}%`;
+            }
+            if (volIcon) {
+                volIcon.className = st.isMuted || st.volume === 0
+                    ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
+                    : 'fa-solid fa-volume-high text-xs brand-text';
+            }
+
+            const tCur = document.getElementById('remote-time-current');
+            const tDur = document.getElementById('remote-time-duration');
+            const pFill = document.getElementById('remote-progress-fill');
+            const curSec = Number(st.currentTime) || 0;
+            const durSec = Number(st.duration) || 0;
+            if (tCur) tCur.textContent = formatRemoteTime(curSec);
+            if (tDur) tDur.textContent = formatRemoteTime(durSec);
+            if (pFill) {
+                const pct = durSec > 0 ? Math.min(100, Math.max(0, (curSec / durSec) * 100)) : 0;
+                pFill.style.width = `${pct}%`;
+            }
 
             const qList = document.getElementById('remote-queue-list');
             const qCount = document.getElementById('remote-queue-count');
@@ -3112,13 +3946,161 @@
                 qList.innerHTML = items.length === 0
                     ? `<div class="text-[11px] text-zinc-500 py-2 text-center">Cola vacía en cabina.</div>`
                     : items.map((t, i) => `
-                        <button onclick="sendRemoteCmd('playIndex', { index: ${i} })" class="w-full p-2 rounded-xl text-left flex items-center gap-2 transition border ${i === st.currentIndex ? 'brand-soft brand-border/60' : 'bg-[#121724] border-white/5 hover:bg-white/10'}">
-                            <span class="text-[10px] font-bold ${i === st.currentIndex ? 'brand-text' : 'text-zinc-500'} w-5 shrink-0">${i + 1}.</span>
+                        <div onclick="sendRemoteCmd('playIndex', { index: ${i} })" class="w-full p-2 rounded-xl text-left flex items-center gap-2 transition border cursor-pointer ${i === st.currentIndex ? 'brand-soft brand-border/60' : 'bg-[#121724] border-white/5 hover:bg-white/10'}">
+                            <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=TV'" class="w-12 h-7 rounded-md object-cover shrink-0 bg-black border border-white/10" alt="">
+                            <span class="text-[10px] font-bold ${i === st.currentIndex ? 'brand-text' : 'text-zinc-500'} w-4 shrink-0">${i + 1}.</span>
                             <span class="text-[11px] font-semibold truncate flex-1 ${i === st.currentIndex ? 'brand-text' : 'text-zinc-200'}">${t.title}</span>
-                            <i class="fa-solid fa-play text-[9px] text-zinc-400"></i>
-                        </button>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <button type="button" onclick="sendRemoteCmd('moveQueueIndex', { index: ${i}, dir: -1 })" class="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300 text-[10px] flex items-center justify-center" title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
+                                <button type="button" onclick="sendRemoteCmd('removeQueueIndex', { index: ${i} })" class="w-6 h-6 rounded-lg bg-white/5 hover:bg-rose-500/30 text-zinc-400 hover:text-rose-300 text-[10px] flex items-center justify-center" title="Quitar"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
                     `).join('');
             }
+            renderRemoteLibraryPanel(st);
+        }
+
+        let liveStageBannerTimer = null;
+        let remoteLibraryTab = 'playlists';
+
+        function showLiveStageBanner(text, durationMs = 12000) {
+            const clean = String(text || '').trim();
+            if (!clean) return;
+            const el = document.getElementById('live-stage-banner');
+            const txtEl = document.getElementById('live-stage-banner-text');
+            const brandEl = document.getElementById('live-stage-banner-brand');
+            if (brandEl) brandEl.textContent = `${(appState.brand && appState.brand.name) || 'DIVERSIONES KEILER'} • AVISO EN VIVO`;
+            if (txtEl) txtEl.textContent = clean;
+            if (el) el.classList.remove('hidden');
+            clearTimeout(liveStageBannerTimer);
+            liveStageBannerTimer = setTimeout(() => {
+                hideLiveStageBanner();
+            }, Math.max(4000, Math.min(30000, Number(durationMs) || 12000)));
+        }
+
+        function hideLiveStageBanner() {
+            clearTimeout(liveStageBannerTimer);
+            const el = document.getElementById('live-stage-banner');
+            if (el) el.classList.add('hidden');
+        }
+
+        function sendRemoteBannerQuick(text) {
+            if (!text) return;
+            sendRemoteCmd('showBanner', { text, durationMs: 12000 });
+            showSingleToast('📢 Aviso enviado a la pantalla principal', 'success');
+        }
+
+        function handleRemoteBannerSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('remote-banner-input');
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+            sendRemoteCmd('showBanner', { text, durationMs: 12000 });
+            if (input) input.value = '';
+            showSingleToast('📢 Saludo publicado en la TV por 12s', 'success');
+        }
+
+        function switchRemoteLibraryTab(tab) {
+            remoteLibraryTab = tab === 'history' ? 'history' : 'playlists';
+            const btnPl = document.getElementById('remote-tab-playlists');
+            const btnHi = document.getElementById('remote-tab-history');
+            if (btnPl && btnHi) {
+                if (remoteLibraryTab === 'playlists') {
+                    btnPl.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition';
+                    btnHi.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition';
+                } else {
+                    btnHi.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition';
+                    btnPl.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition';
+                }
+            }
+            renderRemoteLibraryPanel(remoteLiveState || {});
+        }
+
+        function renderRemoteLibraryPanel(st) {
+            const container = document.getElementById('remote-library-list');
+            if (!container) return;
+
+            if (remoteLibraryTab === 'playlists') {
+                const lists = Array.isArray(st && st.savedPlaylists) && st.savedPlaylists.length > 0
+                    ? st.savedPlaylists
+                    : (appState.savedPlaylists || []);
+                if (lists.length === 0) {
+                    container.innerHTML = `<div class="text-[11px] text-zinc-500 text-center py-3">Sin playlists guardadas aún.</div>`;
+                    return;
+                }
+                container.innerHTML = lists.map(pl => {
+                    const safeId = String(pl.id || '').replace(/'/g, "\\'");
+                    const safeName = String(pl.name || 'Playlist').replace(/'/g, "\\'");
+                    const tracks = Array.isArray(pl.tracks) ? pl.tracks : [];
+                    const thumbs = tracks.slice(0, 3).map(t => `
+                        <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/120x68/0f131c/00f0ff?text=PL'" class="w-10 h-6 rounded object-cover border border-white/10 bg-black" alt="">
+                    `).join('');
+                    return `
+                        <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[11px] font-bold text-white truncate">${pl.name || 'Playlist'}</div>
+                                <div class="flex items-center gap-1 mt-1">
+                                    ${thumbs}
+                                    <span class="text-[9px] text-zinc-400 ml-1">${tracks.length} pistas</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="sendRemoteLoadPlaylist('${safeId}', '${safeName}', true)" class="px-2.5 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px]">▶ Poner</button>
+                                <button type="button" onclick="sendRemoteLoadPlaylist('${safeId}', '${safeName}', false)" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[10px]">+Cola</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                const recents = Array.isArray(st && st.recentTracks) && st.recentTracks.length > 0
+                    ? st.recentTracks
+                    : (appState.history || []).slice(0, 15);
+                if (recents.length === 0) {
+                    container.innerHTML = `<div class="text-[11px] text-zinc-500 text-center py-3">Sin canciones recientes todavía.</div>`;
+                    return;
+                }
+                container.innerHTML = recents.map(t => {
+                    const enc = encodeURIComponent(JSON.stringify({ id: t.id, title: t.title, channel: t.channel || 'YouTube' }));
+                    return `
+                        <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
+                            <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=YT'" class="w-12 h-7 rounded-md object-cover shrink-0 bg-black border border-white/10" alt="">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[11px] font-semibold text-white truncate">${t.title}</div>
+                                <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}</div>
+                            </div>
+                            <button type="button" onclick="sendRemoteTrackEncoded('playTrack', '${enc}')" class="px-2 py-1 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">▶</button>
+                            <button type="button" onclick="sendRemoteTrackEncoded('enqueueTrack', '${enc}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] shrink-0">+Cola</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function sendRemoteLoadPlaylist(playlistId, name, playNow) {
+            const lists = (remoteLiveState && Array.isArray(remoteLiveState.savedPlaylists))
+                ? remoteLiveState.savedPlaylists
+                : (appState.savedPlaylists || []);
+            const found = lists.find(p => p.id === playlistId);
+            sendRemoteCmd('loadPlaylist', {
+                playlistId,
+                name,
+                playNow: !!playNow,
+                tracks: found && Array.isArray(found.tracks) ? found.tracks.slice(0, 25) : []
+            });
+            showSingleToast(playNow ? `📁 Lista "${name}" enviada a la TV` : `📁 Lista "${name}" añadida a la cola`, 'success');
+        }
+
+        function sendRemoteAutoDjGenre() {
+            const sel = document.getElementById('remote-autodj-genre-select');
+            if (!sel || !sel.value) return;
+            sendRemoteCmd('setAutoDjGenre', { genre: sel.value });
+            showSingleToast(`🎧 Género enviado a TV: ${sel.options[sel.selectedIndex]?.text || sel.value}`, 'success');
+        }
+
+        function sendRemoteVideoQuality(quality) {
+            if (!quality) return;
+            sendRemoteCmd('setVideoQuality', { quality });
+            showSingleToast('🎬 Calidad de video actualizada en TV', 'info');
         }
 
         async function handleRemoteSearchSubmit(e) {
@@ -3136,7 +4118,7 @@
             if (directId) {
                 results = [await fetchNoEmbedTrack(directId)];
             } else {
-                const wantK = !!(remoteLiveState && remoteLiveState.karaokeMode);
+                const wantK = remoteSearchKaraoke || !!(remoteLiveState && remoteLiveState.karaokeMode);
                 const effQ = wantK && !/karaoke/i.test(q) ? `${q} karaoke letra` : q;
                 results = await fetchYouTubeTracks(effQ, 8);
                 if (wantK) {
@@ -3153,10 +4135,10 @@
             container.innerHTML = results.map(t => {
                 const enc = encodeURIComponent(JSON.stringify(t));
                 return `
-                    <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
-                        <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" class="w-12 h-8 rounded-lg object-cover shrink-0 bg-black" alt="">
+                    <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2.5">
+                        <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=YT'" class="w-16 h-10 rounded-lg object-cover shrink-0 bg-black border border-white/10" alt="">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold text-white truncate">${t.title}</div>
+                            <div class="text-[11px] font-bold text-white line-clamp-2 leading-snug">${t.title}</div>
                             <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}</div>
                         </div>
                         <button onclick="sendRemoteTrackEncoded('playTrack', '${enc}')" class="px-2.5 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">▶</button>
@@ -3178,7 +4160,8 @@
                 playsinline: '1',
                 controls: '1',
                 mute: '0',
-                iv_load_policy: '3'
+                iv_load_policy: '3',
+                vq: getOptimalYouTubeQuality()
             });
             if (useJsApi) {
                 params.set('enablejsapi', '1');
@@ -3209,6 +4192,7 @@
                         playerReady = true;
                         configureIframeAttributes(e.target.getIframe());
                         try { e.target.unMute(); e.target.setVolume(100); } catch (err) {}
+                        applySmartVideoQuality(false);
                         updateNowPlayingUI();
                     },
                     onStateChange: handlePlayerStateChange,
@@ -3234,7 +4218,11 @@
                 resetPlaybackWatchdog();
                 iconPlay.className = 'fa-solid fa-pause text-xs';
                 try { player.unMute(); player.setVolume(100); } catch (err) {}
+                clearTimeout(qualityBufferingTimer);
+                applySmartVideoQuality(false);
                 updateNowPlayingUI();
+            } else if (event.data === YT.PlayerState.BUFFERING) {
+                handleVideoQualityBufferingCheck();
             } else if (event.data === YT.PlayerState.PAUSED) {
                 appState.isPlaying = false;
                 watchdogUserPaused = true;
@@ -3323,6 +4311,10 @@
 
         function startPlaybackForTrack(track) {
             if (!track) return;
+            if (appState.remoteRole === 'controller') {
+                sendRemoteCmd('playTrack', { track });
+                return;
+            }
             watchdogShouldBePlaying = true;
             watchdogUserPaused = false;
             resetPlaybackWatchdog(track.id, 0);
@@ -3357,11 +4349,19 @@
             }
             preloadUpcomingTrackForCrossfade();
 
-            setTimeout(() => loadSimilarTracks(track, false), 450);
+            setTimeout(() => {
+                loadSimilarTracks(track, false).then(() => {
+                    if (appState.autoAddSimilar) ensureAutoSimilarQueue(false);
+                });
+            }, 450);
         }
 
         function playTrackPreservingQueue(track, customToast) {
             if (!track || !track.id) return;
+            if (appState.remoteRole === 'controller') {
+                sendRemoteCmd('playTrack', { track });
+                return;
+            }
             const existingIdx = appState.queue.findIndex(q => q.id === track.id);
             if (existingIdx !== -1) {
                 playIndex(existingIdx);
@@ -3525,6 +4525,7 @@
                     nextBar.classList.add('hidden');
                 }
             }
+            if (typeof updateTvModeHud === 'function') updateTvModeHud();
         }
 
         // Buscador estilo YouTube + Autocompletado con contraste oscuro garantizado
@@ -4425,6 +5426,8 @@
             document.getElementById('cfg-yt-apikey').value = tempBrand.ytApiKey || '';
             document.getElementById('cfg-landscape-split').checked = !!tempBrand.landscapeSplitMode;
             document.getElementById('cfg-screen-orientation').value = tempBrand.screenOrientation || 'auto';
+            document.getElementById('cfg-video-quality').value = tempBrand.videoQuality || 'auto_max';
+            updateNetworkSpeedBadgeUI();
             document.getElementById('cfg-use-app-keyboard').checked = tempBrand.useAppKeyboard !== false;
             document.getElementById('cfg-vk-compact').checked = !!tempBrand.vkCompact;
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
@@ -4476,6 +5479,7 @@
             tempBrand.ytApiKey = document.getElementById('cfg-yt-apikey').value.trim();
             tempBrand.landscapeSplitMode = !!document.getElementById('cfg-landscape-split').checked;
             tempBrand.screenOrientation = document.getElementById('cfg-screen-orientation').value || 'auto';
+            tempBrand.videoQuality = document.getElementById('cfg-video-quality').value || 'auto_max';
             tempBrand.useAppKeyboard = !!document.getElementById('cfg-use-app-keyboard').checked;
             tempBrand.vkCompact = !!document.getElementById('cfg-vk-compact').checked;
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
@@ -4490,6 +5494,7 @@
             applyBrandUI();
             syncKeyboardModeUI();
             updateApiStatusIndicator();
+            applySmartVideoQuality(true);
             scheduleCloudPush();
             closeBrandModal();
             showSingleToast('Marca y ajustes guardados', 'success');
@@ -6758,6 +7763,7 @@
             if (danceBadgeEl) {
                 danceBadgeEl.classList.toggle('hidden', cfg.danceableOnly === false);
             }
+            scheduleRemoteStatePublish();
         }
 
         async function saveAndStartAutoDj() {
@@ -7043,6 +8049,947 @@
                 }
             }, 2000);
         }
+
+        // =====================================================================
+        // MOTOR DE RESOLUCIÓN INTELIGENTE SEGÚN VELOCIDAD DE INTERNET
+        // =====================================================================
+        const QUALITY_LADDER = ['highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium'];
+        const QUALITY_LABELS = {
+            highres: '4K Max',
+            hd2160: '4K UHD',
+            hd1440: '2K QHD',
+            hd1080: '1080p HD',
+            hd720: '720p HD',
+            large: '480p',
+            medium: '360p'
+        };
+        let dynamicQualityStepDown = 0;
+        let qualityBufferingTimer = null;
+
+        function getConnectionMetrics() {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (!conn) return { downlink: 12, effectiveType: '4g', saveData: false };
+            return {
+                downlink: Number(conn.downlink) || 8,
+                effectiveType: String(conn.effectiveType || '4g').toLowerCase(),
+                saveData: !!conn.saveData
+            };
+        }
+
+        function getOptimalYouTubeQuality() {
+            const mode = (appState.brand && appState.brand.videoQuality) || 'auto_max';
+            if (mode === 'hd1080') return 'hd1080';
+            if (mode === 'hd720') return 'hd720';
+            if (mode === 'large') return 'large';
+
+            const { downlink, effectiveType, saveData } = getConnectionMetrics();
+            if (saveData || effectiveType === 'slow-2g' || effectiveType === '2g') return 'large';
+
+            let baseIdx = 3; // hd1080 por defecto
+            if (downlink >= 22 && effectiveType === '4g') baseIdx = 1; // 4K UHD
+            else if (downlink >= 12 && effectiveType === '4g') baseIdx = 2; // 1440p
+            else if (downlink >= 5 && effectiveType === '4g') baseIdx = 3; // 1080p
+            else if (downlink >= 2.2 || effectiveType === '3g') baseIdx = 4; // 720p
+            else baseIdx = 5; // 480p
+
+            const finalIdx = Math.min(QUALITY_LADDER.length - 1, baseIdx + dynamicQualityStepDown);
+            return QUALITY_LADDER[finalIdx];
+        }
+
+        function updateNetworkSpeedBadgeUI() {
+            const badge = document.getElementById('cfg-net-speed-badge');
+            const tvBadge = document.getElementById('tv-hud-quality-badge');
+            const targetQ = getOptimalYouTubeQuality();
+            const qLabel = QUALITY_LABELS[targetQ] || 'HD';
+            const { downlink, effectiveType } = getConnectionMetrics();
+
+            if (badge) {
+                badge.textContent = `Red: ${effectiveType.toUpperCase()} (~${downlink.toFixed(1)} Mbps) → ${qLabel}`;
+            }
+            if (tvBadge) {
+                tvBadge.textContent = `🎬 ${qLabel}`;
+            }
+        }
+
+        function applySmartVideoQuality(notifyUser = false) {
+            const targetQ = getOptimalYouTubeQuality();
+            updateNetworkSpeedBadgeUI();
+
+            if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.setVideoQualityMode === 'function') {
+                try {
+                    window.AndroidBridge.setVideoQualityMode(appState.brand.videoQuality || 'auto_max');
+                } catch (e) {}
+            }
+
+            if (!IS_NATIVE_APK && playerReady && player) {
+                try {
+                    let chosen = targetQ;
+                    if (typeof player.getAvailableQualityLevels === 'function') {
+                        const avail = player.getAvailableQualityLevels() || [];
+                        if (avail.length > 0) {
+                            const startIdx = Math.max(0, QUALITY_LADDER.indexOf(targetQ));
+                            const match = QUALITY_LADDER.slice(startIdx).find(q => avail.includes(q));
+                            chosen = match || avail[0];
+                        }
+                    }
+                    if (typeof player.setPlaybackQualityRange === 'function') {
+                        player.setPlaybackQualityRange(chosen, chosen);
+                    }
+                    if (typeof player.setPlaybackQuality === 'function') {
+                        player.setPlaybackQuality(chosen);
+                    }
+                } catch (e) {}
+            }
+
+            if (notifyUser) {
+                showSingleToast(`🎬 Calidad ajustada a ${QUALITY_LABELS[targetQ] || targetQ}`, 'info');
+            }
+            scheduleRemoteStatePublish();
+        }
+
+        function handleVideoQualityBufferingCheck() {
+            if ((appState.brand.videoQuality || 'auto_max') !== 'auto_max') return;
+            clearTimeout(qualityBufferingTimer);
+            qualityBufferingTimer = setTimeout(() => {
+                if (dynamicQualityStepDown < 2) {
+                    dynamicQualityStepDown++;
+                    applySmartVideoQuality(false);
+                }
+            }, 4200);
+        }
+
+        (function initNetworkQualityWatcher() {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && typeof conn.addEventListener === 'function') {
+                conn.addEventListener('change', () => {
+                    dynamicQualityStepDown = 0;
+                    applySmartVideoQuality(false);
+                });
+            }
+        })();
+
+        // =====================================================================
+        // MODO TELEVISOR + BUSCADOR TV (TECLADO TV / APP) + NAVEGACIÓN D-PAD
+        // =====================================================================
+        const tvModeState = {
+            active: false,
+            useAppKbInTv: true,
+            hudHideTimer: null,
+            searchResults: []
+        };
+
+        const TV_KB_ROWS = [
+            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+            ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+            ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
+            ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '⌫', 'ESPACIO', 'BUSCAR']
+        ];
+
+        function toggleTvMode(forceState = null) {
+            const next = forceState === null ? !tvModeState.active : !!forceState;
+            tvModeState.active = next;
+            document.body.classList.toggle('tv-mode', next);
+            if (IS_NATIVE_APK) {
+                document.documentElement.style.backgroundColor = next ? 'transparent' : '';
+                if (window.AndroidBridge && typeof window.AndroidBridge.setTvMode === 'function') {
+                    try { window.AndroidBridge.setTvMode(next); } catch (e) {}
+                }
+            }
+
+            const btn = document.getElementById('btn-tv-mode');
+            if (btn) btn.classList.toggle('tv-active-btn', next);
+
+            const hud = document.getElementById('tv-mode-hud');
+            if (hud) hud.classList.toggle('hidden', !next);
+
+            if (next) {
+                hideVirtualKeyboard();
+                closeSearchResults();
+                updateTvModeHud();
+                wakeTvModeHud();
+                showSingleToast('📺 Modo TV activo • Usa flechas + OK o controla desde tu teléfono', 'success');
+                setTimeout(() => {
+                    const playBtn = document.getElementById('tv-hud-play-btn');
+                    if (playBtn) playBtn.focus();
+                }, 120);
+            } else {
+                clearTimeout(tvModeState.hudHideTimer);
+                closeTvSearchOverlay();
+                showSingleToast('Modo TV desactivado', 'info');
+            }
+            scheduleRemoteStatePublish();
+        }
+
+        function wakeTvModeHud() {
+            const hud = document.getElementById('tv-mode-hud');
+            if (!hud || !tvModeState.active) return;
+            hud.classList.remove('tv-hud-dim');
+            clearTimeout(tvModeState.hudHideTimer);
+            tvModeState.hudHideTimer = setTimeout(() => {
+                const tvSearch = document.getElementById('tv-search-overlay');
+                if (tvModeState.active && (!tvSearch || tvSearch.classList.contains('hidden'))) {
+                    hud.classList.add('tv-hud-dim');
+                }
+            }, 6500);
+        }
+
+        function updateTvModeHud() {
+            const cur = currentTrack();
+            const next = getNextQueueTrack();
+            const thumb = document.getElementById('tv-hud-thumb');
+            const title = document.getElementById('tv-hud-title');
+            const nextEl = document.getElementById('tv-hud-next');
+            const playIcon = document.getElementById('tv-hud-play-icon');
+            const playLabel = document.getElementById('tv-hud-play-label');
+            const remoteBadge = document.getElementById('tv-hud-remote-badge');
+
+            if (cur) {
+                if (thumb) thumb.src = `https://i.ytimg.com/vi/${cur.id}/mqdefault.jpg`;
+                if (title) title.textContent = cur.title || 'Sin título';
+            }
+            if (nextEl) {
+                nextEl.textContent = next ? `Siguiente: ${next.title}` : 'Siguiente: Fin de cola';
+            }
+            if (playIcon) {
+                playIcon.className = appState.isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+            }
+            if (playLabel) {
+                playLabel.textContent = appState.isPlaying ? 'Pausar' : 'Play';
+            }
+            if (remoteBadge) {
+                remoteBadge.classList.toggle('hidden', !cloudConnected);
+            }
+            updateNetworkSpeedBadgeUI();
+        }
+
+        function openTvSearchOverlay() {
+            setNativePlayerCollapsed(true);
+            hideVirtualKeyboard();
+            const overlay = document.getElementById('tv-search-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            renderTvOnscreenKeyboard();
+            syncTvSearchKeyboardUI();
+
+            setTimeout(() => {
+                const input = document.getElementById('tv-search-input');
+                if (!tvModeState.useAppKbInTv && input) {
+                    input.focus();
+                } else {
+                    const firstKey = overlay.querySelector('.tv-vk-key');
+                    if (firstKey) firstKey.focus();
+                }
+            }, 90);
+        }
+
+        function closeTvSearchOverlay() {
+            const overlay = document.getElementById('tv-search-overlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+            setNativePlayerCollapsed(false);
+            if (tvModeState.active) wakeTvModeHud();
+        }
+
+        function toggleTvSearchKeyboardType() {
+            tvModeState.useAppKbInTv = !tvModeState.useAppKbInTv;
+            syncTvSearchKeyboardUI();
+            const input = document.getElementById('tv-search-input');
+            if (!tvModeState.useAppKbInTv && input) {
+                input.focus();
+            }
+        }
+
+        function syncTvSearchKeyboardUI() {
+            const kbWrap = document.getElementById('tv-onscreen-keyboard');
+            const label = document.getElementById('tv-kb-toggle-label');
+            const input = document.getElementById('tv-search-input');
+            if (kbWrap) kbWrap.classList.toggle('hidden', !tvModeState.useAppKbInTv);
+            if (label) label.textContent = tvModeState.useAppKbInTv ? 'Teclado App: ON' : 'Teclado TV Nativo';
+            if (input) {
+                input.setAttribute('inputmode', tvModeState.useAppKbInTv ? 'none' : 'search');
+            }
+        }
+
+        function renderTvOnscreenKeyboard() {
+            const container = document.getElementById('tv-onscreen-keyboard');
+            if (!container) return;
+            container.innerHTML = TV_KB_ROWS.map(row => `
+                <div class="grid grid-cols-10 gap-1.5">
+                    ${row.map(key => {
+                        const spanCls = key === 'ESPACIO' ? 'col-span-2 bg-[#212d45]' : (key === 'BUSCAR' ? 'col-span-2 brand-bg text-zinc-950 font-extrabold' : '');
+                        const safeKey = key.replace(/'/g, "\\'");
+                        return `<button type="button" onclick="pressTvKeyboardKey('${safeKey}')" class="tv-focusable tv-vk-key text-xs sm:text-sm ${spanCls}">${key}</button>`;
+                    }).join('')}
+                </div>
+            `).join('');
+        }
+
+        function pressTvKeyboardKey(key) {
+            const input = document.getElementById('tv-search-input');
+            if (!input) return;
+            if (key === '⌫') {
+                input.value = input.value.slice(0, -1);
+            } else if (key === 'ESPACIO') {
+                input.value += ' ';
+            } else if (key === 'BUSCAR') {
+                executeTvSearch(input.value.trim());
+            } else {
+                input.value += key.toLowerCase();
+            }
+        }
+
+        function handleTvSearchSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('tv-search-input');
+            if (input && input.value.trim()) {
+                executeTvSearch(input.value.trim());
+            }
+        }
+
+        async function executeTvSearch(query) {
+            const container = document.getElementById('tv-search-results');
+            if (!container || !query) return;
+
+            container.innerHTML = `
+                <div class="col-span-full py-6 text-center text-zinc-300 text-sm">
+                    <i class="fa-solid fa-circle-notch fa-spin brand-text mr-2"></i>Buscando "${query}" para TV...
+                </div>
+            `;
+
+            const directId = extractYouTubeId(query);
+            let results = [];
+            if (directId) {
+                results = [await fetchNoEmbedTrack(directId)];
+            } else {
+                const effQ = appState.karaokeMode && !/karaoke/i.test(query) ? `${query} karaoke letra` : query;
+                results = await fetchYouTubeTracks(effQ, 12);
+            }
+
+            tvModeState.searchResults = results;
+            if (results.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-6 text-center text-zinc-400 text-sm">No se encontraron videos para "${query}".</div>`;
+                return;
+            }
+
+            container.innerHTML = results.map(track => {
+                const enc = encodeURIComponent(JSON.stringify(track));
+                return `
+                    <div class="bg-[#0e1526] border border-white/10 rounded-2xl overflow-hidden flex flex-col">
+                        <div class="thumb-16-9">
+                            <img loading="lazy" src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg" alt="" onerror="this.src='https://placehold.co/320x180/0f131c/00f0ff?text=TV'">
+                        </div>
+                        <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+                            <div class="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">${track.title}</div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="playFromTvSearch('${enc}')" class="tv-focusable flex-1 py-2 rounded-xl brand-bg text-zinc-950 font-extrabold text-xs">▶ Poner en TV</button>
+                                <button type="button" onclick="enqueueTrackEncoded('${enc}')" class="tv-focusable px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs">+ Cola</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const firstPlayBtn = container.querySelector('.tv-focusable');
+            if (firstPlayBtn) firstPlayBtn.focus();
+        }
+
+        function playFromTvSearch(encoded) {
+            const track = JSON.parse(decodeURIComponent(encoded));
+            closeTvSearchOverlay();
+            playTrackPreservingQueue(track, `📺 Reproduciendo en TV: ${track.title}`);
+        }
+
+        // Navegación espacial con flechas del control remoto de TV (↑ ↓ ← →, OK, Atrás, Teclas multimedia)
+        function moveSpatialTvFocus(direction) {
+            const tvSearch = document.getElementById('tv-search-overlay');
+            const scope = (tvSearch && !tvSearch.classList.contains('hidden'))
+                ? tvSearch
+                : (tvModeState.active ? document.getElementById('tv-mode-hud') : null);
+            if (!scope) return false;
+
+            const focusables = Array.from(scope.querySelectorAll('.tv-focusable')).filter(el => {
+                if (el.disabled || el.offsetParent === null) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+            });
+            if (focusables.length === 0) return false;
+
+            const active = document.activeElement;
+            if (!active || !focusables.includes(active)) {
+                focusables[0].focus();
+                return true;
+            }
+
+            const a = active.getBoundingClientRect();
+            const ax = a.left + a.width / 2;
+            const ay = a.top + a.height / 2;
+
+            let best = null;
+            let bestScore = Infinity;
+
+            for (const el of focusables) {
+                if (el === active) continue;
+                const b = el.getBoundingClientRect();
+                const bx = b.left + b.width / 2;
+                const by = b.top + b.height / 2;
+                const dx = bx - ax;
+                const dy = by - ay;
+
+                if (direction === 'ArrowRight' && dx <= 4) continue;
+                if (direction === 'ArrowLeft' && dx >= -4) continue;
+                if (direction === 'ArrowDown' && dy <= 4) continue;
+                if (direction === 'ArrowUp' && dy >= -4) continue;
+
+                const primary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dx) : Math.abs(dy);
+                const secondary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dy) : Math.abs(dx);
+                const score = primary + (secondary * 2.4);
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = el;
+                }
+            }
+
+            if (best) {
+                best.focus();
+                best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+                return true;
+            }
+            return false;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'MediaPlayPause') {
+                e.preventDefault();
+                togglePlay();
+                return;
+            }
+            if (e.key === 'MediaTrackNext') {
+                e.preventDefault();
+                playNext();
+                return;
+            }
+            if (e.key === 'MediaTrackPrevious') {
+                e.preventDefault();
+                playPrev();
+                return;
+            }
+
+            const tvSearch = document.getElementById('tv-search-overlay');
+            const inTvSearch = tvSearch && !tvSearch.classList.contains('hidden');
+            if (!tvModeState.active && !inTvSearch) return;
+
+            wakeTvModeHud();
+
+            if (e.key === 'Escape' || (e.key === 'Backspace' && document.activeElement?.tagName !== 'INPUT')) {
+                e.preventDefault();
+                if (inTvSearch) closeTvSearchOverlay();
+                else toggleTvMode(false);
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                const isNativeTyping = document.activeElement && document.activeElement.id === 'tv-search-input' && !tvModeState.useAppKbInTv;
+                if (isNativeTyping && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+                if (moveSpatialTvFocus(e.key)) {
+                    e.preventDefault();
+                }
+            }
+        });
+
+        ['mousemove', 'touchstart', 'click'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                if (tvModeState.active) wakeTvModeHud();
+            }, { passive: true });
+        });
+
+        // =====================================================================
+        // PARTE 1: CONTRASEÑA POR CLIENTE + VENCIMIENTO + BLOQUEO INSTANTÁNEO
+        // =====================================================================
+        const clientAccessState = {
+            masterPin: '2026',
+            requirePasscode: false,
+            clients: {},
+            activeSession: null,
+            fbClientsRef: null,
+            adminUnlocked: false
+        };
+
+        function persistClientAccessCache() {
+            try {
+                localStorage.setItem('keiler_pro_clients_cache_v1', JSON.stringify(clientAccessState.clients || {}));
+                if (clientAccessState.activeSession) {
+                    localStorage.setItem('keiler_pro_client_session_v1', JSON.stringify(clientAccessState.activeSession));
+                } else {
+                    localStorage.removeItem('keiler_pro_client_session_v1');
+                }
+            } catch (e) {}
+        }
+
+        function initClientAccessSync(db, roomPath) {
+            if (!db || !roomPath) return;
+            if (clientAccessState.fbClientsRef) {
+                try { clientAccessState.fbClientsRef.off(); } catch (e) {}
+            }
+            const ref = db.ref(`keiler_event_clients/${roomPath}`);
+            clientAccessState.fbClientsRef = ref;
+
+            ref.on('value', (snap) => {
+                const val = snap.val() || {};
+                clientAccessState.requirePasscode = !!val.requirePasscode;
+                clientAccessState.clients = (val.list && typeof val.list === 'object') ? val.list : {};
+                persistClientAccessCache();
+                evaluateClientSessionGuard();
+                if (clientAccessState.adminUnlocked) renderClientAdminList();
+            });
+        }
+
+        function evaluateClientSessionGuard() {
+            const sess = clientAccessState.activeSession;
+            if (sess && sess.code) {
+                const key = String(sess.code).trim().toUpperCase();
+                const rec = clientAccessState.clients[key];
+                const now = Date.now();
+                const expiredByTime = !!(rec && rec.expiresAt && now > Number(rec.expiresAt));
+                const expiredBySess = !rec && sess.expiresAt && now > Number(sess.expiresAt);
+
+                if (!rec || rec.active === false || expiredByTime || expiredBySess) {
+                    clientAccessState.activeSession = null;
+                    persistClientAccessCache();
+                    const reason = expiredByTime || expiredBySess
+                        ? 'La contraseña de este cliente venció automáticamente.'
+                        : 'Este cliente fue eliminado o desactivado por el administrador.';
+                    showClientGateModal(reason);
+                    return;
+                }
+
+                if (rec.singleDevice && rec.boundDeviceId && rec.boundDeviceId !== DEVICE_ID) {
+                    clientAccessState.activeSession = null;
+                    persistClientAccessCache();
+                    showClientGateModal('Esta contraseña ya está vinculada a otro dispositivo.');
+                    return;
+                }
+
+                hideClientGateModal();
+                return;
+            }
+
+            if (clientAccessState.requirePasscode) {
+                showClientGateModal('');
+            } else {
+                hideClientGateModal();
+            }
+        }
+
+        function showClientGateModal(errorMsg = '') {
+            setNativePlayerCollapsed(true);
+            const modal = document.getElementById('client-gate-modal');
+            const errEl = document.getElementById('client-gate-error');
+            const sessBox = document.getElementById('client-active-session-box');
+            const nameEl = document.getElementById('client-session-name');
+            const expEl = document.getElementById('client-session-exp');
+
+            if (errEl) {
+                if (errorMsg) {
+                    errEl.textContent = errorMsg;
+                    errEl.classList.remove('hidden');
+                } else {
+                    errEl.textContent = '';
+                    errEl.classList.add('hidden');
+                }
+            }
+            if (sessBox) {
+                const s = clientAccessState.activeSession;
+                sessBox.classList.toggle('hidden', !s);
+                if (s) {
+                    if (nameEl) nameEl.textContent = `Cliente: ${s.name || s.code}`;
+                    if (expEl) expEl.textContent = s.expiresAt ? `Vence: ${new Date(Number(s.expiresAt)).toLocaleString()}` : 'Sin vencimiento';
+                }
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function hideClientGateModal() {
+            const modal = document.getElementById('client-gate-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            setNativePlayerCollapsed(false);
+        }
+
+        async function handleClientPasscodeSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('client-passcode-input');
+            const code = input ? input.value.trim().toUpperCase() : '';
+            if (!code) {
+                showClientGateModal('Escribe tu contraseña de cliente o evento.');
+                return;
+            }
+
+            if (code === clientAccessState.masterPin) {
+                hideClientGateModal();
+                openClientAdminModal();
+                return;
+            }
+
+            if (cloudConnected && clientAccessState.fbClientsRef) {
+                try {
+                    const snap = await clientAccessState.fbClientsRef.once('value');
+                    const val = snap.val() || {};
+                    clientAccessState.requirePasscode = !!val.requirePasscode;
+                    clientAccessState.clients = (val.list && typeof val.list === 'object') ? val.list : {};
+                    persistClientAccessCache();
+                } catch (err) {}
+            }
+
+            const rec = clientAccessState.clients[code];
+            if (!rec || rec.active === false) {
+                showClientGateModal('Contraseña inválida o eliminada del sistema.');
+                return;
+            }
+
+            const now = Date.now();
+            if (rec.expiresAt && now > Number(rec.expiresAt)) {
+                showClientGateModal('Esta contraseña ya venció. Contacta al administrador.');
+                return;
+            }
+
+            if (rec.singleDevice) {
+                if (rec.boundDeviceId && rec.boundDeviceId !== DEVICE_ID) {
+                    showClientGateModal('Esta contraseña ya está en uso en otro equipo.');
+                    return;
+                }
+                if (!rec.boundDeviceId && clientAccessState.fbClientsRef) {
+                    rec.boundDeviceId = DEVICE_ID;
+                    try {
+                        await clientAccessState.fbClientsRef.child(`list/${code}/boundDeviceId`).set(DEVICE_ID);
+                    } catch (err) {}
+                }
+            }
+
+            clientAccessState.activeSession = {
+                code,
+                name: rec.name || code,
+                expiresAt: rec.expiresAt || null
+            };
+            persistClientAccessCache();
+            if (input) input.value = '';
+            hideClientGateModal();
+            showSingleToast(`Bienvenido, ${clientAccessState.activeSession.name}`, 'success');
+            if (typeof scheduleRemoteStatePublish === 'function') scheduleRemoteStatePublish();
+        }
+
+        function logoutClientPasscode() {
+            clientAccessState.activeSession = null;
+            persistClientAccessCache();
+            showClientGateModal('Sesión de cliente cerrada.');
+        }
+
+        function openClientAdminModal() {
+            setNativePlayerCollapsed(true);
+            const modal = document.getElementById('client-admin-modal');
+            const authBox = document.getElementById('client-admin-auth-box');
+            const panelBox = document.getElementById('client-admin-panel-box');
+            const reqChk = document.getElementById('cfg-require-client-passcode');
+
+            if (reqChk) reqChk.checked = !!clientAccessState.requirePasscode;
+            if (authBox) authBox.classList.toggle('hidden', clientAccessState.adminUnlocked);
+            if (panelBox) panelBox.classList.toggle('hidden', !clientAccessState.adminUnlocked);
+            if (clientAccessState.adminUnlocked) renderClientAdminList();
+
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeClientAdminModal() {
+            const modal = document.getElementById('client-admin-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            if (clientAccessState.requirePasscode && !clientAccessState.activeSession) {
+                showClientGateModal('');
+            } else {
+                setNativePlayerCollapsed(false);
+            }
+        }
+
+        function unlockClientAdminPanel() {
+            const input = document.getElementById('client-master-pin-input');
+            const entered = input ? input.value.trim() : '';
+            if (entered === clientAccessState.masterPin || entered === (appState.brand.kioskPin || '1234')) {
+                clientAccessState.adminUnlocked = true;
+                if (input) input.value = '';
+                document.getElementById('client-admin-auth-box').classList.add('hidden');
+                document.getElementById('client-admin-panel-box').classList.remove('hidden');
+                renderClientAdminList();
+            } else {
+                showSingleToast('PIN Maestro incorrecto', 'warn');
+            }
+        }
+
+        async function createClientPasscode() {
+            const nameEl = document.getElementById('new-client-name');
+            const codeEl = document.getElementById('new-client-code');
+            const hoursEl = document.getElementById('new-client-hours');
+            const singleEl = document.getElementById('new-client-single-device');
+
+            const name = nameEl ? nameEl.value.trim() : '';
+            const code = codeEl ? codeEl.value.trim().toUpperCase().replace(/\s+/g, '') : '';
+            const hours = hoursEl ? Number(hoursEl.value) : 24;
+            const singleDevice = singleEl ? !!singleEl.checked : true;
+
+            if (!code) {
+                showSingleToast('Escribe una contraseña o código para el cliente', 'warn');
+                return;
+            }
+
+            const record = {
+                name: name || code,
+                code,
+                active: true,
+                singleDevice,
+                boundDeviceId: '',
+                createdAt: Date.now(),
+                expiresAt: hours > 0 ? (Date.now() + hours * 3600 * 1000) : null
+            };
+
+            clientAccessState.clients[code] = record;
+            clientAccessState.requirePasscode = true;
+            const reqChk = document.getElementById('cfg-require-client-passcode');
+            if (reqChk) reqChk.checked = true;
+            persistClientAccessCache();
+            renderClientAdminList();
+
+            if (cloudConnected && clientAccessState.fbClientsRef) {
+                try {
+                    await clientAccessState.fbClientsRef.child('requirePasscode').set(true);
+                    await clientAccessState.fbClientsRef.child(`list/${code}`).set(record);
+                    showSingleToast(`Cliente "${record.name}" creado y sincronizado`, 'success');
+                } catch (err) {
+                    showSingleToast('Guardado local; revisa permisos de Firebase', 'warn');
+                }
+            } else {
+                showSingleToast(`Cliente "${record.name}" creado (conecta Firebase para corte remoto)`, 'info');
+            }
+
+            if (nameEl) nameEl.value = '';
+            if (codeEl) codeEl.value = '';
+        }
+
+        async function deleteClientPasscode(code) {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return;
+            delete clientAccessState.clients[cleanCode];
+            persistClientAccessCache();
+            renderClientAdminList();
+            evaluateClientSessionGuard();
+
+            if (cloudConnected && clientAccessState.fbClientsRef) {
+                try {
+                    await clientAccessState.fbClientsRef.child(`list/${cleanCode}`).remove();
+                    showSingleToast(`Cliente ${cleanCode} eliminado (acceso revocado)`, 'success');
+                } catch (err) {
+                    showSingleToast('Error al eliminar en Firebase', 'warn');
+                }
+            } else {
+                showSingleToast(`Cliente ${cleanCode} eliminado`, 'info');
+            }
+        }
+
+        async function toggleRequireClientPasscode(required) {
+            clientAccessState.requirePasscode = !!required;
+            persistClientAccessCache();
+            if (cloudConnected && clientAccessState.fbClientsRef) {
+                try {
+                    await clientAccessState.fbClientsRef.child('requirePasscode').set(!!required);
+                } catch (err) {}
+            }
+            evaluateClientSessionGuard();
+        }
+
+        function renderClientAdminList() {
+            const listEl = document.getElementById('client-admin-list');
+            const countEl = document.getElementById('client-admin-count');
+            const entries = Object.values(clientAccessState.clients || {});
+            if (countEl) countEl.textContent = String(entries.length);
+            if (!listEl) return;
+
+            if (entries.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-zinc-500 text-center py-4 bg-[#07090e] rounded-2xl border border-white/5">No hay clientes registrados. Crea uno arriba.</div>`;
+                return;
+            }
+
+            const now = Date.now();
+            listEl.innerHTML = entries.map(c => {
+                const isExpired = !!(c.expiresAt && now > Number(c.expiresAt));
+                const statusBadge = isExpired
+                    ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">Vencida</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">Activa</span>`;
+                const expText = c.expiresAt ? `Vence: ${new Date(Number(c.expiresAt)).toLocaleString()}` : 'Sin vencimiento';
+                const safeCode = String(c.code || '').replace(/'/g, "\\'");
+
+                return `
+                    <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-bold text-white truncate">${c.name || c.code}</span>
+                                <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px] font-bold">${c.code}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="text-[10px] text-zinc-400 mt-0.5 truncate">${expText}${c.singleDevice ? ' • 1 dispositivo' : ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="copyRemoteWebLink('${safeCode}')" class="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/35 text-cyan-200 font-bold text-[11px] transition" title="Copiar link de Control Remoto Web con esta clave">
+                                🔗 Link
+                            </button>
+                            <button type="button" onclick="shareRemoteWebLinkWhatsApp('${safeCode}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-300 font-bold text-[11px] transition" title="Enviar link por WhatsApp">
+                                <i class="fa-brands fa-whatsapp"></i>
+                            </button>
+                            <button type="button" onclick="deleteClientPasscode('${safeCode}')" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold text-[11px] transition">
+                                Eliminar
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // PARTE 2: LINK DIRECTO DE CONTROL REMOTO WEB (IPHONE / ANDROID SIN APK)
+        // =====================================================================
+        let pendingUrlClientCode = '';
+
+        function copyTextCompat(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '-9999px';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, text.length);
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function buildRemoteWebLink(clientCode = '') {
+            if (!cloudConfig || !cloudConfig.fbConfig || !cloudConfig.fbConfig.databaseURL) {
+                showSingleToast('Primero conecta tu Nube Firebase para generar el link remoto', 'warn');
+                return '';
+            }
+
+            let baseUrl = '';
+            try {
+                if (window.location && /^https?:$/i.test(window.location.protocol)) {
+                    baseUrl = `${window.location.origin}${window.location.pathname}`;
+                }
+            } catch (e) {}
+
+            if (!baseUrl) {
+                showSingleToast('Abre la app desde tu URL web o APK conectado a GitHub Pages para generar el link', 'warn');
+                return '';
+            }
+
+            const params = new URLSearchParams();
+            params.set('remote', '1');
+            params.set('db', cloudConfig.fbConfig.databaseURL);
+            params.set('room', cloudConfig.room || 'diversiones-keiler');
+            if (cloudConfig.pass) params.set('pass', cloudConfig.pass);
+            const cleanCode = String(clientCode || '').trim().toUpperCase();
+            if (cleanCode) params.set('clave', cleanCode);
+
+            return `${baseUrl}?${params.toString()}`;
+        }
+
+        function copyRemoteWebLink(clientCode = '') {
+            const url = buildRemoteWebLink(clientCode);
+            if (!url) return;
+            const copied = copyTextCompat(url);
+            if (copied) {
+                showSingleToast(
+                    clientCode ? `🔗 Link remoto copiado con clave ${clientCode}` : '📋 Link de Control Remoto Web copiado',
+                    'success'
+                );
+            } else {
+                showSingleToast('No se pudo copiar automáticamente', 'warn');
+            }
+        }
+
+        function shareRemoteWebLinkWhatsApp(clientCode = '') {
+            const url = buildRemoteWebLink(clientCode);
+            if (!url) return;
+            const brand = (appState.brand && appState.brand.name) ? appState.brand.name : 'Diversiones Keiler';
+            const cleanCode = String(clientCode || '').trim().toUpperCase();
+            const msg = cleanCode
+                ? `Control Remoto de ${brand}\nAbre este enlace desde tu iPhone o Android (sin instalar nada):\n${url}\nClave de acceso: ${cleanCode}`
+                : `Control Remoto de ${brand}\nAbre este enlace desde tu iPhone o Android (sin instalar nada):\n${url}`;
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(waUrl, '_blank', 'noopener');
+        }
+
+        function bootstrapRemoteWebLinkFromUrl() {
+            try {
+                const params = new URLSearchParams(window.location.search || '');
+                if (params.get('remote') !== '1') return;
+
+                const dbUrl = (params.get('db') || '').trim();
+                const room = (params.get('room') || 'diversiones-keiler').trim();
+                const pass = (params.get('pass') || '').trim();
+                const clave = (params.get('clave') || '').trim().toUpperCase();
+
+                if (dbUrl) {
+                    const parsed = parseFirebaseInput(dbUrl);
+                    if (parsed) {
+                        cloudConfig = { rawInput: dbUrl, fbConfig: parsed, room, pass };
+                        try { localStorage.setItem('keiler_pro_firebase_v1', JSON.stringify(cloudConfig)); } catch (e) {}
+                    }
+                }
+
+                appState.remoteRole = 'controller';
+                if (clave) pendingUrlClientCode = clave;
+
+                setTimeout(() => {
+                    try {
+                        if (playerReady && player && typeof player.pauseVideo === 'function') {
+                            player.pauseVideo();
+                        }
+                    } catch (e) {}
+                    setRemoteRole('controller');
+                    openRemoteModal();
+                    if (pendingUrlClientCode) {
+                        const input = document.getElementById('client-passcode-input');
+                        if (input) input.value = pendingUrlClientCode;
+                        setTimeout(() => {
+                            if (pendingUrlClientCode && !clientAccessState.activeSession) {
+                                handleClientPasscodeSubmit({ preventDefault: () => {} });
+                                pendingUrlClientCode = '';
+                            }
+                        }, 1400);
+                    }
+                }, 1100);
+            } catch (e) {}
+        }
+
+        setTimeout(() => {
+            try { evaluateClientSessionGuard(); } catch (e) {}
+            try { bootstrapRemoteWebLinkFromUrl(); } catch (e) {}
+        }, 550);
     </script>
 </body>
 </html>
+```
