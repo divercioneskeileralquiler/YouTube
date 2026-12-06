@@ -596,7 +596,7 @@
             </div>
 
             <!-- Botones de Consola -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
+            <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 md:order-3">
                 <button id="btn-keyboard-mode" onclick="toggleAppKeyboardMode()" class="px-2.5 py-2 rounded-full bg-stage-card hover:bg-stage-elevated border border-white/10 text-[11px] font-bold text-zinc-200 flex items-center gap-1.5 transition select-none" title="Alternar entre Teclado Integrado de la App y Teclado Nativo">
                     <i class="fa-solid fa-keyboard brand-text"></i>
                     <span id="label-keyboard-mode" class="text-[10px] sm:text-[11px]">Teclado App</span>
@@ -1352,6 +1352,38 @@
                         </label>
                         <span id="cfg-logo-status" class="text-[11px] text-zinc-400 truncate">Ecualizador SVG activo</span>
                         <button type="button" id="btn-remove-logo" onclick="removeCustomLogo()" class="hidden text-[11px] text-rose-400 hover:underline ml-auto shrink-0">Quitar</button>
+                    </div>
+                </div>
+
+                <!-- Sesión de YouTube & Anti-Cortes (APK v5.6) -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-rose-500/30 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-brands fa-youtube text-rose-500"></i>
+                                <span>Cuenta de YouTube &amp; Anti-Cortes (APK v5.6)</span>
+                            </div>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Inicia sesión con un Gmail de tu negocio para pasar la verificación de YouTube y evitar pausas en 0:59.
+                            </p>
+                        </div>
+                        <button type="button" onclick="openNativeYouTubeLogin()" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] shrink-0 transition">
+                            🔑 Iniciar Sesión
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                        <div class="min-w-0">
+                            <label for="cfg-skip-ads" class="block text-xs font-bold text-white cursor-pointer">
+                                Saltar anuncios automáticamente
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Apágalo si usas YouTube Premium o si YouTube detecta el salto en tu TV Box.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-skip-ads" type="checkbox" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
                     </div>
                 </div>
 
@@ -2231,7 +2263,8 @@
             promoContact: '',
             promoMediaUrl: '',
             promoMediaData: null,
-            promoMediaType: 'image'
+            promoMediaType: 'image',
+            skipAdsEnabled: true
         };
 
         const MUSIC_CATALOG = {
@@ -2407,6 +2440,9 @@
                 if (typeof window.AndroidBridge.setVideoQualityMode === 'function') {
                     window.AndroidBridge.setVideoQualityMode(appState.brand.videoQuality || 'auto_max');
                 }
+                if (typeof window.AndroidBridge.setSkipAdsEnabled === 'function') {
+                    window.AndroidBridge.setSkipAdsEnabled(appState.brand.skipAdsEnabled !== false);
+                }
             } catch (e) {}
         }
 
@@ -2550,9 +2586,10 @@
         };
 
         window.__onNativeVisualizerStyleChanged = function(styleIdx) {
-            appState.visualizerStyle = Number(styleIdx) || 0;
+            appState.visualizerStyle = ((Number(styleIdx) || 0) % VISUALIZER_STYLES.length + VISUALIZER_STYLES.length) % VISUALIZER_STYLES.length;
             const label = document.getElementById('visualizer-style-label');
-            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle % VISUALIZER_STYLES.length];
+            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+            scheduleRemoteStatePublish();
         };
 
         window.__onNativeSplitStateChanged = function(active) {
@@ -2594,10 +2631,10 @@
                 updateAutoDjUI();
                 syncAutoDjBridgeConfig();
                 initVirtualKeyboardEngine();
+                setupLogoPromoScheduler();
                 selectCategory('tendencias');
                 renderQueue();
                 updateNowPlayingUI();
-                setupLogoPromoScheduler();
             } catch (e) {}
 
             const initialTrack = currentTrack();
@@ -2894,15 +2931,21 @@
             }
         }
 
+        function setVisualizerStyleIndex(idx, notifyUser = true) {
+            const cleanIdx = ((Number(idx) || 0) % VISUALIZER_STYLES.length + VISUALIZER_STYLES.length) % VISUALIZER_STYLES.length;
+            appState.visualizerStyle = cleanIdx;
+            const label = document.getElementById('visualizer-style-label');
+            if (label) label.textContent = VISUALIZER_STYLES[cleanIdx];
+            if (IS_NATIVE_APK && typeof window.AndroidBridge.setVisualizerStyle === 'function') {
+                window.AndroidBridge.setVisualizerStyle(cleanIdx);
+            }
+            if (notifyUser) showSingleToast(`Animación: ${VISUALIZER_STYLES[cleanIdx]}`, 'info');
+            scheduleRemoteStatePublish();
+        }
+
         function cycleVisualizerStyle(e) {
             if (e) e.stopPropagation();
-            appState.visualizerStyle = (appState.visualizerStyle + 1) % VISUALIZER_STYLES.length;
-            const label = document.getElementById('visualizer-style-label');
-            if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
-            if (IS_NATIVE_APK && typeof window.AndroidBridge.setVisualizerStyle === 'function') {
-                window.AndroidBridge.setVisualizerStyle(appState.visualizerStyle);
-            }
-            showSingleToast(`Animación: ${VISUALIZER_STYLES[appState.visualizerStyle]}`, 'info');
+            setVisualizerStyleIndex(appState.visualizerStyle + 1, true);
         }
 
         function updateVisualizerButtonUI() {
@@ -2955,7 +2998,7 @@
                         z: Math.random() * 1.5 + 0.2,
                         vx: (Math.random() - 0.5) * 0.004,
                         vy: (Math.random() - 0.5) * 0.004,
-                        hue: i % 3
+                        hue: i % 5
                     });
                 }
             }
@@ -2994,9 +3037,8 @@
                         const n = Math.sin(t * 4.5 + i * 0.45) * 0.5 + 0.5;
                         const n2 = Math.cos(t * 2.8 - i * 0.25) * 0.5 + 0.5;
                         const amp = (0.14 + 0.72 * n * n2 * beat) * h * 0.52;
-                        const x = i * barW + 2;
                         ctx.fillStyle = colors[i % 5];
-                        ctx.fillRect(x, h - amp, Math.max(2, barW - 4), amp);
+                        ctx.fillRect(i * barW + 2, h - amp, Math.max(2, barW - 4), amp);
                     }
                 } else if (style === 1) {
                     for (let l = 0; l < 3; l++) {
@@ -3022,127 +3064,88 @@
                         ctx.stroke();
                     }
                     ctx.globalAlpha = 1;
-                    visualizerParticles.forEach(p => {
-                        p.x = (p.x + p.vx + 1) % 1;
-                        p.y = (p.y + p.vy + 1) % 1;
-                        ctx.fillStyle = colors[p.hue % 5];
-                        ctx.beginPath();
-                        ctx.arc(p.x * w, p.y * h, 2.2 * p.z * beat, 0, Math.PI * 2);
-                        ctx.fill();
-                    });
                 } else if (style === 3) {
                     const cx = w / 2, cy = h / 2;
                     visualizerParticles.forEach(p => {
                         p.z -= 0.014 * (0.7 + beat * 0.8);
-                        if (p.z <= 0.08) {
-                            p.x = Math.random() - 0.5;
-                            p.y = Math.random() - 0.5;
-                            p.z = 1.6;
-                        }
-                        const sx = cx + (p.x / p.z) * w * 0.5;
-                        const sy = cy + (p.y / p.z) * h * 0.5;
-                        const rad = Math.max(1, (1.7 - p.z) * 2.8);
+                        if (p.z <= 0.08) { p.x = Math.random() - 0.5; p.y = Math.random() - 0.5; p.z = 1.6; }
                         ctx.fillStyle = colors[p.hue % 5];
                         ctx.beginPath();
-                        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+                        ctx.arc(cx + (p.x / p.z) * w * 0.5, cy + (p.y / p.z) * h * 0.5, Math.max(1, (1.7 - p.z) * 2.8), 0, Math.PI * 2);
                         ctx.fill();
                     });
                 } else if (style === 4) {
-                    const cx = w / 2, cy = h / 2;
-                    const baseR = Math.min(w, h) * (0.20 + 0.035 * beat);
-                    const bars = 36;
-                    ctx.lineWidth = Math.max(3, Math.min(w, h) * 0.011);
+                    const cx = w / 2, cy = h / 2, baseR = Math.min(w, h) * (0.19 + 0.03 * beat), bars = 36;
+                    ctx.lineWidth = 3;
                     for (let i = 0; i < bars; i++) {
-                        const ang = (i * Math.PI * 2 / bars) + t * 0.55;
-                        const w1 = Math.sin(t * 5.2 + i * 0.65) * 0.5 + 0.5;
-                        const w2 = Math.cos(t * 3.1 - i * 0.4) * 0.5 + 0.5;
-                        const len = Math.min(w, h) * (0.04 + 0.21 * w1 * w2 * beat);
+                        const ang = (i * Math.PI * 2 / bars) + t * 0.5;
+                        const len = Math.min(w, h) * (0.04 + 0.2 * (Math.sin(t * 5 + i * 0.6) * 0.5 + 0.5) * beat);
                         ctx.strokeStyle = colors[i % 5];
                         ctx.beginPath();
                         ctx.moveTo(cx + Math.cos(ang) * baseR, cy + Math.sin(ang) * baseR);
                         ctx.lineTo(cx + Math.cos(ang) * (baseR + len), cy + Math.sin(ang) * (baseR + len));
                         ctx.stroke();
                     }
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 2.5;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
-                    ctx.stroke();
                 } else if (style === 5) {
                     for (let i = 0; i < 6; i++) {
-                        const leftSide = i % 2 === 0;
-                        const ox = leftSide ? 0 : w;
-                        const sweep = Math.sin(t * (1.4 + i * 0.32) + i * 1.1) * 0.5 + 0.5;
-                        const tx = leftSide ? w * (0.35 + 0.60 * sweep) : w * (0.05 + 0.60 * sweep);
+                        const ox = i % 2 === 0 ? 0 : w;
+                        const tx = w * (0.1 + 0.8 * (Math.sin(t * (1.3 + i * 0.3) + i) * 0.5 + 0.5));
                         ctx.strokeStyle = colors[i % 5];
-                        ctx.globalAlpha = 0.25;
-                        ctx.lineWidth = 16 + 8 * beat;
-                        ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(tx, h); ctx.stroke();
-                        ctx.globalAlpha = 0.9;
-                        ctx.lineWidth = 4;
-                        ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(tx, h); ctx.stroke();
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.moveTo(ox, 0);
+                        ctx.lineTo(tx, h);
+                        ctx.stroke();
                     }
-                    ctx.globalAlpha = 1;
                 } else if (style === 6) {
-                    const cx = w / 2, horizonY = h * 0.46;
-                    const sunR = Math.min(w, h) * (0.17 + 0.025 * beat);
-                    ctx.fillStyle = '#ec4899';
-                    ctx.beginPath(); ctx.arc(cx, horizonY - sunR * 0.25, sunR, 0, Math.PI * 2); ctx.fill();
+                    const cx = w / 2, hy = h * 0.46;
                     ctx.strokeStyle = primary;
-                    ctx.lineWidth = 2;
+                    ctx.lineWidth = 1.8;
                     for (let i = -6; i <= 6; i++) {
-                        ctx.beginPath(); ctx.moveTo(cx, horizonY); ctx.lineTo(cx + i * w * 0.16, h); ctx.stroke();
+                        ctx.beginPath(); ctx.moveTo(cx, hy); ctx.lineTo(cx + i * w * 0.16, h); ctx.stroke();
                     }
                     ctx.strokeStyle = '#a855f7';
-                    const spd = (t * 0.9) % 1;
+                    const sp = (t * 0.85) % 1;
                     for (let i = 0; i < 8; i++) {
-                        const p = ((i / 8) + spd) % 1;
-                        const y = horizonY + (p * p) * (h - horizonY);
+                        const p = ((i / 8) + sp) % 1;
+                        const y = hy + p * p * (h - hy);
                         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
                     }
                 } else if (style === 7) {
-                    const bars = 26, barW = w / bars, midY = h * 0.5;
+                    const bars = 26, barW = w / bars, mid = h / 2;
                     for (let i = 0; i < bars; i++) {
-                        const n1 = Math.sin(t * 5.0 + i * 0.45) * 0.5 + 0.5;
-                        const n2 = Math.cos(t * 2.9 - i * 0.25) * 0.5 + 0.5;
-                        const amp = (0.08 + 0.36 * n1 * n2 * beat) * h;
+                        const amp = (0.08 + 0.36 * (Math.sin(t * 5 + i * 0.45) * 0.5 + 0.5) * beat) * h;
                         ctx.fillStyle = colors[i % 5];
-                        ctx.globalAlpha = 0.9;
-                        ctx.fillRect(i * barW + 2, midY - amp, Math.max(2, barW - 4), amp - 2);
-                        ctx.globalAlpha = 0.48;
-                        ctx.fillRect(i * barW + 2, midY + 2, Math.max(2, barW - 4), amp - 2);
+                        ctx.fillRect(i * barW + 2, mid - amp, Math.max(2, barW - 4), amp - 1);
+                        ctx.globalAlpha = 0.55;
+                        ctx.fillRect(i * barW + 2, mid + 1, Math.max(2, barW - 4), amp - 1);
+                        ctx.globalAlpha = 1;
                     }
-                    ctx.globalAlpha = 1;
                 } else if (style === 8) {
-                    const cx = w / 2, cy = h / 2, maxR = Math.min(w, h) * 0.44;
-                    ctx.lineWidth = 3;
-                    for (let layer = 0; layer < 5; layer++) {
-                        const sides = 6 + (layer % 2) * 2;
-                        const rad = maxR * (0.22 + layer * 0.18) * (0.85 + 0.22 * beat);
-                        const rot = t * (layer % 2 === 0 ? 0.8 : -0.65) + layer * 0.5;
-                        ctx.strokeStyle = colors[layer % 5];
+                    const cx = w / 2, cy = h / 2, maxR = Math.min(w, h) * 0.42;
+                    ctx.lineWidth = 2.5;
+                    for (let l = 0; l < 5; l++) {
+                        const sides = 6 + (l % 2) * 2;
+                        const rad = maxR * (0.22 + l * 0.18) * (0.85 + 0.2 * beat);
+                        const rot = t * (l % 2 === 0 ? 0.7 : -0.6) + l * 0.5;
+                        ctx.strokeStyle = colors[l % 5];
                         ctx.beginPath();
                         for (let s = 0; s <= sides; s++) {
-                            const ang = rot + (s * Math.PI * 2 / sides);
-                            const vx = cx + Math.cos(ang) * rad;
-                            const vy = cy + Math.sin(ang) * rad;
-                            if (s === 0) ctx.moveTo(vx, vy);
-                            else ctx.lineTo(vx, vy);
+                            const a = rot + s * Math.PI * 2 / sides;
+                            const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+                            if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                         }
                         ctx.stroke();
                     }
                 } else {
-                    for (let band = 0; band < 4; band++) {
+                    for (let b = 0; b < 4; b++) {
+                        ctx.strokeStyle = colors[b % 5];
+                        ctx.globalAlpha = 0.38;
+                        ctx.lineWidth = 14 + 8 * beat;
                         ctx.beginPath();
-                        ctx.strokeStyle = colors[band % 5];
-                        ctx.lineWidth = 18 + 10 * beat;
-                        ctx.globalAlpha = 0.35;
-                        for (let x = 0; x <= w; x += 18) {
-                            const y = h * (0.25 + band * 0.17)
-                                + Math.sin(x * 0.011 + t * (1.5 + band * 0.4) + band) * (h * 0.14)
-                                + Math.cos(x * 0.006 - t * 1.1) * (h * 0.07 * beat);
-                            if (x === 0) ctx.moveTo(x, y);
-                            else ctx.lineTo(x, y);
+                        for (let x = 0; x <= w; x += 20) {
+                            const y = h * (0.25 + b * 0.17) + Math.sin(x * 0.011 + t * (1.4 + b * 0.4) + b) * h * 0.14;
+                            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                         }
                         ctx.stroke();
                     }
@@ -3176,10 +3179,7 @@
             if (!iso || typeof iso !== 'string') return null;
             const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
             if (!m) return null;
-            const h = Number(m[1] || 0);
-            const min = Number(m[2] || 0);
-            const sec = Number(m[3] || 0);
-            return (h * 3600) + (min * 60) + sec;
+            return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
         }
 
         async function fetchYouTubeTracks(rawQuery, limit = 12, options = {}) {
@@ -3205,7 +3205,6 @@
                             category: 'YouTube'
                         }));
 
-                        // Enriquecer con reproducciones, valoraciones (likes) y duración real cuando se solicita para Auto-DJ
                         if (opts.includeStats && results.length > 0) {
                             try {
                                 const ids = results.map(r => r.id).filter(Boolean).join(',');
@@ -3283,184 +3282,163 @@
             return results.slice(0, limit);
         }
 
-        const TRENDS_GENRE_CONFIG = [
-            {
-                key: 'reggaeton',
-                label: '🔥 Reggaetón',
-                queries: [
-                    (y) => `reggaeton mas escuchado ${y} video oficial`,
-                    (y) => `reggaeton tendencia mundial ${y} official video`,
-                    () => `reggaeton hits mas vistos youtube video oficial`,
-                    (y) => `top reggaeton viral fiesta ${y - 1} ${y} oficial`
-                ]
-            },
-            {
-                key: 'panama',
-                label: '🇵🇦 Plena & Panamá',
-                queries: [
-                    (y) => `plena panama mas escuchada ${y} video oficial`,
-                    (y) => `musica urbana panama estreno ${y} video oficial`,
-                    () => `plena panamena exitos mas vistos video oficial`,
-                    (y) => `boza sech panama hits ${y - 1} ${y} video oficial`
-                ]
-            },
-            {
-                key: 'merengue',
-                label: '💃 Merengue',
-                queries: [
-                    () => `merengue mas escuchado exitos video oficial`,
-                    (y) => `merengue bailable fiesta ${y} video oficial`,
-                    () => `merengue clasicos mas vistos youtube oficial`,
-                    () => `elvis crespo juan luis guerra olga tanon video oficial`
-                ]
-            },
-            {
-                key: 'salsa',
-                label: '🎺 Salsa',
-                queries: [
-                    () => `salsa mas escuchada exitos video oficial`,
-                    (y) => `salsa bailable tendencia ${y} video oficial`,
-                    () => `salsa clasica mas vista youtube oficial`,
-                    () => `marc anthony grupo niche gilberto santa rosa video oficial`
-                ]
-            },
-            {
-                key: 'bachata',
-                label: '🌹 Bachata',
-                queries: [
-                    () => `bachata mas escuchada exitos video oficial`,
-                    (y) => `bachata tendencia ${y} video oficial`,
-                    () => `bachata mas vista youtube romeo santos aventura oficial`,
-                    () => `prince royce manuel turizo bachata video oficial`
-                ]
-            },
-            {
-                key: 'tipico',
-                label: '🪗 Típico Panameño',
-                queries: [
-                    (y) => `tipico panameno mas pegado ${y} video oficial`,
-                    () => `musica tipica panama exitos mas vistos oficial`,
-                    () => `samy y sandra ulpiano vergara exitos video oficial`,
-                    () => `jonathan chavez alejandro torres nenito vargas oficial`
-                ]
-            },
-            {
-                key: 'electronica',
-                label: '⚡ Electrónica & Fiesta',
-                queries: [
-                    (y) => `electronic dance hits ${y} official video`,
-                    () => `edm party most viewed official music video`,
-                    (y) => `guaracha electronica fiesta ${y} video oficial`,
-                    () => `david guetta calvin harris avicii official video`
-                ]
-            },
-            {
-                key: 'pop_global',
-                label: '🌎 Pop & Global',
-                queries: [
-                    (y) => `top pop hits ${y} official music video`,
-                    () => `most viewed pop songs youtube official video`,
-                    (y) => `musica pop viral mundial ${y} video oficial`,
-                    () => `bruno mars the weeknd shakira dua lipa official video`
-                ]
-            }
-        ];
-
         let trendsRefreshCycle = 0;
-        let trendsRefreshBusy = false;
-        let trendsLastShownIds = new Set();
+        const trendsSeenIds = new Set();
 
-        function isCleanTrendTrack(item) {
-            if (!item || !item.id || item.id.length !== 11) return false;
-            const lower = String(item.title || '').toLowerCase();
-            if (!lower) return false;
-            if (/(1\s*hora|2\s*horas|3\s*horas|megamix|full\s*album|album\s*completo|concierto\s*completo|full\s*concert|non\s*-?\s*stop|playlist|enganchad[oa]s|compilaci[oó]n|mix\s*de\s*)/i.test(lower)) {
-                return false;
-            }
-            if (item.duration) {
-                const secs = parseDurationToSeconds(item.duration);
-                if (secs !== null && (secs < 70 || secs > 600)) return false;
-            }
-            return true;
-        }
-
-        async function refreshLiveTrends() {
-            if (trendsRefreshBusy) return;
-            trendsRefreshBusy = true;
-
-            const btnIcon = document.getElementById('trends-refresh-icon');
-            if (btnIcon) btnIcon.classList.add('fa-spin');
-
-            const roundNum = trendsRefreshCycle + 1;
-            showSingleToast(`Buscando lo más escuchado por género (Ronda #${roundNum})...`, 'info');
-
-            const year = new Date().getFullYear();
-            const cycleIdx = trendsRefreshCycle;
-            trendsRefreshCycle++;
-
-            const globalSeen = new Set();
-            const groups = [];
-
-            try {
-                // Consultar en 2 bloques paralelos de 4 géneros para rapidez sin saturar
-                for (let i = 0; i < TRENDS_GENRE_CONFIG.length; i += 4) {
-                    const batch = TRENDS_GENRE_CONFIG.slice(i, i + 4);
-                    const batchRes = await Promise.all(batch.map(async (g) => {
-                        const qFn = g.queries[cycleIdx % g.queries.length];
-                        const qStr = qFn(year);
-                        const orderMode = (cycleIdx % 2 === 1) ? 'viewCount' : 'relevance';
-                        const raw = await fetchYouTubeTracks(qStr, 10, { order: orderMode, musicOnly: true }).catch(() => []);
-                        return { genre: g, raw: Array.isArray(raw) ? raw : [] };
-                    }));
-
-                    for (const { genre, raw } of batchRes) {
-                        const cleanList = raw.filter(item => isCleanTrendTrack(item) && !globalSeen.has(item.id));
-                        // Priorizar canciones que no salieron en la ronda anterior
-                        const freshOnes = cleanList.filter(item => !trendsLastShownIds.has(item.id));
-                        const repeatedOnes = cleanList.filter(item => trendsLastShownIds.has(item.id));
-                        const ordered = [...freshOnes, ...repeatedOnes];
-
-                        const picked = [];
-                        for (const item of ordered) {
-                            if (picked.length >= 6) break;
-                            if (globalSeen.has(item.id)) continue;
-                            globalSeen.add(item.id);
-                            picked.push({ ...item, category: `🔥 ${genre.label}` });
-                        }
-
-                        if (picked.length > 0) {
-                            groups.push({
-                                key: genre.key,
-                                label: genre.label,
-                                tracks: picked
-                            });
-                        }
-                    }
+        function getTrendsGenreDefs() {
+            const y = new Date().getFullYear();
+            const prev = y - 1;
+            return [
+                {
+                    key: 'reggaeton',
+                    label: '🔥 Reggaetón & Urbano',
+                    queries: [
+                        `reggaeton mas escuchado ${y} video oficial`,
+                        `reggaeton viral tendencia ${y} official video`,
+                        `reggaeton exitos globales ${prev} ${y} video oficial`,
+                        `musica urbana latina hits mas vistos official video`
+                    ]
+                },
+                {
+                    key: 'panama',
+                    label: '🇵🇦 Plena & Panamá',
+                    queries: [
+                        `plena panama mas pegada ${y} video oficial`,
+                        `musica nueva panama ${y} video oficial`,
+                        `reggae en espanol panama exitos video oficial`,
+                        `artistas panamenos hits ${prev} ${y} video oficial`
+                    ]
+                },
+                {
+                    key: 'merengue',
+                    label: '💃 Merengue',
+                    queries: [
+                        `merengue mas escuchado ${y} video oficial`,
+                        `merengue bailable exitos famosos official video`,
+                        `merengue fiesta tendencia ${prev} ${y} video oficial`,
+                        `merengue clasicos mas vistos video oficial`
+                    ]
+                },
+                {
+                    key: 'salsa',
+                    label: '🎺 Salsa',
+                    queries: [
+                        `salsa mas escuchada ${y} video oficial`,
+                        `salsa romantica y bailable exitos official video`,
+                        `salsa tendencia ${prev} ${y} video oficial`,
+                        `salsa clasica mas vista mundial official video`
+                    ]
+                },
+                {
+                    key: 'bachata',
+                    label: '🌹 Bachata',
+                    queries: [
+                        `bachata mas escuchada ${y} video oficial`,
+                        `bachata exitos mas vistos official video`,
+                        `bachata nueva tendencia ${prev} ${y} video oficial`,
+                        `bachata bailable hits famosos video oficial`
+                    ]
+                },
+                {
+                    key: 'tipico',
+                    label: '🪗 Típico Panameño',
+                    queries: [
+                        `musica tipica panamena mas pegada ${y} video oficial`,
+                        `tipico panameno exitos mas vistos video oficial`,
+                        `tipico panama estrenos ${prev} ${y} video oficial`,
+                        `tipico panameno bailable clasicos video oficial`
+                    ]
+                },
+                {
+                    key: 'electronica',
+                    label: '⚡ Electrónica & Fiesta',
+                    queries: [
+                        `electronic dance hits ${y} official video`,
+                        `guaracha electronica mas pegada ${y} video oficial`,
+                        `edm club hits most viewed official video`,
+                        `dance pop party hits ${prev} ${y} official video`
+                    ]
+                },
+                {
+                    key: 'pop_global',
+                    label: '🌎 Pop & Global',
+                    queries: [
+                        `pop music hits ${y} official video`,
+                        `top global songs ${y} official music video`,
+                        `most viewed pop songs worldwide official video`,
+                        `trending music hits ${prev} ${y} official video`
+                    ]
                 }
-            } finally {
-                trendsRefreshBusy = false;
-                if (btnIcon) btnIcon.classList.remove('fa-spin');
-            }
-
-            if (groups.length > 0) {
-                appState.liveTrendsByGenre = groups;
-                appState.liveTrends = groups.flatMap(g => g.tracks);
-                trendsLastShownIds = new Set(appState.liveTrends.map(t => t.id));
-                renderCategoryContent('tendencias');
-                showSingleToast(`Tendencias actualizadas: ${appState.liveTrends.length} éxitos en ${groups.length} géneros (Ronda #${roundNum})`, 'success');
-            } else {
-                showSingleToast('Mostrando tendencias verificadas (revisa tu conexión a internet)', 'info');
-            }
+            ];
         }
 
         function playTrendsGenreGroup(groupIdx) {
-            const grp = appState.liveTrendsByGenre && appState.liveTrendsByGenre[groupIdx];
+            const grp = Array.isArray(appState.liveTrendsByGenre) ? appState.liveTrendsByGenre[groupIdx] : null;
             if (!grp || !Array.isArray(grp.tracks) || grp.tracks.length === 0) return;
             appState.queue = [...grp.tracks];
             saveQueue();
             playIndex(0);
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            showSingleToast(`${grp.label} cargado a la cola (${grp.tracks.length} canciones)`, 'success');
+            showSingleToast(`${grp.label} cargado (${grp.tracks.length} canciones)`, 'success');
+        }
+
+        async function refreshLiveTrends() {
+            const btnIcon = document.getElementById('trends-refresh-icon');
+            if (btnIcon) btnIcon.classList.add('fa-spin');
+            const roundIdx = trendsRefreshCycle;
+            trendsRefreshCycle++;
+            if (trendsSeenIds.size > 120) trendsSeenIds.clear();
+
+            showSingleToast(`Buscando tendencias por género (Ronda #${trendsRefreshCycle})...`, 'info');
+
+            const defs = getTrendsGenreDefs();
+            const groups = [];
+            const allFlat = [];
+            const roundUsedIds = new Set();
+
+            for (let i = 0; i < defs.length; i += 2) {
+                const slice = defs.slice(i, i + 2);
+                const batchRes = await Promise.all(slice.map(async (gDef) => {
+                    const q = gDef.queries[roundIdx % gDef.queries.length];
+                    const items = await fetchYouTubeTracks(q, 10, { order: roundIdx % 2 === 1 ? 'viewCount' : 'relevance', musicOnly: true });
+                    const clean = [];
+                    const fallbackSeen = [];
+                    for (const item of items) {
+                        if (!item || !item.id || roundUsedIds.has(item.id)) continue;
+                        const low = String(item.title || '').toLowerCase();
+                        if (/\b[1-9]\s*horas?\b|megamix|full album|concierto completo|mix completo|non\s*stop/.test(low)) continue;
+                        const enriched = { ...item, category: gDef.label };
+                        if (!trendsSeenIds.has(item.id)) {
+                            clean.push(enriched);
+                        } else {
+                            fallbackSeen.push(enriched);
+                        }
+                    }
+                    const picked = [...clean, ...fallbackSeen].slice(0, 6);
+                    picked.forEach(t => {
+                        roundUsedIds.add(t.id);
+                        trendsSeenIds.add(t.id);
+                    });
+                    return { key: gDef.key, label: gDef.label, tracks: picked };
+                }));
+                batchRes.forEach(g => {
+                    if (g.tracks.length > 0) {
+                        groups.push(g);
+                        allFlat.push(...g.tracks);
+                    }
+                });
+            }
+
+            if (btnIcon) btnIcon.classList.remove('fa-spin');
+
+            if (groups.length > 0) {
+                appState.liveTrendsByGenre = groups;
+                appState.liveTrends = allFlat;
+                renderCategoryContent('tendencias');
+                showSingleToast(`Tendencias actualizadas: ${allFlat.length} canciones en ${groups.length} géneros`, 'success');
+            } else {
+                showSingleToast('Mostrando tendencias verificadas (revisa tu internet o API)', 'info');
+            }
         }
 
         function toggleAutoAddSimilar() {
@@ -3545,11 +3523,10 @@
                 ];
             }
 
-            const queries = [
+            return [
                 `${base} mejores canciones video oficial`,
                 `${catHint ? catHint + ' ' : ''}${base} canciones parecidas exitos`
             ];
-            return queries;
         }
 
         function buildSimilarQueryFromTrack(track) {
@@ -3876,9 +3853,6 @@
                 syncKeyboardModeUI();
                 updateApiStatusIndicator();
                 setupLogoPromoScheduler();
-                if (!notify) {
-                    showSingleToast('☁️ Marca, logo animado y texto sincronizados', 'info');
-                }
             }
 
             if (changedLists && appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
@@ -3900,14 +3874,11 @@
             if (!fbRef) return;
             try {
                 const brandCopy = { ...appState.brand };
-                let skippedLargeMedia = false;
                 if (brandCopy.customLogo && brandCopy.customLogo.length > 3600000) {
                     brandCopy.customLogo = null;
-                    skippedLargeMedia = true;
                 }
                 if (brandCopy.promoMediaData && brandCopy.promoMediaData.length > 3600000) {
                     brandCopy.promoMediaData = null;
-                    skippedLargeMedia = true;
                 }
                 await fbRef.set({
                     savedPlaylists: appState.savedPlaylists,
@@ -3916,13 +3887,9 @@
                     updatedAt: Date.now(),
                     updatedBy: DEVICE_ID
                 });
-                if (skippedLargeMedia) {
-                    showSingleToast('El archivo del logo excede 2.5 MB para la nube. Usa un GIF más liviano o pega un enlace MP4.', 'warn');
-                } else if (notify) {
-                    showSingleToast('☁️ Marca, logo, listas e historial sincronizados', 'success');
-                }
+                if (notify) showSingleToast('Listas, marca y logo animado subidos a Firebase', 'success');
             } catch (err) {
-                if (notify) showSingleToast('No se pudo subir a Firebase (revisa reglas de escritura)', 'warn');
+                if (notify) showSingleToast('No se pudo subir a Firebase (revisa reglas o tamaño del archivo)', 'warn');
             }
         }
 
@@ -4140,9 +4107,7 @@
                             try { window.AndroidBridge.seekTo(targetSec); } catch (e) {}
                         }
                     } else if (playerReady && player && typeof player.seekTo === 'function') {
-                        try {
-                            player.seekTo(targetSec, true);
-                        } catch (e) {}
+                        try { player.seekTo(targetSec, true); } catch (e) {}
                     }
                     break;
                 }
@@ -4190,18 +4155,11 @@
                 }
                 case 'toggleVisualizer': toggleAudioOnlyMode(); break;
                 case 'cycleVisualizerStyle': cycleVisualizerStyle(); break;
-                case 'setVisualizerStyle': {
-                    const idx = Number(cmd.styleIndex);
-                    if (Number.isFinite(idx)) {
-                        appState.visualizerStyle = ((Math.floor(idx) % VISUALIZER_STYLES.length) + VISUALIZER_STYLES.length) % VISUALIZER_STYLES.length;
-                        const label = document.getElementById('visualizer-style-label');
-                        if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
-                        if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.setVisualizerStyle === 'function') {
-                            try { window.AndroidBridge.setVisualizerStyle(appState.visualizerStyle); } catch (e) {}
-                        }
+                case 'setVisualizerStyle':
+                    if (typeof cmd.styleIndex === 'number') {
+                        setVisualizerStyleIndex(cmd.styleIndex, false);
                     }
                     break;
-                }
                 case 'showLogoPromo':
                     showLogoPromoOverlay();
                     break;
@@ -6332,6 +6290,8 @@
             document.getElementById('cfg-use-app-keyboard').checked = tempBrand.useAppKeyboard !== false;
             document.getElementById('cfg-vk-compact').checked = !!tempBrand.vkCompact;
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
+            const skipAdsEl = document.getElementById('cfg-skip-ads');
+            if (skipAdsEl) skipAdsEl.checked = tempBrand.skipAdsEnabled !== false;
             document.getElementById('cfg-auto-visualizer').checked = tempBrand.autoVisualizer !== false;
             document.getElementById('cfg-visualizer-idle').value = String(tempBrand.visualizerIdleSeconds || 8);
             document.getElementById('cfg-promo-enabled').checked = !!tempBrand.promoEnabled;
@@ -6393,6 +6353,8 @@
             tempBrand.useAppKeyboard = !!document.getElementById('cfg-use-app-keyboard').checked;
             tempBrand.vkCompact = !!document.getElementById('cfg-vk-compact').checked;
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
+            const skipAdsEl = document.getElementById('cfg-skip-ads');
+            tempBrand.skipAdsEnabled = skipAdsEl ? !!skipAdsEl.checked : true;
             tempBrand.autoVisualizer = !!document.getElementById('cfg-auto-visualizer').checked;
             tempBrand.visualizerIdleSeconds = Number(document.getElementById('cfg-visualizer-idle').value) || 8;
             tempBrand.promoEnabled = !!document.getElementById('cfg-promo-enabled').checked;
@@ -6418,6 +6380,15 @@
                 showSingleToast('☁️ Marca, logo animado y texto sincronizados con la TV', 'success');
             } else {
                 showSingleToast('Marca y ajustes guardados localmente', 'success');
+            }
+        }
+
+        function openNativeYouTubeLogin() {
+            if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.openYouTubeLogin === 'function') {
+                closeBrandModal();
+                window.AndroidBridge.openYouTubeLogin();
+            } else {
+                showSingleToast('Esta función requiere instalar el APK v5.6 en tu Android o TV Box', 'info');
             }
         }
 
