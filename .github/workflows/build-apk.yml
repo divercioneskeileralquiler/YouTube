@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 25
-                  versionName "5.5"
+                  versionCode 26
+                  versionName "5.6"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -597,7 +597,7 @@ jobs:
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v5.5 (Anti-Error 0:59 TV Box + 10 Animaciones DJ)
+      - name: Generar motor nativo de YouTube v5.6 (Login YouTube + Anti-BotGuard + 10 Animaciones DJ)
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -662,8 +662,6 @@ jobs:
           import java.util.Map;
           import java.util.concurrent.ExecutorService;
           import java.util.concurrent.Executors;
-          import java.util.regex.Matcher;
-          import java.util.regex.Pattern;
 
           public class MainActivity extends Activity {
               private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
@@ -689,6 +687,9 @@ jobs:
               private final boolean[] deckHasYouTube = new boolean[]{false, false};
               private WebChromeClient ytChromeClient;
               private WebView uiWebView;
+
+              private FrameLayout ytLoginOverlay;
+              private WebView ytLoginWebView;
 
               private AudioManager audioManager;
               private AudioFocusRequest audioFocusRequest;
@@ -725,6 +726,7 @@ jobs:
               private boolean playerCollapsed = true;
               private boolean playerFullscreen = false;
               private boolean allowFullscreen = false;
+              private boolean skipAdsEnabled = true;
               private boolean loadedFallbackAsset = false;
               private boolean isCurrentlyPlaying = false;
 
@@ -788,30 +790,22 @@ jobs:
                           .replace("\u2029", " ");
               }
 
-              // User-Agent inteligente: si el WebView del equipo (ej. TV Box) es viejo (< Chrome 125),
-              // usa Chrome 134 limpio para evitar el bloqueo anti-bot de YouTube en el segundo 0:59.
-              private String buildSmartMobileUserAgent() {
-                  final String modernFallback = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.6998.135 Mobile Safari/537.36";
+              // Usa el User-Agent REAL del WebView del dispositivo (sin falsificar la versión de Chrome)
+              // limpiando únicamente '; wv' para pasar tanto Google OAuth como la verificación de BotGuard.
+              private String buildRealDeviceUserAgent() {
                   try {
                       String ua = WebSettings.getDefaultUserAgent(this);
                       if (ua != null && !ua.trim().isEmpty()) {
                           String cleaned = ua.replace("; wv", "").replace("Version/4.0 ", "").trim();
-                          Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(cleaned);
-                          if (m.find()) {
-                              int major = Integer.parseInt(m.group(1));
-                              if (major >= 125) {
-                                  if (!cleaned.contains("Mobile")) {
-                                      cleaned = cleaned.replace("Safari/537.36", "Mobile Safari/537.36");
-                                  }
-                                  return cleaned;
-                              }
+                          if (!cleaned.contains("Mobile")) {
+                              cleaned = cleaned.replace("Safari/537.36", "Mobile Safari/537.36");
                           }
+                          return cleaned;
                       }
                   } catch (Exception ignored) {}
-                  return modernFallback;
+                  return "";
               }
 
-              // Carga YouTube limpiando X-Requested-With para no delatar el paquete del WebView
               private void loadYouTubeUrlClean(WebView wv, String url) {
                   if (wv == null || url == null) return;
                   Map<String, String> headers = new HashMap<>();
@@ -1158,10 +1152,110 @@ jobs:
                   fsLp.setMargins(20, 26, 22, 0);
                   rootLayout.addView(exitFsBtn, fsLp);
 
+                  // Overlay nativo para iniciar sesión en YouTube con cookies compartidas
+                  ytLoginOverlay = new FrameLayout(this);
+                  ytLoginOverlay.setBackgroundColor(Color.parseColor("#07090e"));
+                  ytLoginOverlay.setVisibility(View.GONE);
+                  ytLoginOverlay.setElevation(48f);
+
+                  LinearLayout loginContainer = new LinearLayout(this);
+                  loginContainer.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout loginBar = new LinearLayout(this);
+                  loginBar.setOrientation(LinearLayout.HORIZONTAL);
+                  loginBar.setGravity(Gravity.CENTER_VERTICAL);
+                  loginBar.setBackgroundColor(Color.parseColor("#0f131c"));
+                  loginBar.setPadding(24, 16, 24, 16);
+
+                  TextView loginTitle = new TextView(this);
+                  loginTitle.setText("🔑 Cuenta de YouTube — Inicia sesión y pulsa Listo");
+                  loginTitle.setTextColor(Color.WHITE);
+                  loginTitle.setTextSize(12);
+                  loginTitle.setTypeface(null, Typeface.BOLD);
+                  LinearLayout.LayoutParams ltLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                  loginBar.addView(loginTitle, ltLp);
+
+                  Button closeLoginBtn = new Button(this);
+                  closeLoginBtn.setText("✓ LISTO / VOLVER");
+                  closeLoginBtn.setTextSize(11);
+                  closeLoginBtn.setTypeface(null, Typeface.BOLD);
+                  closeLoginBtn.setTextColor(Color.parseColor("#05070b"));
+                  GradientDrawable clBg = new GradientDrawable();
+                  clBg.setColor(Color.parseColor("#00f0ff"));
+                  clBg.setCornerRadius(28);
+                  closeLoginBtn.setBackground(clBg);
+                  closeLoginBtn.setPadding(28, 10, 28, 10);
+                  closeLoginBtn.setMinimumHeight(0);
+                  closeLoginBtn.setMinHeight(0);
+                  closeLoginBtn.setOnClickListener(v -> closeYouTubeLoginOverlay());
+                  loginBar.addView(closeLoginBtn);
+
+                  loginContainer.addView(loginBar, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                  ytLoginWebView = new WebView(this);
+                  ytLoginWebView.setBackgroundColor(Color.WHITE);
+                  WebSettings loginS = ytLoginWebView.getSettings();
+                  loginS.setJavaScriptEnabled(true);
+                  loginS.setDomStorageEnabled(true);
+                  loginS.setDatabaseEnabled(true);
+                  String realUa = buildRealDeviceUserAgent();
+                  if (!realUa.isEmpty()) {
+                      loginS.setUserAgentString(realUa);
+                  }
+                  CookieManager.getInstance().setAcceptThirdPartyCookies(ytLoginWebView, true);
+                  ytLoginWebView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+                      }
+                  });
+                  ytLoginWebView.setWebChromeClient(new WebChromeClient());
+                  loginContainer.addView(ytLoginWebView, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+                  ytLoginOverlay.addView(loginContainer, new FrameLayout.LayoutParams(-1, -1));
+                  rootLayout.addView(ytLoginOverlay, new FrameLayout.LayoutParams(-1, -1));
+
                   setContentView(rootLayout);
 
                   applyPlayerLayout();
                   uiWebView.loadUrl(LIVE_UI_URL);
+              }
+
+              private void openYouTubeLoginOverlay() {
+                  try {
+                      getWindow().setSoftInputMode(
+                              WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                                      | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+                      );
+                      ytLoginOverlay.setVisibility(View.VISIBLE);
+                      ytLoginOverlay.bringToFront();
+                      ytLoginWebView.requestFocus();
+                      ytLoginWebView.loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fm.youtube.com%2F");
+                  } catch (Exception ignored) {}
+              }
+
+              private void closeYouTubeLoginOverlay() {
+                  try {
+                      CookieManager.getInstance().flush();
+                  } catch (Exception ignored) {}
+                  try {
+                      hideAndroidSoftKeyboard();
+                      if (useAppKeyboard && !tvModeEnabled) {
+                          getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                      }
+                      ytLoginOverlay.setVisibility(View.GONE);
+                      ytLoginWebView.loadUrl("about:blank");
+                      if (currentActiveVideoId != null && !currentActiveVideoId.isEmpty()) {
+                          currentVideoReloaded = false;
+                          lastReloadedVideoId = "";
+                          WebView activeWv = getActiveDeck();
+                          deckHasYouTube[activeDeck] = true;
+                          loadYouTubeUrlClean(activeWv, "https://m.youtube.com/watch?v=" + currentActiveVideoId);
+                      }
+                  } catch (Exception ignored) {}
               }
 
               private WebView createYouTubeDeck(final int deckIndex) {
@@ -1174,7 +1268,10 @@ jobs:
                   ytS.setCacheMode(WebSettings.LOAD_DEFAULT);
                   ytS.setMediaPlaybackRequiresUserGesture(false);
                   ytS.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  ytS.setUserAgentString(buildSmartMobileUserAgent());
+                  String realUa = buildRealDeviceUserAgent();
+                  if (!realUa.isEmpty()) {
+                      ytS.setUserAgentString(realUa);
+                  }
 
                   CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
 
@@ -1646,6 +1743,7 @@ jobs:
                           + "window.__keilerDeckIndex = " + deckIndex + ";"
                           + "window.__keilerIsStandby = " + (isStandby ? "true" : "false") + ";"
                           + "window.__keilerAutoDj = " + (autoDjEnabled ? "true" : "false") + ";"
+                          + "window.__keilerSkipAds = " + (skipAdsEnabled ? "true" : "false") + ";"
                           + "window.__keilerQualityMode = '" + safeMode + "';"
                           + "})();";
                   wv.evaluateJavascript(js, null);
@@ -1857,6 +1955,7 @@ jobs:
                           + "window.__keilerWatchdogStallSent=false;"
                           + "window.__keilerNoVideoStart=0;"
                           + "window.__keilerAutoDj=" + (autoDjEnabled ? "true" : "false") + ";"
+                          + "window.__keilerSkipAds=" + (skipAdsEnabled ? "true" : "false") + ";"
                           + "if(window.__keilerFadeTimer) clearInterval(window.__keilerFadeTimer);"
                           + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
                           + "var mp=document.getElementById('movie_player');"
@@ -2089,6 +2188,7 @@ jobs:
                           + "window.__keilerWatchdogStallSent=false;"
                           + "window.__keilerNoVideoStart=0;"
                           + "window.__keilerAutoDj=" + (autoDjEnabled ? "true" : "false") + ";"
+                          + "window.__keilerSkipAds=" + (skipAdsEnabled ? "true" : "false") + ";"
                           + "var v=document.querySelector('video.html5-main-video')||document.querySelector('video');"
                           + "var mp=document.getElementById('movie_player');"
                           + "if(mp){try{if(typeof mp.unMute==='function')mp.unMute();if(typeof mp.setVolume==='function')mp.setVolume(100);}catch(e){}}"
@@ -2117,22 +2217,16 @@ jobs:
                           + "window.__keilerDeckIndex = " + deckIndex + ";"
                           + "window.__keilerIsStandby = " + (isStandby ? "true" : "false") + ";"
                           + "window.__keilerAutoDj = " + (autoDjEnabled ? "true" : "false") + ";"
+                          + "window.__keilerSkipAds = " + (skipAdsEnabled ? "true" : "false") + ";"
                           + "window.__keilerAllowFs = " + (allowFullscreen ? "true" : "false") + ";"
                           + "window.__keilerQualityMode = '" + safeQualityMode + "';"
                           + "try{"
                           + " if(window.__keilerIsStandby || window.__keilerCrossfading){ document.documentElement.classList.add('keiler-mixing'); }"
                           + " else { document.documentElement.classList.remove('keiler-mixing'); }"
                           + "}catch(e){}"
-                          + "if(!window.__keilerVisPatched){"
-                          + " window.__keilerVisPatched = true;"
+                          + "if(!window.__keilerTouchPatched){"
+                          + " window.__keilerTouchPatched = true;"
                           + " try{"
-                          + "  Object.defineProperty(document, 'hidden', { get: function(){ return false; }, configurable: true });"
-                          + "  Object.defineProperty(document, 'visibilityState', { get: function(){ return 'visible'; }, configurable: true });"
-                          + "  var stopEv = function(e){ e.stopImmediatePropagation(); };"
-                          + "  document.addEventListener('visibilitychange', stopEv, true);"
-                          + "  document.addEventListener('webkitvisibilitychange', stopEv, true);"
-                          + "  window.addEventListener('pagehide', stopEv, true);"
-                          + "  window.addEventListener('blur', stopEv, true);"
                           + "  var markSeekTouch = function(ev){"
                           + "   var t = ev && ev.target;"
                           + "   var cy = 0;"
@@ -2158,17 +2252,6 @@ jobs:
                           + "  document.addEventListener('pointerdown', markSeekTouch, { capture: true, passive: true });"
                           + "  document.addEventListener('pointermove', markSeekTouch, { capture: true, passive: true });"
                           + "  document.addEventListener('pointerup', markSeekTouch, { capture: true, passive: true });"
-                          + " }catch(e){}"
-                          + "}"
-                          + "if(!window.__keilerFsPatched){"
-                          + " window.__keilerFsPatched = true;"
-                          + " try{"
-                          + "  var oReq = Element.prototype.requestFullscreen;"
-                          + "  if(oReq){ Element.prototype.requestFullscreen = function(){ if(!window.__keilerAllowFs) return Promise.resolve(); return oReq.apply(this, arguments); }; }"
-                          + "  var oWReq = Element.prototype.webkitRequestFullscreen;"
-                          + "  if(oWReq){ Element.prototype.webkitRequestFullscreen = function(){ if(!window.__keilerAllowFs) return; return oWReq.apply(this, arguments); }; }"
-                          + "  var oEnter = HTMLVideoElement.prototype.webkitEnterFullscreen;"
-                          + "  if(oEnter){ HTMLVideoElement.prototype.webkitEnterFullscreen = function(){ if(!window.__keilerAllowFs) return; return oEnter.apply(this, arguments); }; }"
                           + " }catch(e){}"
                           + "}"
                           + "try{"
@@ -2367,8 +2450,14 @@ jobs:
                           + " attachPauseGuard(v);"
                           + " var isAd = mp && (mp.classList.contains('ad-showing') || mp.classList.contains('ad-interrupting'));"
                           + " if(isAd){"
-                          + "  window.__keilerWasInAd = true;"
                           + "  window.__keilerWatchdogStallStart = 0;"
+                          + "  if(!window.__keilerSkipAds){"
+                          + "   try{ document.documentElement.classList.remove('keiler-ad-hide'); }catch(e){}"
+                          + "   var sbOff = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');"
+                          + "   if(sbOff){ try{ sbOff.click(); }catch(e){} }"
+                          + "   return;"
+                          + "  }"
+                          + "  window.__keilerWasInAd = true;"
                           + "  try{ document.documentElement.classList.add('keiler-ad-hide'); }catch(e){}"
                           + "  try{ v.muted = true; }catch(e){}"
                           + "  var sb = document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-container button');"
@@ -2741,6 +2830,20 @@ jobs:
               }
 
               private class UiBridge {
+                  @JavascriptInterface
+                  public void openYouTubeLogin() {
+                      mainHandler.post(() -> openYouTubeLoginOverlay());
+                  }
+
+                  @JavascriptInterface
+                  public void setSkipAdsEnabled(boolean enabled) {
+                      mainHandler.post(() -> {
+                          skipAdsEnabled = enabled;
+                          syncDeckFlagsToJs(0);
+                          syncDeckFlagsToJs(1);
+                      });
+                  }
+
                   @JavascriptInterface
                   public boolean isPlaying() {
                       return isCurrentlyPlaying;
@@ -3348,6 +3451,10 @@ jobs:
 
               @Override
               public void onBackPressed() {
+                  if (ytLoginOverlay != null && ytLoginOverlay.getVisibility() == View.VISIBLE) {
+                      closeYouTubeLoginOverlay();
+                      return;
+                  }
                   if (customView != null || playerFullscreen) {
                       exitAllFullscreenModes();
                       return;
