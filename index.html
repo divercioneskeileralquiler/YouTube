@@ -494,6 +494,45 @@
             background-color: var(--brand-primary);
             color: #05070b;
         }
+
+        /* =========================================================
+           ANUNCIOS GRANDES CENTRADOS + ANIMACIONES DE LOGO & CONTACTO
+           ========================================================= */
+        @keyframes keiler-stage-pop {
+            0% { opacity: 0; transform: scale(0.84) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes keiler-logo-3d {
+            0% { opacity: 0; transform: perspective(900px) rotateY(-80deg) scale(0.65); }
+            20% { opacity: 1; transform: perspective(900px) rotateY(14deg) scale(1.04); }
+            50% { transform: perspective(900px) rotateY(-10deg) scale(1); }
+            80% { transform: perspective(900px) rotateY(8deg) scale(1.03); }
+            100% { opacity: 1; transform: perspective(900px) rotateY(0deg) scale(1); }
+        }
+        @keyframes keiler-logo-zoom {
+            0% { opacity: 0; transform: scale(0.35); filter: brightness(1.8); }
+            25% { opacity: 1; transform: scale(1.08); filter: brightness(1.15); }
+            60% { transform: scale(0.98); filter: brightness(1); }
+            100% { opacity: 1; transform: scale(1.04); filter: brightness(1.1); }
+        }
+        @keyframes keiler-logo-float {
+            0% { opacity: 0; transform: translateY(36px) scale(0.9); }
+            20% { opacity: 1; transform: translateY(0) scale(1); }
+            55% { transform: translateY(-14px) scale(1.04); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes keiler-logo-spin {
+            0% { opacity: 0; transform: rotate(-180deg) scale(0.4); }
+            35% { opacity: 1; transform: rotate(12deg) scale(1.06); }
+            100% { opacity: 1; transform: rotate(0deg) scale(1); }
+        }
+        .keiler-stage-pop-anim {
+            animation: keiler-stage-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .keiler-promo-neon_3d { animation: keiler-logo-3d 3.2s ease-in-out infinite alternate; }
+        .keiler-promo-zoom_glow { animation: keiler-logo-zoom 2.8s ease-in-out infinite alternate; }
+        .keiler-promo-float_pulse { animation: keiler-logo-float 3s ease-in-out infinite alternate; }
+        .keiler-promo-spin_reveal { animation: keiler-logo-spin 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
@@ -1226,6 +1265,83 @@
                     </div>
                 </div>
 
+                <!-- Animación Automática de Logo + Contacto en Pantalla / TV -->
+                <div class="p-3.5 rounded-2xl bg-[#07090e] border border-cyan-500/30 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <label for="cfg-promo-enabled" class="block text-xs font-bold text-white cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-solid fa-sparkles text-cyan-400"></i>
+                                <span>Animación de Logo + Contacto en TV (Automática)</span>
+                            </label>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                                Muestra tu logo animado (PNG/GIF/WebP o video MP4) y tus datos de contacto en el centro de la pantalla cada cierto tiempo.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input id="cfg-promo-enabled" type="checkbox" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-white/10">
+                        <div>
+                            <label for="cfg-promo-interval" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Cada cuánto sale</label>
+                            <select id="cfg-promo-interval" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="3">Cada 3 min</option>
+                                <option value="5">Cada 5 min</option>
+                                <option value="10">Cada 10 min</option>
+                                <option value="15">Cada 15 min</option>
+                                <option value="20">Cada 20 min</option>
+                                <option value="30">Cada 30 min</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="cfg-promo-duration" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Duración</label>
+                            <select id="cfg-promo-duration" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="5">5 segundos</option>
+                                <option value="8">8 segundos</option>
+                                <option value="10">10 segundos</option>
+                                <option value="15">15 segundos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="cfg-promo-effect" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Efecto</label>
+                            <select id="cfg-promo-effect" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="neon_3d">Giro 3D Neón</option>
+                                <option value="zoom_glow">Zoom Destello</option>
+                                <option value="float_pulse">Pulso Flotante</option>
+                                <option value="spin_reveal">Entrada Giratoria</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="cfg-promo-contact" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Contacto / Redes (sale debajo del logo)</label>
+                        <input id="cfg-promo-contact" type="text" maxlength="100" placeholder="Ej: WhatsApp 6000-0000 • @diversioneskeiler" class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none">
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-[10px] font-bold uppercase text-zinc-400">Animación Propia (Subir GIF/WebP/PNG o pegar enlace MP4)</label>
+                        <div class="flex items-center gap-2 p-2 rounded-xl bg-[#0f131c] border border-dashed border-white/20">
+                            <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-film brand-text"></i>
+                                <span>Subir GIF / PNG</span>
+                                <input type="file" accept="image/*,video/mp4,video/webm" class="hidden" onchange="handlePromoMediaUpload(event)">
+                            </label>
+                            <span id="cfg-promo-media-status" class="text-[11px] text-zinc-400 truncate">Usa tu logo principal</span>
+                            <button type="button" id="btn-remove-promo-media" onclick="removePromoMedia()" class="hidden text-[11px] text-rose-400 hover:underline ml-auto shrink-0">Quitar</button>
+                        </div>
+                        <input id="cfg-promo-media-url" type="text" placeholder="O pega enlace directo a tu video .mp4 / .gif (opcional)" class="w-full bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none">
+                    </div>
+
+                    <div class="flex justify-end pt-1">
+                        <button type="button" onclick="previewLogoPromoFromSettings()" class="px-3.5 py-1.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold text-[11px] flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-play"></i>
+                            <span>Probar Animación Ahora</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1.5">Logo Propio (PNG/JPG) o Ecualizador SVG</label>
                     <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#07090e] border border-dashed border-white/20">
@@ -1529,22 +1645,36 @@
                     </div>
 
                     <!-- Control Remoto del Visualizador DJ -->
-                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-purple-500/25 flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <i class="fa-solid fa-wave-square text-purple-400 text-xs shrink-0"></i>
-                            <div class="min-w-0">
-                                <div class="text-[10px] font-bold uppercase text-zinc-400">Visualizador DJ en TV</div>
-                                <div id="remote-visualizer-style-label" class="text-[11px] font-semibold text-purple-200 truncate">Espectro Neón</div>
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-purple-500/25 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="fa-solid fa-wave-square text-purple-400 text-xs shrink-0"></i>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-bold uppercase text-zinc-400">Visualizador DJ en TV (10 Estilos)</div>
+                                    <div id="remote-visualizer-style-label" class="text-[11px] font-semibold text-purple-200 truncate">Espectro Neón</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" id="remote-btn-visualizer" onclick="sendRemoteCmd('toggleVisualizer')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] transition">
+                                    ✨ Activar
+                                </button>
+                                <button type="button" onclick="sendRemoteCmd('cycleVisualizerStyle')" class="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-500/45 border border-purple-400/40 text-purple-100 font-bold text-[10px] transition">
+                                    🎨 Siguiente
+                                </button>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" id="remote-btn-visualizer" onclick="sendRemoteCmd('toggleVisualizer')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] transition">
-                                ✨ Activar
-                            </button>
-                            <button type="button" onclick="sendRemoteCmd('cycleVisualizerStyle')" class="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-500/45 border border-purple-400/40 text-purple-100 font-bold text-[10px] transition">
-                                🎨 Estilo
-                            </button>
-                        </div>
+                        <select id="remote-visualizer-style-select" onchange="sendRemoteVisualizerStyle(this.value)" class="w-full bg-[#0f131c] border border-purple-400/30 rounded-xl px-2.5 py-1.5 text-[11px] text-white outline-none">
+                            <option value="0">01. Espectro Neón</option>
+                            <option value="1">02. Ondas Láser</option>
+                            <option value="2">03. Anillos Pulsar</option>
+                            <option value="3">04. Hiperespacio</option>
+                            <option value="4">05. Ecualizador Circular</option>
+                            <option value="5">06. Luces Láser Discoteca</option>
+                            <option value="6">07. Túnel Synthwave 3D</option>
+                            <option value="7">08. Doble Espectro Espejo</option>
+                            <option value="8">09. Caleidoscopio Neón</option>
+                            <option value="9">10. Nebulosa Plasma</option>
+                        </select>
                     </div>
 
                     <!-- Saludos y Avisos en Vivo en Pantalla -->
@@ -1552,7 +1682,7 @@
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] font-bold uppercase text-cyan-300 flex items-center gap-1.5">
                                 <i class="fa-solid fa-bullhorn"></i>
-                                <span>Saludos / Avisos en Pantalla</span>
+                                <span>Saludos / Avisos Gigantes en TV</span>
                             </span>
                             <button type="button" onclick="sendRemoteCmd('clearBanner')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-rose-500/25 text-zinc-300 hover:text-rose-200 text-[10px] font-bold transition">
                                 Quitar
@@ -1567,6 +1697,25 @@
                             <input id="remote-banner-input" type="text" maxlength="90" placeholder="Escribe un saludo o aviso para la TV..." class="flex-1 bg-[#0f131c] border border-white/15 focus:brand-border rounded-xl px-3 py-1.5 text-xs text-white outline-none min-w-0">
                             <button type="submit" class="px-3 py-1.5 rounded-xl brand-bg text-zinc-950 font-bold text-[11px] shrink-0">Enviar</button>
                         </form>
+                    </div>
+
+                    <!-- Lanzador Remoto de Animación de Logo + Contacto -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-amber-400/30 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid fa-sparkles text-amber-400 text-xs shrink-0"></i>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase text-amber-300">Logo Animado + Contacto</div>
+                                <div class="text-[10px] text-zinc-400 truncate">Lanzar en el centro de la TV</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="sendRemoteCmd('showLogoPromo')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-purple-500 text-zinc-950 font-extrabold text-[10px] transition">
+                                ✨ Mostrar Logo
+                            </button>
+                            <button type="button" onclick="sendRemoteCmd('hideLogoPromo')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/25 text-zinc-300 hover:text-rose-200 font-bold text-[10px] transition">
+                                Quitar
+                            </button>
+                        </div>
                     </div>
 
                     <div class="space-y-2 pt-2 border-t border-white/10">
@@ -2000,21 +2149,29 @@
         </div>
     </div>
 
-    <!-- BANNER FLOTANTE NEÓN PARA SALUDOS Y AVISOS EN VIVO (PANTALLA PRINCIPAL Y MODO TV) -->
-    <div id="live-stage-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[109] w-[94%] max-w-3xl pointer-events-auto">
-        <div class="bg-[#090d18]/95 border-2 brand-border brand-shadow rounded-3xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl brand-bg text-zinc-950 flex items-center justify-center text-lg sm:text-xl shrink-0">
-                    <i class="fa-solid fa-bullhorn"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <div id="live-stage-banner-brand" class="text-[10px] font-extrabold uppercase tracking-widest brand-text truncate">DIVERSIONES KEILER • AVISO EN VIVO</div>
-                    <div id="live-stage-banner-text" class="font-display text-base sm:text-2xl font-extrabold text-white leading-tight break-words"></div>
-                </div>
-            </div>
-            <button type="button" onclick="hideLiveStageBanner()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-zinc-200 flex items-center justify-center shrink-0" title="Cerrar aviso">
-                <i class="fa-solid fa-xmark text-xs"></i>
+    <!-- BANNER CENTRAL GIGANTE NEÓN PARA SALUDOS Y AVISOS EN VIVO (PANTALLA PRINCIPAL Y MODO TV) -->
+    <div id="live-stage-banner" onclick="hideLiveStageBanner()" class="hidden fixed inset-0 z-[109] bg-black/55 backdrop-blur-sm items-center justify-center p-4 sm:p-8 pointer-events-auto">
+        <div onclick="event.stopPropagation()" class="keiler-stage-pop-anim relative bg-[#090d18]/95 border-2 brand-border brand-shadow rounded-[2rem] px-6 sm:px-12 py-8 sm:py-12 max-w-4xl w-full text-center flex flex-col items-center justify-center gap-4">
+            <button type="button" onclick="hideLiveStageBanner()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-zinc-200 flex items-center justify-center transition" title="Cerrar aviso">
+                <i class="fa-solid fa-xmark text-sm"></i>
             </button>
+            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl brand-bg text-zinc-950 flex items-center justify-center text-3xl sm:text-4xl shadow-lg">
+                <i class="fa-solid fa-bullhorn"></i>
+            </div>
+            <div id="live-stage-banner-brand" class="text-xs sm:text-sm font-extrabold uppercase tracking-[0.25em] brand-text">DIVERSIONES KEILER • AVISO EN VIVO</div>
+            <div id="live-stage-banner-text" class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold text-white leading-tight break-words max-w-3xl"></div>
+        </div>
+    </div>
+
+    <!-- OVERLAY CENTRAL PARA ANIMACIÓN DE LOGO PROPIO + CONTACTO (AUTOMÁTICO Y REMOTO) -->
+    <div id="logo-promo-overlay" onclick="hideLogoPromoOverlay()" class="hidden fixed inset-0 z-[109] bg-black/45 backdrop-blur-[2px] items-center justify-center p-6 pointer-events-auto">
+        <div class="keiler-stage-pop-anim relative flex flex-col items-center justify-center text-center max-w-3xl w-full gap-4">
+            <div class="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full ambient-radial-glow opacity-55 pointer-events-none"></div>
+            <div id="logo-promo-stage" class="relative z-10 flex items-center justify-center max-w-[82vw] max-h-[48vh]"></div>
+            <div id="logo-promo-brand-title" class="relative z-10 font-display text-2xl sm:text-5xl font-extrabold tracking-tight brand-title-gradient uppercase drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                DIVERSIONES KEILER
+            </div>
+            <div id="logo-promo-contact-pill" class="hidden relative z-10 px-5 sm:px-8 py-2.5 sm:py-3 rounded-full bg-[#090d18]/92 border-2 brand-border brand-shadow text-sm sm:text-xl font-bold text-white tracking-wide"></div>
         </div>
     </div>
 
@@ -2023,7 +2180,7 @@
 
     <script>
         /**
-         * DIVERSIONES KEILER - EVENT PLAYER PRO (v4.9 - Control Remoto Pro + Calidad Adaptativa + Modo TV)
+         * DIVERSIONES KEILER - EVENT PLAYER PRO (v5.4 - Anuncios Gigantes + Logo Animado + 10 Visualizadores DJ)
          */
         const IS_NATIVE_APK = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
         const DEVICE_ID = (() => {
@@ -2039,7 +2196,18 @@
             }
         })();
 
-        const VISUALIZER_STYLES = ['Espectro Neón', 'Ondas Láser', 'Anillos Pulsar', 'Hiperespacio'];
+        const VISUALIZER_STYLES = [
+            'Espectro Neón',
+            'Ondas Láser',
+            'Anillos Pulsar',
+            'Hiperespacio',
+            'Ecualizador Circular',
+            'Luces Láser Discoteca',
+            'Túnel Synthwave 3D',
+            'Doble Espectro Espejo',
+            'Caleidoscopio Neón',
+            'Nebulosa Plasma'
+        ];
 
         const DEFAULT_BRAND = {
             name: 'DIVERSIONES KEILER',
@@ -2055,7 +2223,15 @@
             screenOrientation: 'auto',
             useAppKeyboard: true,
             vkCompact: false,
-            videoQuality: 'auto_max'
+            videoQuality: 'auto_max',
+            promoEnabled: false,
+            promoIntervalMin: 10,
+            promoDurationSec: 8,
+            promoEffect: 'neon_3d',
+            promoContact: '',
+            promoMediaUrl: '',
+            promoMediaData: null,
+            promoMediaType: 'image'
         };
 
         const MUSIC_CATALOG = {
@@ -2420,6 +2596,7 @@
                 selectCategory('tendencias');
                 renderQueue();
                 updateNowPlayingUI();
+                setupLogoPromoScheduler();
             } catch (e) {}
 
             const initialTrack = currentTrack();
@@ -2802,13 +2979,13 @@
                 const h = canvas.height;
                 const t = ts * 0.001;
                 const primary = appState.brand.color || '#00f0ff';
-                const colors = [primary, '#a855f7', '#f59e0b'];
+                const colors = [primary, '#a855f7', '#f59e0b', '#ec4899', '#10b981'];
                 const beat = 0.65 + 0.35 * Math.sin(t * 6.2) * Math.cos(t * 2.4);
 
                 ctx.fillStyle = 'rgba(5, 7, 14, 0.24)';
                 ctx.fillRect(0, 0, w, h);
 
-                const style = appState.visualizerStyle % 4;
+                const style = appState.visualizerStyle % VISUALIZER_STYLES.length;
                 if (style === 0) {
                     const bars = 30;
                     const barW = w / bars;
@@ -2817,7 +2994,7 @@
                         const n2 = Math.cos(t * 2.8 - i * 0.25) * 0.5 + 0.5;
                         const amp = (0.14 + 0.72 * n * n2 * beat) * h * 0.52;
                         const x = i * barW + 2;
-                        ctx.fillStyle = colors[i % 3];
+                        ctx.fillStyle = colors[i % 5];
                         ctx.fillRect(x, h - amp, Math.max(2, barW - 4), amp);
                     }
                 } else if (style === 1) {
@@ -2838,7 +3015,7 @@
                         const rad = ((t * 55 + r * 48) % (Math.max(w, h) * 0.6)) + 20;
                         ctx.beginPath();
                         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-                        ctx.strokeStyle = colors[r % 3];
+                        ctx.strokeStyle = colors[r % 5];
                         ctx.globalAlpha = Math.max(0.05, 1 - rad / (Math.max(w, h) * 0.6));
                         ctx.lineWidth = 2.5;
                         ctx.stroke();
@@ -2847,12 +3024,12 @@
                     visualizerParticles.forEach(p => {
                         p.x = (p.x + p.vx + 1) % 1;
                         p.y = (p.y + p.vy + 1) % 1;
-                        ctx.fillStyle = colors[p.hue];
+                        ctx.fillStyle = colors[p.hue % 5];
                         ctx.beginPath();
                         ctx.arc(p.x * w, p.y * h, 2.2 * p.z * beat, 0, Math.PI * 2);
                         ctx.fill();
                     });
-                } else {
+                } else if (style === 3) {
                     const cx = w / 2, cy = h / 2;
                     visualizerParticles.forEach(p => {
                         p.z -= 0.014 * (0.7 + beat * 0.8);
@@ -2864,11 +3041,111 @@
                         const sx = cx + (p.x / p.z) * w * 0.5;
                         const sy = cy + (p.y / p.z) * h * 0.5;
                         const rad = Math.max(1, (1.7 - p.z) * 2.8);
-                        ctx.fillStyle = colors[p.hue];
+                        ctx.fillStyle = colors[p.hue % 5];
                         ctx.beginPath();
                         ctx.arc(sx, sy, rad, 0, Math.PI * 2);
                         ctx.fill();
                     });
+                } else if (style === 4) {
+                    const cx = w / 2, cy = h / 2;
+                    const baseR = Math.min(w, h) * (0.20 + 0.035 * beat);
+                    const bars = 36;
+                    ctx.lineWidth = Math.max(3, Math.min(w, h) * 0.011);
+                    for (let i = 0; i < bars; i++) {
+                        const ang = (i * Math.PI * 2 / bars) + t * 0.55;
+                        const w1 = Math.sin(t * 5.2 + i * 0.65) * 0.5 + 0.5;
+                        const w2 = Math.cos(t * 3.1 - i * 0.4) * 0.5 + 0.5;
+                        const len = Math.min(w, h) * (0.04 + 0.21 * w1 * w2 * beat);
+                        ctx.strokeStyle = colors[i % 5];
+                        ctx.beginPath();
+                        ctx.moveTo(cx + Math.cos(ang) * baseR, cy + Math.sin(ang) * baseR);
+                        ctx.lineTo(cx + Math.cos(ang) * (baseR + len), cy + Math.sin(ang) * (baseR + len));
+                        ctx.stroke();
+                    }
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (style === 5) {
+                    for (let i = 0; i < 6; i++) {
+                        const leftSide = i % 2 === 0;
+                        const ox = leftSide ? 0 : w;
+                        const sweep = Math.sin(t * (1.4 + i * 0.32) + i * 1.1) * 0.5 + 0.5;
+                        const tx = leftSide ? w * (0.35 + 0.60 * sweep) : w * (0.05 + 0.60 * sweep);
+                        ctx.strokeStyle = colors[i % 5];
+                        ctx.globalAlpha = 0.25;
+                        ctx.lineWidth = 16 + 8 * beat;
+                        ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(tx, h); ctx.stroke();
+                        ctx.globalAlpha = 0.9;
+                        ctx.lineWidth = 4;
+                        ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(tx, h); ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
+                } else if (style === 6) {
+                    const cx = w / 2, horizonY = h * 0.46;
+                    const sunR = Math.min(w, h) * (0.17 + 0.025 * beat);
+                    ctx.fillStyle = '#ec4899';
+                    ctx.beginPath(); ctx.arc(cx, horizonY - sunR * 0.25, sunR, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = primary;
+                    ctx.lineWidth = 2;
+                    for (let i = -6; i <= 6; i++) {
+                        ctx.beginPath(); ctx.moveTo(cx, horizonY); ctx.lineTo(cx + i * w * 0.16, h); ctx.stroke();
+                    }
+                    ctx.strokeStyle = '#a855f7';
+                    const spd = (t * 0.9) % 1;
+                    for (let i = 0; i < 8; i++) {
+                        const p = ((i / 8) + spd) % 1;
+                        const y = horizonY + (p * p) * (h - horizonY);
+                        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                    }
+                } else if (style === 7) {
+                    const bars = 26, barW = w / bars, midY = h * 0.5;
+                    for (let i = 0; i < bars; i++) {
+                        const n1 = Math.sin(t * 5.0 + i * 0.45) * 0.5 + 0.5;
+                        const n2 = Math.cos(t * 2.9 - i * 0.25) * 0.5 + 0.5;
+                        const amp = (0.08 + 0.36 * n1 * n2 * beat) * h;
+                        ctx.fillStyle = colors[i % 5];
+                        ctx.globalAlpha = 0.9;
+                        ctx.fillRect(i * barW + 2, midY - amp, Math.max(2, barW - 4), amp - 2);
+                        ctx.globalAlpha = 0.48;
+                        ctx.fillRect(i * barW + 2, midY + 2, Math.max(2, barW - 4), amp - 2);
+                    }
+                    ctx.globalAlpha = 1;
+                } else if (style === 8) {
+                    const cx = w / 2, cy = h / 2, maxR = Math.min(w, h) * 0.44;
+                    ctx.lineWidth = 3;
+                    for (let layer = 0; layer < 5; layer++) {
+                        const sides = 6 + (layer % 2) * 2;
+                        const rad = maxR * (0.22 + layer * 0.18) * (0.85 + 0.22 * beat);
+                        const rot = t * (layer % 2 === 0 ? 0.8 : -0.65) + layer * 0.5;
+                        ctx.strokeStyle = colors[layer % 5];
+                        ctx.beginPath();
+                        for (let s = 0; s <= sides; s++) {
+                            const ang = rot + (s * Math.PI * 2 / sides);
+                            const vx = cx + Math.cos(ang) * rad;
+                            const vy = cy + Math.sin(ang) * rad;
+                            if (s === 0) ctx.moveTo(vx, vy);
+                            else ctx.lineTo(vx, vy);
+                        }
+                        ctx.stroke();
+                    }
+                } else {
+                    for (let band = 0; band < 4; band++) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = colors[band % 5];
+                        ctx.lineWidth = 18 + 10 * beat;
+                        ctx.globalAlpha = 0.35;
+                        for (let x = 0; x <= w; x += 18) {
+                            const y = h * (0.25 + band * 0.17)
+                                + Math.sin(x * 0.011 + t * (1.5 + band * 0.4) + band) * (h * 0.14)
+                                + Math.cos(x * 0.006 - t * 1.1) * (h * 0.07 * beat);
+                            if (x === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
                 }
 
                 visualizerRafId = requestAnimationFrame(draw);
@@ -3454,6 +3731,7 @@
                 applyBrandUI();
                 syncKeyboardModeUI();
                 updateApiStatusIndicator();
+                setupLogoPromoScheduler();
             }
 
             if (changedLists && appState.activeCategory === 'mis_listas') renderCategoryContent('mis_listas');
@@ -3477,6 +3755,9 @@
                 const brandCopy = { ...appState.brand };
                 if (brandCopy.customLogo && brandCopy.customLogo.length > 260000) {
                     brandCopy.customLogo = null;
+                }
+                if (brandCopy.promoMediaData && brandCopy.promoMediaData.length > 260000) {
+                    brandCopy.promoMediaData = null;
                 }
                 await fbRef.set({
                     savedPlaylists: appState.savedPlaylists,
@@ -3755,6 +4036,24 @@
                 }
                 case 'toggleVisualizer': toggleAudioOnlyMode(); break;
                 case 'cycleVisualizerStyle': cycleVisualizerStyle(); break;
+                case 'setVisualizerStyle': {
+                    const idx = Number(cmd.styleIndex);
+                    if (Number.isFinite(idx)) {
+                        appState.visualizerStyle = ((Math.floor(idx) % VISUALIZER_STYLES.length) + VISUALIZER_STYLES.length) % VISUALIZER_STYLES.length;
+                        const label = document.getElementById('visualizer-style-label');
+                        if (label) label.textContent = VISUALIZER_STYLES[appState.visualizerStyle];
+                        if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.setVisualizerStyle === 'function') {
+                            try { window.AndroidBridge.setVisualizerStyle(appState.visualizerStyle); } catch (e) {}
+                        }
+                    }
+                    break;
+                }
+                case 'showLogoPromo':
+                    showLogoPromoOverlay();
+                    break;
+                case 'hideLogoPromo':
+                    hideLogoPromoOverlay();
+                    break;
                 case 'showBanner':
                     if (cmd.text) showLiveStageBanner(String(cmd.text), Number(cmd.durationMs) || 12000);
                     break;
@@ -4134,6 +4433,10 @@
             if (visLbl && st.visualizerStyleName) {
                 visLbl.textContent = st.visualizerStyleName;
             }
+            const visSel = document.getElementById('remote-visualizer-style-select');
+            if (visSel && typeof st.visualizerStyle === 'number' && document.activeElement !== visSel) {
+                visSel.value = String(st.visualizerStyle % VISUALIZER_STYLES.length);
+            }
             if (qualitySelect && st.videoQuality && document.activeElement !== qualitySelect) {
                 qualitySelect.value = st.videoQuality;
             }
@@ -4199,17 +4502,30 @@
         }
 
         let liveStageBannerTimer = null;
+        let logoPromoHideTimer = null;
+        let logoPromoIntervalTimer = null;
         let remoteLibraryTab = 'playlists';
+
+        function sendRemoteVisualizerStyle(val) {
+            const idx = Number(val);
+            if (!Number.isFinite(idx)) return;
+            sendRemoteCmd('setVisualizerStyle', { styleIndex: idx });
+            showSingleToast(`🎨 Estilo enviado: ${VISUALIZER_STYLES[idx % VISUALIZER_STYLES.length]}`, 'info');
+        }
 
         function showLiveStageBanner(text, durationMs = 12000) {
             const clean = String(text || '').trim();
             if (!clean) return;
+            hideLogoPromoOverlay();
             const el = document.getElementById('live-stage-banner');
             const txtEl = document.getElementById('live-stage-banner-text');
             const brandEl = document.getElementById('live-stage-banner-brand');
             if (brandEl) brandEl.textContent = `${(appState.brand && appState.brand.name) || 'DIVERSIONES KEILER'} • AVISO EN VIVO`;
             if (txtEl) txtEl.textContent = clean;
-            if (el) el.classList.remove('hidden');
+            if (el) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
             clearTimeout(liveStageBannerTimer);
             liveStageBannerTimer = setTimeout(() => {
                 hideLiveStageBanner();
@@ -4219,7 +4535,126 @@
         function hideLiveStageBanner() {
             clearTimeout(liveStageBannerTimer);
             const el = document.getElementById('live-stage-banner');
-            if (el) el.classList.add('hidden');
+            if (el) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function showLogoPromoOverlay(customDurationSec = null) {
+            const overlay = document.getElementById('logo-promo-overlay');
+            const stage = document.getElementById('logo-promo-stage');
+            const titleEl = document.getElementById('logo-promo-brand-title');
+            const contactEl = document.getElementById('logo-promo-contact-pill');
+            if (!overlay || !stage) return;
+
+            const b = appState.brand || DEFAULT_BRAND;
+            const effect = b.promoEffect || 'neon_3d';
+            const effectCls = `keiler-promo-${effect}`;
+            const mediaSrc = (b.promoMediaUrl && b.promoMediaUrl.trim()) ? b.promoMediaUrl.trim() : b.promoMediaData;
+            const isVideo = (b.promoMediaType === 'video') || (typeof mediaSrc === 'string' && /\.(mp4|webm|mov)(\?.*)?$/i.test(mediaSrc));
+
+            if (mediaSrc && isVideo) {
+                stage.innerHTML = `<video src="${mediaSrc}" autoplay loop muted playsinline class="max-h-[44vh] max-w-[76vw] rounded-3xl border-2 brand-border brand-shadow object-contain bg-black/60"></video>`;
+            } else if (mediaSrc) {
+                stage.innerHTML = `<img src="${mediaSrc}" alt="Logo Animado" class="${effectCls} max-h-[42vh] max-w-[72vw] object-contain drop-shadow-[0_0_28px_var(--brand-glow)]">`;
+            } else if (b.customLogo) {
+                stage.innerHTML = `<img src="${b.customLogo}" alt="Logo" class="${effectCls} max-h-[40vh] max-w-[68vw] object-contain drop-shadow-[0_0_28px_var(--brand-glow)]">`;
+            } else {
+                stage.innerHTML = `<div class="${effectCls} w-36 h-36 sm:w-48 sm:h-48 rounded-[2rem] bg-stage-card/95 border-2 brand-border brand-shadow p-6 flex items-center justify-center">${getAnimatedLogoMarkup()}</div>`;
+            }
+
+            if (titleEl) titleEl.textContent = b.name || DEFAULT_BRAND.name;
+            if (contactEl) {
+                const contactTxt = (b.promoContact || '').trim();
+                if (contactTxt) {
+                    contactEl.textContent = contactTxt;
+                    contactEl.classList.remove('hidden');
+                } else {
+                    contactEl.classList.add('hidden');
+                }
+            }
+
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+
+            clearTimeout(logoPromoHideTimer);
+            const durSec = Math.max(4, Math.min(25, Number(customDurationSec || b.promoDurationSec) || 8));
+            logoPromoHideTimer = setTimeout(() => {
+                hideLogoPromoOverlay();
+            }, durSec * 1000);
+        }
+
+        function hideLogoPromoOverlay() {
+            clearTimeout(logoPromoHideTimer);
+            const overlay = document.getElementById('logo-promo-overlay');
+            const stage = document.getElementById('logo-promo-stage');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+            if (stage) stage.innerHTML = '';
+        }
+
+        function setupLogoPromoScheduler() {
+            clearInterval(logoPromoIntervalTimer);
+            logoPromoIntervalTimer = null;
+            if (appState.remoteRole === 'controller') return;
+            const b = appState.brand || DEFAULT_BRAND;
+            if (!b.promoEnabled) return;
+            const intervalMs = Math.max(1, Number(b.promoIntervalMin) || 10) * 60 * 1000;
+            logoPromoIntervalTimer = setInterval(() => {
+                if (appState.remoteRole === 'controller') return;
+                const bannerEl = document.getElementById('live-stage-banner');
+                const curtainEl = document.getElementById('curtain-screen');
+                const bannerOpen = bannerEl && !bannerEl.classList.contains('hidden');
+                const curtainOpen = curtainEl && !curtainEl.classList.contains('hidden');
+                if (!bannerOpen && !curtainOpen) {
+                    showLogoPromoOverlay();
+                }
+            }, intervalMs);
+        }
+
+        function handlePromoMediaUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 4 * 1024 * 1024) {
+                showSingleToast('El archivo pesa más de 4 MB. Usa un GIF/PNG liviano o pega un enlace MP4.', 'warn');
+                return;
+            }
+            const isVid = file.type && file.type.startsWith('video/');
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                tempBrand.promoMediaData = ev.target.result;
+                tempBrand.promoMediaType = isVid ? 'video' : 'image';
+                const btnRem = document.getElementById('btn-remove-promo-media');
+                const statusEl = document.getElementById('cfg-promo-media-status');
+                if (btnRem) btnRem.classList.remove('hidden');
+                if (statusEl) statusEl.textContent = file.name;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePromoMedia() {
+            tempBrand.promoMediaData = null;
+            tempBrand.promoMediaType = 'image';
+            const btnRem = document.getElementById('btn-remove-promo-media');
+            const statusEl = document.getElementById('cfg-promo-media-status');
+            if (btnRem) btnRem.classList.add('hidden');
+            if (statusEl) statusEl.textContent = 'Usa tu logo principal';
+        }
+
+        function previewLogoPromoFromSettings() {
+            tempBrand.promoEnabled = !!document.getElementById('cfg-promo-enabled').checked;
+            tempBrand.promoIntervalMin = Number(document.getElementById('cfg-promo-interval').value) || 10;
+            tempBrand.promoDurationSec = Number(document.getElementById('cfg-promo-duration').value) || 8;
+            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'neon_3d';
+            tempBrand.promoContact = document.getElementById('cfg-promo-contact').value.trim();
+            tempBrand.promoMediaUrl = document.getElementById('cfg-promo-media-url').value.trim();
+            const prevBrand = appState.brand;
+            appState.brand = { ...prevBrand, ...tempBrand };
+            showLogoPromoOverlay(tempBrand.promoDurationSec);
+            appState.brand = prevBrand;
         }
 
         function sendRemoteBannerQuick(text) {
@@ -5675,6 +6110,14 @@
             document.getElementById('cfg-allow-fullscreen').checked = !!tempBrand.allowFullscreen;
             document.getElementById('cfg-auto-visualizer').checked = tempBrand.autoVisualizer !== false;
             document.getElementById('cfg-visualizer-idle').value = String(tempBrand.visualizerIdleSeconds || 8);
+            document.getElementById('cfg-promo-enabled').checked = !!tempBrand.promoEnabled;
+            document.getElementById('cfg-promo-interval').value = String(tempBrand.promoIntervalMin || 10);
+            document.getElementById('cfg-promo-duration').value = String(tempBrand.promoDurationSec || 8);
+            document.getElementById('cfg-promo-effect').value = tempBrand.promoEffect || 'neon_3d';
+            document.getElementById('cfg-promo-contact').value = tempBrand.promoContact || '';
+            document.getElementById('cfg-promo-media-url').value = tempBrand.promoMediaUrl || '';
+            document.getElementById('btn-remove-promo-media').classList.toggle('hidden', !tempBrand.promoMediaData);
+            document.getElementById('cfg-promo-media-status').textContent = tempBrand.promoMediaData ? 'Animación propia guardada' : 'Usa tu logo principal';
             document.getElementById('btn-remove-logo').classList.toggle('hidden', !tempBrand.customLogo);
             document.getElementById('cfg-logo-status').textContent = tempBrand.customLogo ? 'Logo propio guardado' : 'Ecualizador SVG activo';
 
@@ -5727,6 +6170,12 @@
             tempBrand.allowFullscreen = !!document.getElementById('cfg-allow-fullscreen').checked;
             tempBrand.autoVisualizer = !!document.getElementById('cfg-auto-visualizer').checked;
             tempBrand.visualizerIdleSeconds = Number(document.getElementById('cfg-visualizer-idle').value) || 8;
+            tempBrand.promoEnabled = !!document.getElementById('cfg-promo-enabled').checked;
+            tempBrand.promoIntervalMin = Number(document.getElementById('cfg-promo-interval').value) || 10;
+            tempBrand.promoDurationSec = Number(document.getElementById('cfg-promo-duration').value) || 8;
+            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'neon_3d';
+            tempBrand.promoContact = document.getElementById('cfg-promo-contact').value.trim();
+            tempBrand.promoMediaUrl = document.getElementById('cfg-promo-media-url').value.trim();
 
             appState.brand = { ...tempBrand };
             try { localStorage.setItem('keiler_pro_brand_v4', JSON.stringify(appState.brand)); } catch (e) {}
@@ -5737,6 +6186,7 @@
             syncKeyboardModeUI();
             updateApiStatusIndicator();
             applySmartVideoQuality(true);
+            setupLogoPromoScheduler();
             scheduleCloudPush();
             closeBrandModal();
             showSingleToast('Marca y ajustes guardados', 'success');
