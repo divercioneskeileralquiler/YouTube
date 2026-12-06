@@ -73,8 +73,8 @@ jobs:
                   applicationId "com.keiler.player"
                   minSdk 24
                   targetSdk 34
-                  versionCode 23
-                  versionName "5.3"
+                  versionCode 24
+                  versionName "5.4"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -185,7 +185,7 @@ jobs:
           python3 make_icon.py
           rm -f make_icon.py
 
-      - name: Generar visualizador animado nativo ligero
+      - name: Generar visualizador animado nativo (10 Animaciones DJ)
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/SmartVisualizerView.java
           package com.keiler.player;
@@ -202,6 +202,8 @@ jobs:
           import java.util.Random;
 
           public class SmartVisualizerView extends View {
+              public static final int STYLE_COUNT = 10;
+
               private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Path wavePath = new Path();
@@ -210,12 +212,14 @@ jobs:
               private int primaryColor = Color.parseColor("#00f0ff");
               private final int purpleColor = Color.parseColor("#a855f7");
               private final int amberColor = Color.parseColor("#f59e0b");
+              private final int pinkColor = Color.parseColor("#ec4899");
+              private final int emeraldColor = Color.parseColor("#10b981");
 
               private int styleIndex = 0;
               private boolean animating = false;
               private long startTimeMs = SystemClock.uptimeMillis();
 
-              private static final int PARTICLE_COUNT = 42;
+              private static final int PARTICLE_COUNT = 48;
               private final float[] px = new float[PARTICLE_COUNT];
               private final float[] py = new float[PARTICLE_COUNT];
               private final float[] pz = new float[PARTICLE_COUNT];
@@ -239,7 +243,7 @@ jobs:
                       pz[i] = 0.25f + rng.nextFloat() * 1.4f;
                       pvx[i] = (rng.nextFloat() - 0.5f) * 0.006f;
                       pvy[i] = (rng.nextFloat() - 0.5f) * 0.006f;
-                      pHue[i] = i % 3;
+                      pHue[i] = i % 5;
                   }
               }
 
@@ -248,7 +252,7 @@ jobs:
               }
 
               public void setStyleIndex(int idx) {
-                  this.styleIndex = ((idx % 4) + 4) % 4;
+                  this.styleIndex = ((idx % STYLE_COUNT) + STYLE_COUNT) % STYLE_COUNT;
                   if (animating) invalidate();
               }
 
@@ -266,10 +270,12 @@ jobs:
               }
 
               private int colorBySlot(int slot) {
-                  int s = ((slot % 3) + 3) % 3;
+                  int s = ((slot % 5) + 5) % 5;
                   if (s == 0) return primaryColor;
                   if (s == 1) return purpleColor;
-                  return amberColor;
+                  if (s == 2) return amberColor;
+                  if (s == 3) return pinkColor;
+                  return emeraldColor;
               }
 
               @Override
@@ -285,18 +291,41 @@ jobs:
                   float beat = (float) (0.65 + 0.35 * Math.sin(t * 6.0) * Math.cos(t * 2.3));
 
                   fillPaint.setColor(primaryColor);
-                  fillPaint.setAlpha((int) (24 + 16 * beat));
+                  fillPaint.setAlpha((int) (20 + 16 * beat));
                   canvas.drawCircle(w * 0.5f, h * 0.5f, Math.min(w, h) * (0.34f + 0.06f * beat), fillPaint);
                   fillPaint.setAlpha(255);
 
-                  if (styleIndex == 0) {
-                      drawNeonSpectrum(canvas, w, h, t, beat);
-                  } else if (styleIndex == 1) {
-                      drawLaserWaves(canvas, w, h, t, beat);
-                  } else if (styleIndex == 2) {
-                      drawPulsarRings(canvas, w, h, t, beat);
-                  } else {
-                      drawHyperspace(canvas, w, h, beat);
+                  switch (styleIndex) {
+                      case 0:
+                          drawNeonSpectrum(canvas, w, h, t, beat);
+                          break;
+                      case 1:
+                          drawLaserWaves(canvas, w, h, t, beat);
+                          break;
+                      case 2:
+                          drawPulsarRings(canvas, w, h, t, beat);
+                          break;
+                      case 3:
+                          drawHyperspace(canvas, w, h, beat);
+                          break;
+                      case 4:
+                          drawCircularEqualizer(canvas, w, h, t, beat);
+                          break;
+                      case 5:
+                          drawDiscoLasers(canvas, w, h, t, beat);
+                          break;
+                      case 6:
+                          drawSynthwaveTunnel(canvas, w, h, t, beat);
+                          break;
+                      case 7:
+                          drawMirrorSpectrum(canvas, w, h, t, beat);
+                          break;
+                      case 8:
+                          drawNeonKaleidoscope(canvas, w, h, t, beat);
+                          break;
+                      default:
+                          drawPlasmaNebula(canvas, w, h, t, beat);
+                          break;
                   }
 
                   if (animating && getVisibility() == VISIBLE) {
@@ -304,6 +333,7 @@ jobs:
                   }
               }
 
+              // 0: Espectro Neón
               private void drawNeonSpectrum(Canvas canvas, int w, int h, float t, float beat) {
                   int bars = 24;
                   float barW = (float) w / bars;
@@ -327,6 +357,7 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
+              // 1: Ondas Láser
               private void drawLaserWaves(Canvas canvas, int w, int h, float t, float beat) {
                   strokePaint.setStrokeWidth(5.5f);
                   for (int l = 0; l < 3; l++) {
@@ -346,6 +377,7 @@ jobs:
                   strokePaint.setAlpha(255);
               }
 
+              // 2: Anillos Pulsar
               private void drawPulsarRings(Canvas canvas, int w, int h, float t, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -371,6 +403,7 @@ jobs:
                   fillPaint.setAlpha(255);
               }
 
+              // 3: Hiperespacio
               private void drawHyperspace(Canvas canvas, int w, int h, float beat) {
                   float cx = w * 0.5f;
                   float cy = h * 0.5f;
@@ -390,10 +423,195 @@ jobs:
                   }
                   fillPaint.setAlpha(255);
               }
+
+              // 4: Ecualizador Circular (estilo Trap Nation)
+              private void drawCircularEqualizer(Canvas canvas, int w, int h, float t, float beat) {
+                  float cx = w * 0.5f;
+                  float cy = h * 0.5f;
+                  float baseR = Math.min(w, h) * (0.20f + 0.035f * beat);
+                  int bars = 36;
+                  strokePaint.setStrokeWidth(Math.max(4f, Math.min(w, h) * 0.012f));
+
+                  for (int i = 0; i < bars; i++) {
+                      double angle = (i * 2.0 * Math.PI / bars) + t * 0.55;
+                      float wave = (float) (Math.sin(t * 5.2 + i * 0.65) * 0.5 + 0.5);
+                      float wave2 = (float) (Math.cos(t * 3.1 - i * 0.4) * 0.5 + 0.5);
+                      float len = Math.min(w, h) * (0.04f + 0.21f * wave * wave2 * beat);
+
+                      float x1 = cx + (float) Math.cos(angle) * baseR;
+                      float y1 = cy + (float) Math.sin(angle) * baseR;
+                      float x2 = cx + (float) Math.cos(angle) * (baseR + len);
+                      float y2 = cy + (float) Math.sin(angle) * (baseR + len);
+
+                      strokePaint.setColor(colorBySlot(i));
+                      strokePaint.setAlpha(230);
+                      canvas.drawLine(x1, y1, x2, y2, strokePaint);
+                  }
+
+                  strokePaint.setColor(Color.WHITE);
+                  strokePaint.setStrokeWidth(3f);
+                  strokePaint.setAlpha(190);
+                  canvas.drawCircle(cx, cy, baseR, strokePaint);
+                  strokePaint.setAlpha(255);
+              }
+
+              // 5: Luces Láser Discoteca
+              private void drawDiscoLasers(Canvas canvas, int w, int h, float t, float beat) {
+                  int beams = 6;
+                  for (int i = 0; i < beams; i++) {
+                      boolean leftSide = (i % 2 == 0);
+                      float ox = leftSide ? 0f : (float) w;
+                      float oy = 0f;
+                      double sweep = Math.sin(t * (1.4 + i * 0.32) + i * 1.1);
+                      float tx = leftSide
+                              ? (float) (w * (0.35 + 0.60 * (sweep * 0.5 + 0.5)))
+                              : (float) (w * (0.05 + 0.60 * (sweep * 0.5 + 0.5)));
+                      float ty = h;
+
+                      strokePaint.setColor(colorBySlot(i));
+                      strokePaint.setStrokeWidth(18f + 10f * beat);
+                      strokePaint.setAlpha(55);
+                      canvas.drawLine(ox, oy, tx, ty, strokePaint);
+
+                      strokePaint.setStrokeWidth(4.5f);
+                      strokePaint.setAlpha(220);
+                      canvas.drawLine(ox, oy, tx, ty, strokePaint);
+                  }
+
+                  // Destellos superiores
+                  fillPaint.setColor(Color.WHITE);
+                  fillPaint.setAlpha((int) (130 + 110 * beat));
+                  canvas.drawCircle(12f, 12f, 12f + 8f * beat, fillPaint);
+                  canvas.drawCircle(w - 12f, 12f, 12f + 8f * beat, fillPaint);
+                  fillPaint.setAlpha(255);
+                  strokePaint.setAlpha(255);
+              }
+
+              // 6: Túnel Synthwave 3D
+              private void drawSynthwaveTunnel(Canvas canvas, int w, int h, float t, float beat) {
+                  float cx = w * 0.5f;
+                  float horizonY = h * 0.46f;
+                  float sunR = Math.min(w, h) * (0.17f + 0.025f * beat);
+
+                  // Sol retro pulsante
+                  fillPaint.setColor(pinkColor);
+                  fillPaint.setAlpha(210);
+                  canvas.drawCircle(cx, horizonY - sunR * 0.25f, sunR, fillPaint);
+                  fillPaint.setColor(amberColor);
+                  fillPaint.setAlpha(150);
+                  canvas.drawCircle(cx, horizonY - sunR * 0.35f, sunR * 0.72f, fillPaint);
+
+                  // Líneas de perspectiva radiales
+                  strokePaint.setColor(primaryColor);
+                  strokePaint.setStrokeWidth(2.6f);
+                  strokePaint.setAlpha(185);
+                  for (int i = -6; i <= 6; i++) {
+                      float bx = cx + i * (w * 0.16f);
+                      canvas.drawLine(cx, horizonY, bx, h, strokePaint);
+                  }
+
+                  // Líneas horizontales avanzando hacia el frente
+                  strokePaint.setColor(purpleColor);
+                  strokePaint.setAlpha(210);
+                  float speed = (t * 0.9f) % 1f;
+                  for (int i = 0; i < 8; i++) {
+                      float p = ((i / 8f) + speed) % 1f;
+                      float y = horizonY + (p * p) * (h - horizonY);
+                      canvas.drawLine(0f, y, w, y, strokePaint);
+                  }
+                  strokePaint.setAlpha(255);
+                  fillPaint.setAlpha(255);
+              }
+
+              // 7: Doble Espectro Espejo
+              private void drawMirrorSpectrum(Canvas canvas, int w, int h, float t, float beat) {
+                  int bars = 26;
+                  float barW = (float) w / bars;
+                  float midY = h * 0.5f;
+
+                  for (int i = 0; i < bars; i++) {
+                      float n1 = (float) (Math.sin(t * 5.0 + i * 0.45) * 0.5 + 0.5);
+                      float n2 = (float) (Math.cos(t * 2.9 - i * 0.25) * 0.5 + 0.5);
+                      float amp = (0.08f + 0.38f * n1 * n2 * beat) * h;
+                      float left = i * barW + 2.5f;
+                      float right = Math.max(left + 2.5f, (i + 1) * barW - 2.5f);
+
+                      fillPaint.setColor(colorBySlot(i));
+                      fillPaint.setAlpha(225);
+                      barRect.set(left, midY - amp, right, midY - 2f);
+                      canvas.drawRoundRect(barRect, 5f, 5f, fillPaint);
+
+                      fillPaint.setAlpha(135);
+                      barRect.set(left, midY + 2f, right, midY + amp);
+                      canvas.drawRoundRect(barRect, 5f, 5f, fillPaint);
+                  }
+
+                  strokePaint.setColor(Color.WHITE);
+                  strokePaint.setStrokeWidth(2.5f);
+                  strokePaint.setAlpha(180);
+                  canvas.drawLine(0f, midY, w, midY, strokePaint);
+                  fillPaint.setAlpha(255);
+                  strokePaint.setAlpha(255);
+              }
+
+              // 8: Caleidoscopio Neón
+              private void drawNeonKaleidoscope(Canvas canvas, int w, int h, float t, float beat) {
+                  float cx = w * 0.5f;
+                  float cy = h * 0.5f;
+                  float maxR = Math.min(w, h) * 0.44f;
+                  strokePaint.setStrokeWidth(3.5f);
+
+                  for (int layer = 0; layer < 5; layer++) {
+                      int sides = 6 + (layer % 2) * 2;
+                      float rad = maxR * (0.22f + layer * 0.18f) * (0.85f + 0.22f * beat);
+                      float rot = t * (layer % 2 == 0 ? 0.8f : -0.65f) + layer * 0.5f;
+
+                      wavePath.reset();
+                      for (int s = 0; s <= sides; s++) {
+                          double ang = rot + (s * 2.0 * Math.PI / sides);
+                          float vx = cx + (float) Math.cos(ang) * rad;
+                          float vy = cy + (float) Math.sin(ang) * rad;
+                          if (s == 0) wavePath.moveTo(vx, vy);
+                          else wavePath.lineTo(vx, vy);
+                      }
+                      strokePaint.setColor(colorBySlot(layer));
+                      strokePaint.setAlpha(220);
+                      canvas.drawPath(wavePath, strokePaint);
+                  }
+                  strokePaint.setAlpha(255);
+              }
+
+              // 9: Nebulosa Plasma
+              private void drawPlasmaNebula(Canvas canvas, int w, int h, float t, float beat) {
+                  for (int band = 0; band < 4; band++) {
+                      wavePath.reset();
+                      strokePaint.setColor(colorBySlot(band));
+                      strokePaint.setStrokeWidth(24f + 12f * beat);
+                      strokePaint.setAlpha(90);
+                      for (int x = 0; x <= w; x += 22) {
+                          double y = h * (0.25 + band * 0.17)
+                                  + Math.sin(x * 0.011 + t * (1.5 + band * 0.4) + band) * (h * 0.14)
+                                  + Math.cos(x * 0.006 - t * 1.1) * (h * 0.07 * beat);
+                          if (x == 0) wavePath.moveTo(x, (float) y);
+                          else wavePath.lineTo(x, (float) y);
+                      }
+                      canvas.drawPath(wavePath, strokePaint);
+                  }
+
+                  for (int i = 0; i < PARTICLE_COUNT; i++) {
+                      px[i] = (px[i] + pvx[i] * 0.7f + 1f) % 1f;
+                      py[i] = (py[i] + pvy[i] * 0.7f + 1f) % 1f;
+                      fillPaint.setColor(colorBySlot(pHue[i]));
+                      fillPaint.setAlpha(190);
+                      canvas.drawCircle(px[i] * w, py[i] * h, 2.5f + 2.5f * beat, fillPaint);
+                  }
+                  strokePaint.setAlpha(255);
+                  fillPaint.setAlpha(255);
+              }
           }
           EOF
 
-      - name: Generar motor nativo de YouTube v5.3 User-Agent Nativo + Salto Limpio Anuncios + Recuperación &t=
+      - name: Generar motor nativo de YouTube v5.4 (10 Animaciones DJ + Anti-Cortes + Precarga + Remoto)
         run: |
           cat << 'EOF' > app/src/main/java/com/keiler/player/MainActivity.java
           package com.keiler.player;
@@ -462,7 +680,16 @@ jobs:
               private static final String LIVE_UI_URL = "__LIVE_UI_URL__";
               private static final int FILE_CHOOSER_REQ = 1001;
               private static final String[] VISUALIZER_STYLE_NAMES = {
-                      "Espectro Neón", "Ondas Láser", "Anillos Pulsar", "Hiperespacio"
+                      "Espectro Neón",
+                      "Ondas Láser",
+                      "Anillos Pulsar",
+                      "Hiperespacio",
+                      "Ecualizador Circular",
+                      "Luces Láser Discoteca",
+                      "Túnel Synthwave 3D",
+                      "Doble Espectro Espejo",
+                      "Caleidoscopio Neón",
+                      "Nebulosa Plasma"
               };
 
               private FrameLayout rootLayout;
@@ -1975,7 +2202,7 @@ jobs:
                           + "window.__keilerApplyOptimalQuality = function(forceApply){"
                           + " try{"
                           + "  var mode = window.__keilerQualityMode || 'auto';"
-                          + "  if(!forceApply && (mode === 'auto' || mode === 'auto_max')) return;"
+                          + "  if(mode === 'auto' || mode === 'auto_max') return;"
                           + "  var mp = document.getElementById('movie_player');"
                           + "  if(!mp || typeof mp.getAvailableQualityLevels !== 'function') return;"
                           + "  var avail = mp.getAvailableQualityLevels();"
@@ -2243,17 +2470,17 @@ jobs:
                           + "  } else {"
                           + "   if(!window.__keilerWatchdogStallStart) window.__keilerWatchdogStallStart = wNow;"
                           + "   var stalledMs = wNow - window.__keilerWatchdogStallStart;"
-                          + "   if(stalledMs >= 6000 && !window.__keilerWatchdogKickDone){"
+                          + "   if(stalledMs >= 5500 && !window.__keilerWatchdogKickDone){"
                           + "    window.__keilerWatchdogKickDone = true;"
                           + "    if(mp && typeof mp.playVideo === 'function'){ try{ if(!window.__keilerUserMuted && typeof mp.unMute === 'function') mp.unMute(); mp.playVideo(); }catch(e){} }"
                           + "    else { try{ var pk = v.play(); if(pk && pk.catch) pk.catch(function(){}); }catch(e){} }"
                           + "   }"
-                          + "   if(stalledMs >= 10500 && !window.__keilerWatchdogReloadSent){"
+                          + "   if(stalledMs >= 9000 && !window.__keilerWatchdogReloadSent){"
                           + "    window.__keilerWatchdogReloadSent = true;"
                           + "    var stallResume = Math.max(0, Math.floor(window.__keilerLastGoodTime || ctNow || 0));"
                           + "    if(window.YTPlayerBridge && window.YTPlayerBridge.onDeckNeedsReload){ window.YTPlayerBridge.onDeckNeedsReload(getCurrentVideoId(mp), stallResume); }"
                           + "   }"
-                          + "   if(stalledMs >= 16000 && !window.__keilerWatchdogStallSent){"
+                          + "   if(stalledMs >= 14000 && !window.__keilerWatchdogStallSent){"
                           + "    window.__keilerWatchdogStallSent = true;"
                           + "    window.__keilerEndedSent = true;"
                           + "    try{ v.volume = 0; v.pause(); }catch(e){}"
@@ -2267,8 +2494,8 @@ jobs:
                           + "  if(window.YTPlayerBridge) window.YTPlayerBridge.onPlaybackState(playing);"
                           + " }"
                           + " if(!window.__keilerCrossfading && isFinite(v.duration) && v.duration > 3){"
-                          + "  if(window.YTPlayerBridge && window.YTPlayerBridge.onProgress){"
-                          + "   window.YTPlayerBridge.onProgress(v.currentTime, v.duration, playing);"
+                          + "  if(window.YTPlayerBridge && window.YTPlayerBridge.onTimeUpdate){"
+                          + "   window.YTPlayerBridge.onTimeUpdate(v.currentTime, v.duration, playing);"
                           + "  }"
                           + " }"
                           + " if(!window.__keilerAutoDj && !window.__keilerCrossfading && isFinite(v.duration) && v.duration > 12){"
@@ -2363,7 +2590,7 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  public void onProgress(double currentTime, double duration, boolean playing) {
+                  public void onTimeUpdate(double currentTime, double duration, boolean playing) {
                       mainHandler.post(() -> {
                           if (deckIndex != activeDeck || isCrossfading || appInBackground) return;
 
@@ -2572,9 +2799,9 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  public void seekTo(double targetSec) {
+                  public void seekTo(double seconds) {
                       mainHandler.post(() -> {
-                          double safeTarget = Math.max(0.0, targetSec);
+                          double safeTarget = Math.max(0.0, seconds);
                           lastUiTimeUpdateMs = 0L;
                           String js = String.format(Locale.US,
                                   "(function(){"
