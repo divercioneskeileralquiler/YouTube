@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -2688,7 +2687,7 @@
                     window.AndroidBridge.setUseAppKeyboard(appState.brand.useAppKeyboard !== false);
                 }
                 if (typeof window.AndroidBridge.setVideoQualityMode === 'function') {
-                    window.AndroidBridge.setVideoQualityMode(appState.brand.videoQuality || 'auto_max');
+                    window.AndroidBridge.setVideoQualityMode(typeof getResolvedNativeQualityMode === 'function' ? getResolvedNativeQualityMode() : (appState.brand.videoQuality || 'hd1080'));
                 }
                 if (typeof window.AndroidBridge.setSkipAdsEnabled === 'function') {
                     window.AndroidBridge.setSkipAdsEnabled(appState.brand.skipAdsEnabled !== false);
@@ -3565,6 +3564,7 @@
                         notifyNativeTrackAudioOnly(initialTrack);
                         if (typeof window.AndroidBridge.loadVideo === 'function') {
                             window.AndroidBridge.loadVideo(initialTrack.id, initialTrack.title);
+                            scheduleNativeQualityBoost();
                         }
                     }
                 } else {
@@ -3797,6 +3797,23 @@
             if (!skipCloud) scheduleCloudPush();
         }
 
+        function updateSavedListsBadge() {
+            const el = document.getElementById('saved-lists-badge');
+            if (el) el.textContent = String((appState.savedPlaylists || []).length);
+        }
+
+        function updateHistoryBadge() {
+            const el = document.getElementById('history-count-badge');
+            if (el) el.textContent = String((appState.history || []).length);
+        }
+
+        function updateApiStatusIndicator() {
+            const dot = document.getElementById('api-status-dot');
+            if (!dot) return;
+            const hasKey = !!(appState.brand && appState.brand.ytApiKey && appState.brand.ytApiKey.trim());
+            dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+        }
+
         function addTrackToHistory(track) {
             if (!track || !track.id) return;
             const entry = {
@@ -3806,25 +3823,15 @@
                 category: track.category || 'Reproducido',
                 playedAt: Date.now()
             };
-            appState.history = [entry, ...appState.history.filter(h => h.id !== entry.id)].slice(0, 100);
+            appState.history = [entry, ...(appState.history || []).filter(h => h && h.id !== entry.id)].slice(0, 60);
             saveHistory();
             if (appState.activeCategory === 'historial') renderCategoryContent('historial');
         }
 
-        function updateSavedListsBadge() {
-            const el = document.getElementById('saved-lists-badge');
-            if (el) el.textContent = appState.savedPlaylists.length;
-        }
-
-        function updateHistoryBadge() {
-            const el = document.getElementById('history-count-badge');
-            if (el) el.textContent = appState.history.length;
-        }
-
-        function updateApiStatusIndicator() {
-            const dot = document.getElementById('api-status-dot');
-            if (!dot) return;
-            dot.className = appState.brand.ytApiKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+        function isKaraokeVisualGuardActive(track = null) {
+            if (appState.karaokeMode) return true;
+            const t = track || currentTrack();
+            return !!(t && /karaoke/i.test(t.title || ''));
         }
 
         function toggleKaraokeMode() {
@@ -3840,15 +3847,29 @@
                 banner.classList.remove('hidden');
                 input.placeholder = 'Escribe canción o artista para buscar SOLO KARAOKE...';
                 icon.className = 'fa-solid fa-microphone-lines absolute left-3.5 text-pink-400 text-xs sm:text-sm pointer-events-none z-10';
+                // Ocultar de inmediato cualquier Logo Animado o Visualizador DJ activo para no tapar la letra
+                hideLogoPromoOverlay();
+                clearTimeout(visualizerAutoTimer);
+                if (IS_NATIVE_APK) {
+                    if (appState.audioOnlyMode && window.AndroidBridge && typeof window.AndroidBridge.setDjMode === 'function') {
+                        try { window.AndroidBridge.setDjMode(false); } catch (e) {}
+                    }
+                    appState.audioOnlyMode = false;
+                    updateVisualizerButtonUI();
+                    notifyNativeTrackAudioOnly(currentTrack());
+                } else {
+                    setWebVisualizerActive(false);
+                }
                 selectCategory('karaoke');
-                showSingleToast('🎤 Modo Karaoke activado: solo canciones Karaoke con letra', 'success');
+                showSingleToast('🎤 Modo Karaoke activado: animaciones automáticas pausadas', 'success');
             } else {
                 btn.classList.remove('karaoke-active-btn');
                 btn.classList.add('bg-stage-card', 'text-zinc-200');
                 banner.classList.add('hidden');
                 input.placeholder = 'Buscar en YouTube (ej. Boza, Bad Bunny, merengue) o pegar link...';
                 icon.className = 'fa-solid fa-magnifying-glass absolute left-3.5 text-zinc-400 text-xs sm:text-sm pointer-events-none z-10';
-                showSingleToast('Modo Karaoke desactivado (búsqueda normal)', 'info');
+                evaluateSmartVisualizerForTrack(currentTrack());
+                showSingleToast('Modo Karaoke desactivado (búsqueda y animaciones normales)', 'info');
             }
             loadSimilarTracks(currentTrack(), true);
             scheduleRemoteStatePublish();
@@ -3875,7 +3896,8 @@
         }
 
         function notifyNativeTrackAudioOnly(track) {
-            currentTrackIsAudioOnly = isAudioOnlyTrack(track);
+            const karaokeGuard = isKaraokeVisualGuardActive(track);
+            currentTrackIsAudioOnly = !karaokeGuard && isAudioOnlyTrack(track);
             if (IS_NATIVE_APK && typeof window.AndroidBridge.setTrackAudioOnly === 'function') {
                 window.AndroidBridge.setTrackAudioOnly(
                     currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false,
@@ -3888,12 +3910,13 @@
         function evaluateSmartVisualizerForTrack(track) {
             clearTimeout(visualizerAutoTimer);
             visualizerManualOverride = null;
-            currentTrackIsAudioOnly = isAudioOnlyTrack(track);
+            const karaokeGuard = isKaraokeVisualGuardActive(track);
+            currentTrackIsAudioOnly = !karaokeGuard && isAudioOnlyTrack(track);
             notifyNativeTrackAudioOnly(track);
 
             if (IS_NATIVE_APK) return;
 
-            if (currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false) {
+            if (!karaokeGuard && currentTrackIsAudioOnly && appState.brand.autoVisualizer !== false) {
                 scheduleVisualizerAutoActivation(3);
             } else {
                 setWebVisualizerActive(false);
@@ -3902,9 +3925,9 @@
 
         function scheduleVisualizerAutoActivation(seconds) {
             clearTimeout(visualizerAutoTimer);
-            if (IS_NATIVE_APK || appState.brand.autoVisualizer === false || !currentTrackIsAudioOnly) return;
+            if (IS_NATIVE_APK || appState.brand.autoVisualizer === false || !currentTrackIsAudioOnly || isKaraokeVisualGuardActive()) return;
             visualizerAutoTimer = setTimeout(() => {
-                if (currentTrackIsAudioOnly && visualizerManualOverride !== false) {
+                if (!isKaraokeVisualGuardActive() && currentTrackIsAudioOnly && visualizerManualOverride !== false) {
                     setWebVisualizerActive(true);
                 }
             }, Math.max(2, seconds) * 1000);
@@ -6541,6 +6564,7 @@
                 if (window.AndroidBridge && typeof window.AndroidBridge.loadVideo === 'function') {
                     window.AndroidBridge.loadVideo(track.id, track.title || '');
                     applyCurrentVolumeToPlayer(true);
+                    scheduleNativeQualityBoost();
                 }
             } else if (usingDirectFallback) {
                 const iframe = document.getElementById('yt-player-frame');
@@ -6932,6 +6956,7 @@
             const intervalMin = Math.max(1, Number(appState.brand.promoIntervalMin) || 10);
             logoPromoIntervalTimer = setInterval(() => {
                 if (appState.remoteRole === 'controller') return;
+                if (isKaraokeVisualGuardActive()) return;
                 const curtain = document.getElementById('curtain-screen');
                 if (curtain && !curtain.classList.contains('hidden')) return;
                 showLogoPromoOverlay();
@@ -9240,6 +9265,7 @@
                 appState.isPlaying = true;
                 syncPlayPauseIconUI(true);
                 setMixNowButtonBusy(false);
+                scheduleNativeQualityBoost();
 
                 updateNowPlayingUI();
                 renderQueue();
@@ -9664,6 +9690,30 @@
         };
         let dynamicQualityStepDown = 0;
         let qualityBufferingTimer = null;
+        let nativeQualityBoostTimers = [];
+
+        function getResolvedNativeQualityMode() {
+            const targetQ = getOptimalYouTubeQuality();
+            if (targetQ === 'large' || targetQ === 'medium') return 'large';
+            if (targetQ === 'hd720') return 'hd720';
+            return 'hd1080';
+        }
+
+        function scheduleNativeQualityBoost() {
+            nativeQualityBoostTimers.forEach(t => clearTimeout(t));
+            nativeQualityBoostTimers = [];
+            if (!IS_NATIVE_APK || !window.AndroidBridge || typeof window.AndroidBridge.setVideoQualityMode !== 'function') return;
+
+            const resolved = getResolvedNativeQualityMode();
+            [1500, 3500, 6500].forEach(delayMs => {
+                const t = setTimeout(() => {
+                    try {
+                        window.AndroidBridge.setVideoQualityMode(resolved);
+                    } catch (e) {}
+                }, delayMs);
+                nativeQualityBoostTimers.push(t);
+            });
+        }
 
         function getConnectionMetrics() {
             const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -9716,7 +9766,7 @@
 
             if (IS_NATIVE_APK && window.AndroidBridge && typeof window.AndroidBridge.setVideoQualityMode === 'function') {
                 try {
-                    window.AndroidBridge.setVideoQualityMode(appState.brand.videoQuality || 'auto_max');
+                    window.AndroidBridge.setVideoQualityMode(getResolvedNativeQualityMode());
                 } catch (e) {}
             }
 
