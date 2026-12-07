@@ -526,13 +526,97 @@
             35% { opacity: 1; transform: rotate(12deg) scale(1.06); }
             100% { opacity: 1; transform: rotate(0deg) scale(1); }
         }
+        @keyframes keiler-logo-bass {
+            0%, 100% { transform: scale(0.94); filter: drop-shadow(0 0 18px var(--brand-glow)); }
+            22% { transform: scale(1.13); filter: drop-shadow(0 0 38px var(--brand-primary)) brightness(1.18); }
+            45% { transform: scale(0.97); }
+            68% { transform: scale(1.10); filter: drop-shadow(0 0 32px #a855f7) brightness(1.12); }
+        }
+        @keyframes keiler-logo-bounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-22px) scale(1.05); }
+            50% { transform: translateY(4px) scale(0.96, 1.04); }
+            75% { transform: translateY(-12px) scale(1.03); }
+        }
+        @keyframes keiler-logo-flip360 {
+            0% { transform: perspective(900px) rotateY(0deg) scale(0.92); }
+            50% { transform: perspective(900px) rotateY(180deg) scale(1.08); }
+            100% { transform: perspective(900px) rotateY(360deg) scale(0.96); }
+        }
+        @keyframes keiler-logo-rgb {
+            0% { transform: scale(0.98); filter: hue-rotate(0deg) drop-shadow(0 0 26px #00f0ff); }
+            33% { transform: scale(1.06); filter: hue-rotate(120deg) drop-shadow(0 0 34px #ec4899); }
+            66% { transform: scale(1.01); filter: hue-rotate(240deg) drop-shadow(0 0 34px #f59e0b); }
+            100% { transform: scale(0.98); filter: hue-rotate(360deg) drop-shadow(0 0 26px #00f0ff); }
+        }
+        @keyframes keiler-logo-pendulum {
+            0%, 100% { transform: perspective(900px) rotateZ(-9deg) rotateX(8deg) scale(1); }
+            50% { transform: perspective(900px) rotateZ(9deg) rotateX(-8deg) scale(1.06); }
+        }
+        @keyframes keiler-logo-rubber {
+            0%, 100% { transform: scale3d(1, 1, 1); }
+            25% { transform: scale3d(1.16, 0.86, 1); }
+            45% { transform: scale3d(0.88, 1.14, 1); }
+            65% { transform: scale3d(1.08, 0.94, 1); }
+            82% { transform: scale3d(0.97, 1.03, 1); }
+        }
+        @keyframes keiler-logo-disco {
+            0%, 100% { transform: scale(0.96) rotate(-3deg); filter: brightness(1) drop-shadow(0 0 18px var(--brand-glow)); }
+            30% { transform: scale(1.09) rotate(3deg); filter: brightness(1.38) drop-shadow(0 0 40px #ffffff); }
+            60% { transform: scale(0.99) rotate(-2deg); filter: brightness(1.1) drop-shadow(0 0 26px #a855f7); }
+        }
+        @keyframes keiler-logo-orbit {
+            0% { transform: translate(0px, -12px) scale(1); }
+            25% { transform: translate(14px, 0px) scale(1.05); }
+            50% { transform: translate(0px, 12px) scale(1); }
+            75% { transform: translate(-14px, 0px) scale(1.05); }
+            100% { transform: translate(0px, -12px) scale(1); }
+        }
         .keiler-stage-pop-anim {
             animation: keiler-stage-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
-        .keiler-promo-neon_3d { animation: keiler-logo-3d 3.2s ease-in-out infinite alternate; }
-        .keiler-promo-zoom_glow { animation: keiler-logo-zoom 2.8s ease-in-out infinite alternate; }
-        .keiler-promo-float_pulse { animation: keiler-logo-float 3s ease-in-out infinite alternate; }
-        .keiler-promo-spin_reveal { animation: keiler-logo-spin 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .keiler-promo-neon_3d { animation: keiler-logo-3d 2.6s ease-in-out infinite alternate; }
+        .keiler-promo-zoom_glow { animation: keiler-logo-zoom 2.4s ease-in-out infinite alternate; }
+        .keiler-promo-float_pulse { animation: keiler-logo-float 2.6s ease-in-out infinite alternate; }
+        .keiler-promo-spin_reveal { animation: keiler-logo-spin 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .keiler-promo-bass_drop { animation: keiler-logo-bass 1.35s ease-in-out infinite; }
+        .keiler-promo-party_bounce { animation: keiler-logo-bounce 1.8s ease-in-out infinite; }
+        .keiler-promo-flip_360 { animation: keiler-logo-flip360 2.6s ease-in-out infinite; }
+        .keiler-promo-rgb_glow { animation: keiler-logo-rgb 2.8s linear infinite; }
+        .keiler-promo-pendulum_3d { animation: keiler-logo-pendulum 2.4s ease-in-out infinite; }
+        .keiler-promo-rubber_pop { animation: keiler-logo-rubber 1.7s ease-in-out infinite; }
+        .keiler-promo-disco_flash { animation: keiler-logo-disco 1.6s ease-in-out infinite; }
+        .keiler-promo-orbit_float { animation: keiler-logo-orbit 2.6s linear infinite; }
+
+        /* Centrado absoluto blindado en cualquier TV, Tablet o WebView Android */
+        #logo-promo-overlay:not(.hidden) {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        #logo-promo-inner {
+            margin: 0 auto !important;
+            width: 100% !important;
+            max-width: 56rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+        }
+        #logo-promo-stage {
+            width: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-400 selection:text-black">
@@ -1324,10 +1408,19 @@
                         <div>
                             <label for="cfg-promo-effect" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Efecto</label>
                             <select id="cfg-promo-effect" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                                <option value="auto_cycle">🔄 Todas en bucle (Automático)</option>
                                 <option value="neon_3d">Giro 3D Neón</option>
                                 <option value="zoom_glow">Zoom Destello</option>
                                 <option value="float_pulse">Pulso Flotante</option>
                                 <option value="spin_reveal">Entrada Giratoria</option>
+                                <option value="bass_drop">Latido DJ (Bass Drop)</option>
+                                <option value="party_bounce">Rebote Fiesta</option>
+                                <option value="flip_360">Voltereta 3D 360°</option>
+                                <option value="rgb_glow">Resplandor Arcoíris RGB</option>
+                                <option value="pendulum_3d">Péndulo 3D</option>
+                                <option value="rubber_pop">Elástico (Rubber Pop)</option>
+                                <option value="disco_flash">Destello Discoteca</option>
+                                <option value="orbit_float">Órbita Flotante</option>
                             </select>
                         </div>
                     </div>
@@ -2336,13 +2429,13 @@
 
     <!-- OVERLAY CENTRAL PARA ANIMACIÓN DE LOGO PROPIO + CONTACTO (AUTOMÁTICO Y REMOTO) -->
     <div id="logo-promo-overlay" onclick="hideLogoPromoOverlay()" class="hidden fixed inset-0 z-[109] bg-black/45 backdrop-blur-[2px] items-center justify-center p-6 pointer-events-auto">
-        <div class="keiler-stage-pop-anim relative flex flex-col items-center justify-center text-center max-w-3xl w-full gap-4">
+        <div id="logo-promo-inner" class="keiler-stage-pop-anim relative flex flex-col items-center justify-center text-center max-w-3xl w-full mx-auto gap-4">
             <div class="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full ambient-radial-glow opacity-55 pointer-events-none"></div>
-            <div id="logo-promo-stage" class="relative z-10 flex items-center justify-center max-w-[82vw] max-h-[48vh]"></div>
-            <div id="logo-promo-brand-title" class="relative z-10 font-display text-2xl sm:text-5xl font-extrabold tracking-tight brand-title-gradient uppercase drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+            <div id="logo-promo-stage" class="relative z-10 flex items-center justify-center w-full max-w-[82vw] max-h-[48vh]"></div>
+            <div id="logo-promo-brand-title" class="relative z-10 font-display text-2xl sm:text-5xl font-extrabold tracking-tight brand-title-gradient uppercase drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] text-center">
                 DIVERSIONES KEILER
             </div>
-            <div id="logo-promo-contact-pill" class="hidden relative z-10 px-5 sm:px-8 py-2.5 sm:py-3 rounded-full bg-[#090d18]/92 border-2 brand-border brand-shadow text-sm sm:text-xl font-bold text-white tracking-wide"></div>
+            <div id="logo-promo-contact-pill" class="hidden relative z-10 px-5 sm:px-8 py-2.5 sm:py-3 rounded-full bg-[#090d18]/92 border-2 brand-border brand-shadow text-sm sm:text-xl font-bold text-white tracking-wide text-center"></div>
         </div>
     </div>
 
@@ -2412,7 +2505,7 @@
             promoEnabled: false,
             promoIntervalMin: 10,
             promoDurationSec: 8,
-            promoEffect: 'neon_3d',
+            promoEffect: 'auto_cycle',
             promoContact: '',
             promoMediaUrl: '',
             promoMediaData: null,
@@ -5791,6 +5884,22 @@
         let liveStageBannerTimer = null;
         let logoPromoHideTimer = null;
         let logoPromoIntervalTimer = null;
+        let logoPromoCycleTimer = null;
+        let logoPromoEffectCursor = 0;
+        const LOGO_PROMO_EFFECTS = [
+            'neon_3d',
+            'zoom_glow',
+            'float_pulse',
+            'spin_reveal',
+            'bass_drop',
+            'party_bounce',
+            'flip_360',
+            'rgb_glow',
+            'pendulum_3d',
+            'rubber_pop',
+            'disco_flash',
+            'orbit_float'
+        ];
         let upNextHideTimer = null;
         let upNextStartDelayTimer = null;
         let upNextEndTriggeredTrackId = '';
@@ -6713,7 +6822,7 @@
             document.getElementById('cfg-promo-enabled').checked = !!tempBrand.promoEnabled;
             document.getElementById('cfg-promo-interval').value = String(tempBrand.promoIntervalMin || 10);
             document.getElementById('cfg-promo-duration').value = String(tempBrand.promoDurationSec || 8);
-            document.getElementById('cfg-promo-effect').value = tempBrand.promoEffect || 'neon_3d';
+            document.getElementById('cfg-promo-effect').value = tempBrand.promoEffect || 'auto_cycle';
             document.getElementById('cfg-promo-contact').value = tempBrand.promoContact || '';
             document.getElementById('cfg-promo-media-url').value = tempBrand.promoMediaUrl || '';
             document.getElementById('btn-remove-promo-media').classList.toggle('hidden', !tempBrand.promoMediaData);
@@ -6804,24 +6913,37 @@
         }
 
         function previewLogoPromoFromSettings() {
-            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'neon_3d';
+            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'auto_cycle';
             tempBrand.promoContact = document.getElementById('cfg-promo-contact').value.trim();
             tempBrand.promoMediaUrl = document.getElementById('cfg-promo-media-url').value.trim();
             tempBrand.promoDurationSec = Number(document.getElementById('cfg-promo-duration').value) || 8;
+            const prevBrand = appState.brand;
             appState.brand = { ...appState.brand, ...tempBrand };
-            closeBrandModal();
             showLogoPromoOverlay();
+            appState.brand = prevBrand;
         }
 
         function setupLogoPromoScheduler() {
-            clearInterval(logoPromoIntervalTimer);
+            if (logoPromoIntervalTimer) {
+                clearInterval(logoPromoIntervalTimer);
+                logoPromoIntervalTimer = null;
+            }
             if (!appState.brand || !appState.brand.promoEnabled) return;
-            const intervalMs = Math.max(1, Number(appState.brand.promoIntervalMin) || 10) * 60 * 1000;
+            const intervalMin = Math.max(1, Number(appState.brand.promoIntervalMin) || 10);
             logoPromoIntervalTimer = setInterval(() => {
-                if (appState.remoteRole !== 'controller') {
-                    showLogoPromoOverlay();
-                }
-            }, intervalMs);
+                if (appState.remoteRole === 'controller') return;
+                const curtain = document.getElementById('curtain-screen');
+                if (curtain && !curtain.classList.contains('hidden')) return;
+                showLogoPromoOverlay();
+            }, intervalMin * 60 * 1000);
+        }
+
+        function applyLogoPromoEffectClass(effectKey) {
+            const target = document.getElementById('logo-promo-anim-target');
+            if (!target) return;
+            LOGO_PROMO_EFFECTS.forEach(k => target.classList.remove(`keiler-promo-${k}`));
+            void target.offsetWidth;
+            target.classList.add(`keiler-promo-${effectKey}`);
         }
 
         function showLogoPromoOverlay() {
@@ -6832,22 +6954,32 @@
             if (!overlay || !stage) return;
 
             hideLiveStageBanner();
-            const effect = appState.brand.promoEffect || 'neon_3d';
-            const animCls = `keiler-promo-${effect}`;
+            clearInterval(logoPromoCycleTimer);
+
+            const configuredEffect = appState.brand.promoEffect || 'auto_cycle';
+            const isAutoCycle = configuredEffect === 'auto_cycle' || !LOGO_PROMO_EFFECTS.includes(configuredEffect);
+            const initialEffect = isAutoCycle
+                ? LOGO_PROMO_EFFECTS[logoPromoEffectCursor % LOGO_PROMO_EFFECTS.length]
+                : configuredEffect;
+            if (isAutoCycle) {
+                logoPromoEffectCursor = (logoPromoEffectCursor + 1) % LOGO_PROMO_EFFECTS.length;
+            }
+
+            const animCls = `keiler-promo-${initialEffect}`;
             const mediaUrl = (appState.brand.promoMediaUrl || '').trim();
             const mediaData = appState.brand.promoMediaData;
             const isVideoUrl = /\.(mp4|webm)(\?.*)?$/i.test(mediaUrl);
 
             if (mediaData && appState.brand.promoMediaType === 'video') {
-                stage.innerHTML = `<video src="${mediaData}" autoplay loop muted playsinline class="max-h-[44vh] max-w-[78vw] rounded-3xl shadow-2xl border-2 brand-border"></video>`;
+                stage.innerHTML = `<video id="logo-promo-anim-target" src="${mediaData}" autoplay loop muted playsinline class="${animCls} max-h-[44vh] max-w-[78vw] mx-auto rounded-3xl shadow-2xl border-2 brand-border"></video>`;
             } else if (mediaData) {
-                stage.innerHTML = `<img src="${mediaData}" alt="Logo" class="${animCls} max-h-[44vh] max-w-[78vw] object-contain drop-shadow-[0_0_24px_rgba(0,240,255,0.55)]">`;
+                stage.innerHTML = `<img id="logo-promo-anim-target" src="${mediaData}" alt="Logo" class="${animCls} max-h-[44vh] max-w-[78vw] mx-auto object-contain drop-shadow-[0_0_24px_rgba(0,240,255,0.55)]">`;
             } else if (mediaUrl && isVideoUrl) {
-                stage.innerHTML = `<video src="${mediaUrl}" autoplay loop muted playsinline class="max-h-[44vh] max-w-[78vw] rounded-3xl shadow-2xl border-2 brand-border"></video>`;
+                stage.innerHTML = `<video id="logo-promo-anim-target" src="${mediaUrl}" autoplay loop muted playsinline class="${animCls} max-h-[44vh] max-w-[78vw] mx-auto rounded-3xl shadow-2xl border-2 brand-border"></video>`;
             } else if (mediaUrl) {
-                stage.innerHTML = `<img src="${mediaUrl}" alt="Logo" class="${animCls} max-h-[44vh] max-w-[78vw] object-contain drop-shadow-[0_0_24px_rgba(0,240,255,0.55)]">`;
+                stage.innerHTML = `<img id="logo-promo-anim-target" src="${mediaUrl}" alt="Logo" class="${animCls} max-h-[44vh] max-w-[78vw] mx-auto object-contain drop-shadow-[0_0_24px_rgba(0,240,255,0.55)]">`;
             } else {
-                stage.innerHTML = `<div class="${animCls} w-40 h-40 sm:w-52 sm:h-52 rounded-[2.2rem] bg-stage-card border-2 brand-border logo-glow-light flex items-center justify-center p-5 overflow-hidden">${getAnimatedLogoMarkup()}</div>`;
+                stage.innerHTML = `<div id="logo-promo-anim-target" class="${animCls} w-40 h-40 sm:w-52 sm:h-52 mx-auto rounded-[2.2rem] bg-stage-card border-2 brand-border logo-glow-light flex items-center justify-center p-5 overflow-hidden">${getAnimatedLogoMarkup()}</div>`;
             }
 
             if (titleEl) titleEl.textContent = appState.brand.name || 'DIVERSIONES KEILER';
@@ -6860,6 +6992,18 @@
             overlay.classList.remove('hidden');
             overlay.classList.add('flex');
 
+            if (isAutoCycle) {
+                logoPromoCycleTimer = setInterval(() => {
+                    if (overlay.classList.contains('hidden')) {
+                        clearInterval(logoPromoCycleTimer);
+                        return;
+                    }
+                    const nextEffect = LOGO_PROMO_EFFECTS[logoPromoEffectCursor % LOGO_PROMO_EFFECTS.length];
+                    logoPromoEffectCursor = (logoPromoEffectCursor + 1) % LOGO_PROMO_EFFECTS.length;
+                    applyLogoPromoEffectClass(nextEffect);
+                }, 2800);
+            }
+
             clearTimeout(logoPromoHideTimer);
             const durMs = Math.max(3, Number(appState.brand.promoDurationSec) || 8) * 1000;
             logoPromoHideTimer = setTimeout(() => {
@@ -6869,6 +7013,7 @@
 
         function hideLogoPromoOverlay() {
             clearTimeout(logoPromoHideTimer);
+            clearInterval(logoPromoCycleTimer);
             const overlay = document.getElementById('logo-promo-overlay');
             if (overlay) {
                 overlay.classList.add('hidden');
@@ -6916,7 +7061,7 @@
             tempBrand.promoEnabled = !!document.getElementById('cfg-promo-enabled').checked;
             tempBrand.promoIntervalMin = Number(document.getElementById('cfg-promo-interval').value) || 10;
             tempBrand.promoDurationSec = Number(document.getElementById('cfg-promo-duration').value) || 8;
-            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'neon_3d';
+            tempBrand.promoEffect = document.getElementById('cfg-promo-effect').value || 'auto_cycle';
             tempBrand.promoContact = document.getElementById('cfg-promo-contact').value.trim();
             tempBrand.promoMediaUrl = document.getElementById('cfg-promo-media-url').value.trim();
 
