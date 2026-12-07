@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -1568,6 +1567,40 @@
                 </div>
 
                 <div id="remote-role-controller-view" class="hidden space-y-3.5">
+                    <!-- 1. BUSCADOR REMOTO ARRIBA DEL TODO CON AUTOCOMPLETADO EN VIVO -->
+                    <div class="relative space-y-2">
+                        <form onsubmit="handleRemoteSearchSubmit(event)" class="flex items-center gap-1.5">
+                            <div class="relative flex-1 flex items-center min-w-0">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 text-zinc-400 text-xs pointer-events-none z-10"></i>
+                                <input
+                                    id="remote-search-input"
+                                    type="text"
+                                    autocomplete="off"
+                                    oninput="handleRemoteSearchInput(this.value)"
+                                    onfocus="showRemoteSuggestionsIfText()"
+                                    placeholder="Buscar canción o pegar link para la TV..."
+                                    style="background-color:#07090e;color:#ffffff;-webkit-text-fill-color:#ffffff;"
+                                    class="w-full bg-[#07090e] border border-cyan-400/40 focus:brand-border rounded-xl pl-8 pr-8 py-2.5 text-xs text-white outline-none min-w-0"
+                                >
+                                <span
+                                    id="btn-clear-remote-search"
+                                    role="button"
+                                    tabindex="0"
+                                    onclick="clearRemoteSearchInput()"
+                                    style="background:transparent;border:0;"
+                                    class="hidden absolute right-2 text-zinc-300 hover:text-white p-1 rounded-full flex items-center justify-center cursor-pointer"
+                                    title="Limpiar búsqueda"
+                                >
+                                    <i class="fa-solid fa-xmark text-xs"></i>
+                                </span>
+                            </div>
+                            <button type="button" id="remote-search-karaoke-btn" onclick="toggleRemoteSearchKaraoke()" class="px-2.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-400/30 text-pink-300 font-bold text-xs shrink-0 transition" title="Buscar solo Karaoke con letra">🎤</button>
+                            <button type="submit" class="px-3.5 py-2.5 rounded-xl brand-bg text-zinc-950 font-bold text-xs shrink-0">Buscar</button>
+                        </form>
+                        <div id="remote-autocomplete-dropdown" style="background-color:#0b0f19;color:#ffffff;" class="hidden absolute left-0 right-0 top-[44px] bg-[#0b0f19] border border-cyan-400/45 rounded-2xl shadow-2xl overflow-hidden z-50"></div>
+                        <div id="remote-search-results" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+                    </div>
+
                     <div class="p-3 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-3">
                         <img id="remote-now-thumb" src="https://placehold.co/160x90/0f131c/00f0ff?text=CABINA" alt="" class="w-16 h-10 rounded-lg object-cover bg-black shrink-0 border border-white/10">
                         <div class="min-w-0 flex-1">
@@ -1598,12 +1631,25 @@
                         </button>
                     </div>
 
-                    <!-- Control de Volumen y Mute -->
+                    <!-- Control de Volumen y Mute (con bloqueo anti-rebote) -->
                     <div class="p-2.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center gap-2.5">
-                        <button type="button" id="remote-vol-mute-btn" onclick="sendRemoteCmd('toggleMute')" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition" title="Silenciar / Activar sonido">
+                        <button type="button" id="remote-vol-mute-btn" onclick="handleRemoteMuteClick()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition" title="Silenciar / Activar sonido">
                             <i id="remote-vol-icon" class="fa-solid fa-volume-high text-xs brand-text"></i>
                         </button>
-                        <input id="remote-vol-slider" type="range" min="0" max="100" value="100" oninput="handleRemoteVolumeInput(this.value)" class="flex-1 accent-cyan-400 cursor-pointer">
+                        <input
+                            id="remote-vol-slider"
+                            type="range"
+                            min="0"
+                            max="100"
+                            value="100"
+                            onpointerdown="handleRemoteVolumeStart()"
+                            ontouchstart="handleRemoteVolumeStart()"
+                            oninput="handleRemoteVolumeInput(this.value)"
+                            onchange="handleRemoteVolumeCommit(this.value)"
+                            onpointerup="handleRemoteVolumeEnd()"
+                            ontouchend="handleRemoteVolumeEnd()"
+                            class="flex-1 accent-cyan-400 cursor-pointer"
+                        >
                         <span id="remote-vol-label" class="text-[11px] font-mono font-bold text-cyan-300 w-10 text-right shrink-0">100%</span>
                     </div>
 
@@ -1645,35 +1691,101 @@
                         </button>
                     </div>
 
-                    <!-- Selector Remoto de Género Auto-DJ y Calidad de Video de la TV -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-2xl bg-[#07090e] border border-white/10">
-                        <div class="flex flex-col gap-1">
-                            <label for="remote-autodj-genre-select" class="text-[10px] font-bold uppercase text-zinc-400">🎧 Género Auto-DJ en TV</label>
-                            <div class="flex gap-1.5">
-                                <select id="remote-autodj-genre-select" class="flex-1 bg-[#0f131c] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-white outline-none min-w-0">
-                                    <option value="merengue">💃 Merengue</option>
-                                    <option value="salsa">🎺 Salsa</option>
-                                    <option value="reggae_plena">🇵🇦 Reggae / Plena</option>
-                                    <option value="reggaeton">🔥 Reggaetón</option>
-                                    <option value="tipico">🪗 Típico Panameño</option>
-                                    <option value="bachata">🌹 Bachata</option>
-                                    <option value="electronica">⚡ Electrónica / Guaracha</option>
-                                    <option value="retro">🎸 Rock / Pop Retro</option>
-                                    <option value="lounge">🥂 Lounge / Cóctel</option>
-                                    <option value="karaoke">🎤 Karaoke Party</option>
-                                </select>
-                                <button type="button" onclick="sendRemoteAutoDjGenre()" class="px-2.5 py-1.5 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">Poner</button>
+                    <!-- CONFIGURACIÓN COMPLETA DE AUTO-DJ PRO EN CONTROL REMOTO (DESPLEGABLE) -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-cyan-500/30 space-y-2.5">
+                        <button type="button" id="remote-autodj-panel-toggle" onclick="toggleRemoteAutoDjPanel()" class="w-full flex items-center justify-between gap-2 text-left">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="fa-solid fa-sliders text-cyan-400 text-xs shrink-0"></i>
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-extrabold text-white truncate">🎧 Configurar Auto-DJ Pro Completo</div>
+                                    <div id="remote-autodj-summary" class="text-[10px] text-zinc-400 truncate">1 género • Crossfade 8s • Hits</div>
+                                </div>
+                            </div>
+                            <i id="remote-autodj-chevron" class="fa-solid fa-chevron-down text-xs text-cyan-300 shrink-0 transition-transform"></i>
+                        </button>
+
+                        <div id="remote-autodj-full-panel" class="hidden space-y-3 pt-2.5 border-t border-white/10">
+                            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0f131c] border border-white/10">
+                                <label for="remote-autodj-enabled" class="text-[11px] font-bold text-white cursor-pointer">Activar Auto-DJ Pro en TV</label>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input id="remote-autodj-enabled" type="checkbox" onchange="markRemoteAutoDjEditing()" class="sr-only peer">
+                                    <div class="w-10 h-5 bg-zinc-700 rounded-full peer peer-checked:bg-cyan-400 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="text-[10px] font-bold uppercase text-zinc-400">Géneros (1 o varios)</span>
+                                    <span id="remote-autodj-selected-count" class="text-[10px] font-bold brand-text">1 seleccionado</span>
+                                </div>
+                                <div id="remote-autodj-genre-grid" class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" data-rgenre="merengue" onclick="toggleRemoteAutoDjGenre('merengue')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>💃</span><span class="truncate">Merengue</span></button>
+                                    <button type="button" data-rgenre="salsa" onclick="toggleRemoteAutoDjGenre('salsa')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🎺</span><span class="truncate">Salsa</span></button>
+                                    <button type="button" data-rgenre="reggae_plena" onclick="toggleRemoteAutoDjGenre('reggae_plena')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🇵🇦</span><span class="truncate">Reggae / Plena</span></button>
+                                    <button type="button" data-rgenre="reggaeton" onclick="toggleRemoteAutoDjGenre('reggaeton')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🔥</span><span class="truncate">Reggaetón</span></button>
+                                    <button type="button" data-rgenre="tipico" onclick="toggleRemoteAutoDjGenre('tipico')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🪗</span><span class="truncate">Típico Panameño</span></button>
+                                    <button type="button" data-rgenre="bachata" onclick="toggleRemoteAutoDjGenre('bachata')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🌹</span><span class="truncate">Bachata</span></button>
+                                    <button type="button" data-rgenre="electronica" onclick="toggleRemoteAutoDjGenre('electronica')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>⚡</span><span class="truncate">Electrónica</span></button>
+                                    <button type="button" data-rgenre="retro" onclick="toggleRemoteAutoDjGenre('retro')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🎸</span><span class="truncate">Rock / Pop Retro</span></button>
+                                    <button type="button" data-rgenre="lounge" onclick="toggleRemoteAutoDjGenre('lounge')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🥂</span><span class="truncate">Lounge / Cóctel</span></button>
+                                    <button type="button" data-rgenre="karaoke" onclick="toggleRemoteAutoDjGenre('karaoke')" class="autodj-genre-chip px-2.5 py-2 rounded-xl text-[11px] font-bold text-left flex items-center gap-1.5"><span>🎤</span><span class="truncate">Karaoke Party</span></button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label for="remote-autodj-mode" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Modo de Mezcla</label>
+                                    <select id="remote-autodj-mode" onchange="markRemoteAutoDjEditing()" class="w-full bg-[#0f131c] border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-white outline-none">
+                                        <option value="alternate">Alternar 1 a 1</option>
+                                        <option value="blocks">Tandas de 3</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="remote-autodj-crossfade" class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Crossfade</label>
+                                    <select id="remote-autodj-crossfade" onchange="markRemoteAutoDjEditing()" class="w-full bg-[#0f131c] border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-white outline-none">
+                                        <option value="4">4s (Rápido)</option>
+                                        <option value="6">6s (Dinámico)</option>
+                                        <option value="8" selected>8s (Estándar DJ)</option>
+                                        <option value="10">10s (Suave)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 p-2.5 rounded-xl bg-[#0f131c] border border-white/10 text-[11px]">
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="text-zinc-200 font-semibold">🔥 Solo canciones conocidas</span>
+                                    <input id="remote-autodj-only-hits" type="checkbox" checked onchange="markRemoteAutoDjEditing()" class="w-4 h-4 accent-cyan-400 rounded">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="text-zinc-200 font-semibold">💃 Solo canciones bailables</span>
+                                    <input id="remote-autodj-danceable-only" type="checkbox" checked onchange="markRemoteAutoDjEditing()" class="w-4 h-4 accent-cyan-400 rounded">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="text-zinc-200 font-semibold">✂️ Recortar finales largos</span>
+                                    <input id="remote-autodj-trim-outro" type="checkbox" checked onchange="markRemoteAutoDjEditing()" class="w-4 h-4 accent-cyan-400 rounded">
+                                </label>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="applyRemoteAutoDjConfig()" class="flex-1 py-2.5 px-3 rounded-xl brand-bg text-zinc-950 font-extrabold text-[11px] hover:brightness-110 transition">
+                                    ▶ Aplicar Auto-DJ en TV
+                                </button>
+                                <button type="button" onclick="sendRemoteCmd('mixNow')" class="py-2.5 px-3 rounded-xl bg-purple-600/35 hover:bg-purple-500/50 border border-purple-400/45 text-purple-100 font-bold text-[11px] transition shrink-0">
+                                    ⚡ Mezclar ya
+                                </button>
                             </div>
                         </div>
-                        <div class="flex flex-col gap-1">
-                            <label for="remote-quality-select" class="text-[10px] font-bold uppercase text-zinc-400">🎬 Calidad Video TV</label>
-                            <select id="remote-quality-select" onchange="sendRemoteVideoQuality(this.value)" class="w-full bg-[#0f131c] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-white outline-none">
-                                <option value="auto_max">⚡ Automática Máxima</option>
-                                <option value="hd1080">🔥 Full HD (1080p)</option>
-                                <option value="hd720">✨ HD (720p)</option>
-                                <option value="large">📶 Ahorro (480p)</option>
-                            </select>
-                        </div>
+                    </div>
+
+                    <!-- Selector Remoto de Calidad de Video de la TV -->
+                    <div class="p-2.5 rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-between gap-2">
+                        <label for="remote-quality-select" class="text-[10px] font-bold uppercase text-zinc-400 shrink-0">🎬 Calidad Video TV</label>
+                        <select id="remote-quality-select" onchange="sendRemoteVideoQuality(this.value)" class="flex-1 max-w-[200px] bg-[#0f131c] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-white outline-none">
+                            <option value="auto_max">⚡ Automática Máxima</option>
+                            <option value="hd1080">🔥 Full HD (1080p)</option>
+                            <option value="hd720">✨ HD (720p)</option>
+                            <option value="large">📶 Ahorro (480p)</option>
+                        </select>
                     </div>
 
                     <!-- Control Remoto del Visualizador DJ -->
@@ -1750,15 +1862,6 @@
                         </div>
                     </div>
 
-                    <div class="space-y-2 pt-2 border-t border-white/10">
-                        <form onsubmit="handleRemoteSearchSubmit(event)" class="flex gap-1.5">
-                            <input id="remote-search-input" type="text" placeholder="Buscar canción para mandar a cabina..." class="flex-1 bg-[#07090e] border border-white/15 focus:brand-border rounded-xl px-3 py-2 text-xs text-white outline-none min-w-0">
-                            <button type="button" id="remote-search-karaoke-btn" onclick="toggleRemoteSearchKaraoke()" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-400/30 text-pink-300 font-bold text-xs shrink-0 transition" title="Buscar solo Karaoke con letra">🎤</button>
-                            <button type="submit" class="px-3.5 py-2 rounded-xl brand-bg text-zinc-950 font-bold text-xs shrink-0">Buscar</button>
-                        </form>
-                        <div id="remote-search-results" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
-                    </div>
-
                     <div class="space-y-1.5 pt-2 border-t border-white/10">
                         <div class="flex items-center justify-between text-[11px]">
                             <span class="font-bold text-zinc-300">Cola en TV / Cabina</span>
@@ -1770,17 +1873,30 @@
                         <div id="remote-queue-list" class="space-y-1 max-h-44 overflow-y-auto"></div>
                     </div>
 
-                    <!-- Playlists y Favoritos / Recientes desde el Control Remoto -->
+                    <!-- Más Escuchado, Sugerencias Variadas, Playlists y Recientes en Control Remoto -->
                     <div class="space-y-2 pt-2 border-t border-white/10">
-                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#07090e] border border-white/10">
-                            <button type="button" id="remote-tab-playlists" onclick="switchRemoteLibraryTab('playlists')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-zinc-300">Descubrir y Biblioteca</span>
+                            <button type="button" id="btn-remote-refresh-discover" onclick="refreshRemoteDiscoverTab()" class="px-2.5 py-1 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold text-[10px] flex items-center gap-1 transition">
+                                <i id="remote-discover-refresh-icon" class="fa-solid fa-rotate text-[10px]"></i>
+                                <span>🔄 Actualizar</span>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[#07090e] border border-white/10">
+                            <button type="button" id="remote-tab-trending" onclick="switchRemoteLibraryTab('trending')" class="py-1.5 px-2 rounded-lg text-[10px] font-bold brand-bg text-zinc-950 transition">
+                                🔥 Más Escuchado
+                            </button>
+                            <button type="button" id="remote-tab-varied" onclick="switchRemoteLibraryTab('varied')" class="py-1.5 px-2 rounded-lg text-[10px] font-semibold text-zinc-300 hover:bg-white/10 transition">
+                                ✨ Variadas
+                            </button>
+                            <button type="button" id="remote-tab-playlists" onclick="switchRemoteLibraryTab('playlists')" class="py-1.5 px-2 rounded-lg text-[10px] font-semibold text-zinc-300 hover:bg-white/10 transition">
                                 📁 Mis Listas
                             </button>
-                            <button type="button" id="remote-tab-history" onclick="switchRemoteLibraryTab('history')" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition">
+                            <button type="button" id="remote-tab-history" onclick="switchRemoteLibraryTab('history')" class="py-1.5 px-2 rounded-lg text-[10px] font-semibold text-zinc-300 hover:bg-white/10 transition">
                                 ⭐ Recientes
                             </button>
                         </div>
-                        <div id="remote-library-list" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+                        <div id="remote-library-list" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
                     </div>
                 </div>
             </div>
@@ -2316,6 +2432,8 @@
             adHocTrack: null,
             resumeQueueIndex: null,
             isPlaying: false,
+            volume: 100,
+            isMuted: false,
             shuffle: false,
             repeat: true,
             kioskMode: false,
@@ -2698,9 +2816,56 @@
                     if (dropdown && !dropdown.contains(e.target) && e.target !== input && (!vk || !vk.contains(e.target))) {
                         dropdown.classList.add('hidden');
                     }
+                    const rDropdown = document.getElementById('remote-autocomplete-dropdown');
+                    const rInput = document.getElementById('remote-search-input');
+                    if (rDropdown && !rDropdown.contains(e.target) && e.target !== rInput && (!vk || !vk.contains(e.target))) {
+                        rDropdown.classList.add('hidden');
+                    }
                 });
             } catch (e) {}
         });
+
+        function saveVolumeState() {
+            try {
+                localStorage.setItem('keiler_pro_volume_v1', JSON.stringify({
+                    volume: Math.max(0, Math.min(100, Math.round(Number(appState.volume) || 0))),
+                    isMuted: !!appState.isMuted
+                }));
+            } catch (e) {}
+        }
+
+        function applyCurrentVolumeToPlayer(isNewTrack = false) {
+            const vol = Math.max(0, Math.min(100, Math.round(Number(appState.volume))));
+            const safeVol = Number.isFinite(vol) ? vol : 100;
+            const muted = !!appState.isMuted || safeVol === 0;
+            nativePlaybackState.volume = safeVol;
+            nativePlaybackState.isMuted = muted;
+
+            if (IS_NATIVE_APK) {
+                if (window.AndroidBridge && typeof window.AndroidBridge.setVolume === 'function') {
+                    const applyNative = () => {
+                        try { window.AndroidBridge.setVolume(muted ? 0 : safeVol); } catch (e) {}
+                    };
+                    if (isNewTrack) {
+                        if (muted || safeVol < 100) {
+                            setTimeout(applyNative, 450);
+                            setTimeout(applyNative, 1400);
+                        }
+                    } else {
+                        applyNative();
+                    }
+                }
+            } else if (playerReady && player) {
+                try {
+                    if (muted) {
+                        if (typeof player.mute === 'function') player.mute();
+                    } else {
+                        if (typeof player.unMute === 'function') player.unMute();
+                        if (typeof player.setVolume === 'function') player.setVolume(safeVol);
+                    }
+                } catch (e) {}
+            }
+        }
 
         function loadPersistedData() {
             const defaultPlaylists = [
@@ -2780,6 +2945,20 @@
             } catch (e) {
                 cloudConfig = null;
             }
+
+            try {
+                const volRaw = localStorage.getItem('keiler_pro_volume_v1');
+                if (volRaw) {
+                    const parsedVol = JSON.parse(volRaw);
+                    if (parsedVol && typeof parsedVol === 'object') {
+                        const v = Number(parsedVol.volume);
+                        appState.volume = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 100;
+                        appState.isMuted = !!parsedVol.isMuted;
+                        nativePlaybackState.volume = appState.volume;
+                        nativePlaybackState.isMuted = appState.isMuted;
+                    }
+                }
+            } catch (e) {}
 
             if (!Array.isArray(appState.queue) || appState.queue.length === 0) {
                 appState.queue = buildRandomPopularInitialQueue();
@@ -4006,8 +4185,8 @@
                     const qLabel = (typeof QUALITY_LABELS !== 'undefined' && QUALITY_LABELS[optQ]) ? QUALITY_LABELS[optQ] : 'HD';
                     let curTime = 0;
                     let durTime = 0;
-                    let curVol = 100;
-                    let isMuted = false;
+                    let curVol = Number.isFinite(Number(appState.volume)) ? Math.round(Number(appState.volume)) : 100;
+                    let isMuted = !!appState.isMuted;
                     if (IS_NATIVE_APK) {
                         const elapsedNative = (appState.isPlaying && nativePlaybackState.lastSyncTs > 0)
                             ? Math.max(0, (Date.now() - nativePlaybackState.lastSyncTs) / 1000)
@@ -4015,15 +4194,10 @@
                         durTime = Number(nativePlaybackState.duration) || 0;
                         curTime = (Number(nativePlaybackState.currentTime) || 0) + elapsedNative;
                         if (durTime > 0) curTime = Math.min(durTime, curTime);
-                        curVol = Math.round(Number(nativePlaybackState.volume));
-                        if (!Number.isFinite(curVol)) curVol = 100;
-                        isMuted = !!nativePlaybackState.isMuted;
                     } else if (playerReady && player) {
                         try {
                             if (typeof player.getCurrentTime === 'function') curTime = Number(player.getCurrentTime()) || 0;
                             if (typeof player.getDuration === 'function') durTime = Number(player.getDuration()) || 0;
-                            if (typeof player.getVolume === 'function') curVol = Math.round(Number(player.getVolume()) || 0);
-                            if (typeof player.isMuted === 'function') isMuted = !!player.isMuted();
                         } catch (e) {}
                     }
                     const nowSync = Date.now();
@@ -4043,6 +4217,15 @@
                         tvMode: !!(typeof tvModeState !== 'undefined' && tvModeState.active),
                         autoDjEnabled: !!(appState.autoDj && appState.autoDj.enabled),
                         autoDjGenres: (appState.autoDj && Array.isArray(appState.autoDj.genres)) ? appState.autoDj.genres : [],
+                        autoDjConfig: {
+                            enabled: !!(appState.autoDj && appState.autoDj.enabled),
+                            genres: (appState.autoDj && Array.isArray(appState.autoDj.genres) && appState.autoDj.genres.length > 0) ? appState.autoDj.genres : ['merengue'],
+                            mixMode: (appState.autoDj && appState.autoDj.mixMode === 'blocks') ? 'blocks' : 'alternate',
+                            crossfadeSec: Number(appState.autoDj && appState.autoDj.crossfadeSec) || 8,
+                            trimOutro: !appState.autoDj || appState.autoDj.trimOutro !== false,
+                            onlyHits: !appState.autoDj || appState.autoDj.onlyHits !== false,
+                            danceableOnly: !appState.autoDj || appState.autoDj.danceableOnly !== false
+                        },
                         videoQuality: (appState.brand && appState.brand.videoQuality) || 'auto_max',
                         activeQualityLabel: qLabel,
                         currentIndex: appState.adHocTrack ? -1 : appState.currentIndex,
@@ -4066,19 +4249,20 @@
                 case 'next': playNext(); break;
                 case 'prev': playPrev(); break;
                 case 'setVolume': {
-                    const vol = Math.max(0, Math.min(100, Number(cmd.volume)));
-                    nativePlaybackState.volume = vol;
-                    nativePlaybackState.isMuted = (vol === 0);
-                    if (IS_NATIVE_APK) {
-                        if (window.AndroidBridge && typeof window.AndroidBridge.setVolume === 'function') {
-                            try { window.AndroidBridge.setVolume(vol); } catch (e) {}
-                        }
-                    } else if (playerReady && player) {
-                        try {
-                            if (vol > 0 && typeof player.unMute === 'function') player.unMute();
-                            if (typeof player.setVolume === 'function') player.setVolume(vol);
-                        } catch (e) {}
+                    const vol = Math.max(0, Math.min(100, Math.round(Number(cmd.volume))));
+                    appState.volume = Number.isFinite(vol) ? vol : 100;
+                    appState.isMuted = (appState.volume === 0);
+                    saveVolumeState();
+                    applyCurrentVolumeToPlayer(false);
+                    break;
+                }
+                case 'toggleMute': {
+                    appState.isMuted = !appState.isMuted;
+                    if (!appState.isMuted && appState.volume === 0) {
+                        appState.volume = 60;
                     }
+                    saveVolumeState();
+                    applyCurrentVolumeToPlayer(false);
                     break;
                 }
                 case 'toggleMute': {
@@ -4236,6 +4420,52 @@
                         });
                     }
                     break;
+                case 'setAutoDjConfig':
+                    if (cmd.config && typeof cmd.config === 'object') {
+                        if (!appState.autoDj) appState.autoDj = getDefaultAutoDjState();
+                        const incoming = cmd.config;
+                        const validGenres = Array.isArray(incoming.genres)
+                            ? incoming.genres.filter(g => Object.prototype.hasOwnProperty.call(AUTODJ_GENRE_LABELS, g))
+                            : [];
+                        const nextGenres = validGenres.length > 0 ? validGenres : ['merengue'];
+                        const prevKey = (appState.autoDj.genres || []).join(',');
+                        const nextKey = nextGenres.join(',');
+                        const nextOnlyHits = incoming.onlyHits !== false;
+                        const nextDanceable = incoming.danceableOnly !== false;
+                        const changed = prevKey !== nextKey
+                            || (appState.autoDj.onlyHits !== false) !== nextOnlyHits
+                            || (appState.autoDj.danceableOnly !== false) !== nextDanceable;
+
+                        appState.autoDj = {
+                            ...appState.autoDj,
+                            enabled: !!incoming.enabled,
+                            genres: nextGenres,
+                            mixMode: incoming.mixMode === 'blocks' ? 'blocks' : 'alternate',
+                            crossfadeSec: [4, 6, 8, 10].includes(Number(incoming.crossfadeSec)) ? Number(incoming.crossfadeSec) : 8,
+                            trimOutro: incoming.trimOutro !== false,
+                            onlyHits: nextOnlyHits,
+                            danceableOnly: nextDanceable,
+                            genreCursor: changed ? 0 : (appState.autoDj.genreCursor || 0),
+                            blockCount: changed ? 0 : (appState.autoDj.blockCount || 0)
+                        };
+                        if (changed) {
+                            Object.keys(autoDjGenrePool).forEach(k => { delete autoDjGenrePool[k]; });
+                            Object.keys(autoDjGenreBags).forEach(k => { delete autoDjGenreBags[k]; });
+                        }
+                        persistAutoDjConfig();
+                        updateAutoDjUI();
+                        syncAutoDjBridgeConfig();
+                        if (appState.autoDj.enabled) {
+                            showSingleToast(`📱 Auto-DJ configurado (${nextGenres.length} ${nextGenres.length === 1 ? 'género' : 'géneros'} • ${appState.autoDj.crossfadeSec}s)`, 'success');
+                            fillAutoDjQueue(true).then(() => {
+                                preloadUpcomingTrackForCrossfade();
+                                if (!appState.isPlaying) playNext();
+                            });
+                        } else {
+                            showSingleToast('📱 Auto-DJ Pro apagado desde remoto', 'info');
+                        }
+                    }
+                    break;
                 case 'setVideoQuality':
                     if (typeof cmd.quality === 'string' && ['auto_max', 'hd1080', 'hd720', 'large'].includes(cmd.quality)) {
                         appState.brand.videoQuality = cmd.quality;
@@ -4352,8 +4582,18 @@
 
         let remoteSearchKaraoke = false;
         let remoteVolumeSendTimer = null;
+        let remoteVolumeDragging = false;
+        let remoteVolumeLockUntil = 0;
         let remoteProgressDragging = false;
         let remoteLocalClockTimer = null;
+        let remoteAutocompleteTimer = null;
+        let remoteAutoDjPanelOpen = false;
+        let remoteAutoDjEditing = false;
+        let remoteAutoDjDraftGenres = ['merengue'];
+        let remoteTrendingTracks = [];
+        let remoteVariedTracks = [];
+        let remoteDiscoverRound = 0;
+        const remoteShownDiscoverIds = new Set();
 
         function formatRemoteTime(sec) {
             const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -4445,6 +4685,13 @@
                 stopLocalPlaybackForRemoteController();
                 if (remoteLiveState) renderRemoteControllerState(remoteLiveState);
                 startRemoteLocalClock();
+                if (remoteLibraryTab === 'trending' && remoteTrendingTracks.length === 0) {
+                    loadRemoteTrendingTracks(false);
+                } else if (remoteLibraryTab === 'varied' && remoteVariedTracks.length === 0) {
+                    loadRemoteVariedTracks(false);
+                } else {
+                    renderRemoteLibraryPanel(remoteLiveState || {});
+                }
                 showSingleToast('📱 Modo Mando Remoto activo (audio local silenciado)', 'success');
             } else {
                 stopRemoteLocalClock();
@@ -4454,14 +4701,231 @@
             }
         }
 
+        function handleRemoteVolumeStart() {
+            remoteVolumeDragging = true;
+            remoteVolumeLockUntil = Date.now() + 2500;
+        }
+
         function handleRemoteVolumeInput(val) {
+            remoteVolumeDragging = true;
+            remoteVolumeLockUntil = Date.now() + 2500;
             const vol = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
             const lbl = document.getElementById('remote-vol-label');
+            const volIcon = document.getElementById('remote-vol-icon');
             if (lbl) lbl.textContent = vol === 0 ? 'MUTE' : `${vol}%`;
+            if (volIcon) {
+                volIcon.className = vol === 0
+                    ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
+                    : 'fa-solid fa-volume-high text-xs brand-text';
+            }
             clearTimeout(remoteVolumeSendTimer);
             remoteVolumeSendTimer = setTimeout(() => {
                 sendRemoteCmd('setVolume', { volume: vol });
             }, 140);
+        }
+
+        function handleRemoteVolumeCommit(val) {
+            remoteVolumeDragging = false;
+            remoteVolumeLockUntil = Date.now() + 2500;
+            const vol = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+            clearTimeout(remoteVolumeSendTimer);
+            sendRemoteCmd('setVolume', { volume: vol });
+        }
+
+        function handleRemoteVolumeEnd() {
+            remoteVolumeDragging = false;
+            remoteVolumeLockUntil = Date.now() + 2500;
+        }
+
+        function handleRemoteMuteClick() {
+            remoteVolumeLockUntil = Date.now() + 2500;
+            sendRemoteCmd('toggleMute');
+        }
+
+        function handleRemoteSearchInput(val) {
+            const clearBtn = document.getElementById('btn-clear-remote-search');
+            const dropdown = document.getElementById('remote-autocomplete-dropdown');
+            if (val.trim().length > 0) {
+                if (clearBtn) clearBtn.classList.remove('hidden');
+            } else {
+                if (clearBtn) clearBtn.classList.add('hidden');
+                if (dropdown) dropdown.classList.add('hidden');
+                return;
+            }
+            clearTimeout(remoteAutocompleteTimer);
+            remoteAutocompleteTimer = setTimeout(() => {
+                const q = remoteSearchKaraoke && !/karaoke/i.test(val) ? `${val.trim()} karaoke` : val.trim();
+                fetchRemoteSuggestionsJSONP(q);
+            }, 200);
+        }
+
+        function clearRemoteSearchInput() {
+            const input = document.getElementById('remote-search-input');
+            const clearBtn = document.getElementById('btn-clear-remote-search');
+            const dropdown = document.getElementById('remote-autocomplete-dropdown');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            if (clearBtn) clearBtn.classList.add('hidden');
+            if (dropdown) dropdown.classList.add('hidden');
+        }
+
+        function showRemoteSuggestionsIfText() {
+            const input = document.getElementById('remote-search-input');
+            const val = input ? input.value.trim() : '';
+            if (val.length > 0) {
+                const q = remoteSearchKaraoke && !/karaoke/i.test(val) ? `${val} karaoke` : val;
+                fetchRemoteSuggestionsJSONP(q);
+            }
+        }
+
+        function fetchRemoteSuggestionsJSONP(query) {
+            const cbName = 'ytRemoteSuggestCb_' + Date.now();
+            const script = document.createElement('script');
+            window[cbName] = function(data) {
+                delete window[cbName];
+                script.remove();
+                const list = (data && Array.isArray(data[1]))
+                    ? data[1].map(item => Array.isArray(item) ? item[0] : item).slice(0, 7)
+                    : [];
+                renderRemoteAutocompleteDropdown(query, list);
+            };
+            script.onerror = function() {
+                delete window[cbName];
+                script.remove();
+            };
+            script.src = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&q=${encodeURIComponent(query)}&callback=${cbName}`;
+            document.body.appendChild(script);
+        }
+
+        function renderRemoteAutocompleteDropdown(query, list) {
+            const dropdown = document.getElementById('remote-autocomplete-dropdown');
+            if (!dropdown) return;
+            const items = list.length > 0 ? list : [query];
+            dropdown.innerHTML = items.map(text => {
+                const escaped = String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                return `
+                    <div role="button" tabindex="0" onclick="selectRemoteSuggestion('${escaped}')" style="background-color:#0b0f19;color:#ffffff;" class="autocomplete-item w-full px-3.5 py-2.5 text-left text-xs flex items-center gap-2.5 transition border-b border-white/10 last:border-0">
+                        <i class="fa-solid ${remoteSearchKaraoke ? 'fa-microphone-lines text-pink-400' : 'fa-magnifying-glass text-cyan-400'} text-xs shrink-0"></i>
+                        <span class="truncate font-semibold text-white">${text}</span>
+                    </div>
+                `;
+            }).join('');
+            dropdown.classList.remove('hidden');
+        }
+
+        function selectRemoteSuggestion(text) {
+            const input = document.getElementById('remote-search-input');
+            const dropdown = document.getElementById('remote-autocomplete-dropdown');
+            if (input) {
+                input.value = text;
+                input.blur();
+            }
+            if (dropdown) dropdown.classList.add('hidden');
+            handleRemoteSearchSubmit({ preventDefault: () => {} });
+        }
+
+        function toggleRemoteAutoDjPanel() {
+            remoteAutoDjPanelOpen = !remoteAutoDjPanelOpen;
+            const panel = document.getElementById('remote-autodj-full-panel');
+            const chev = document.getElementById('remote-autodj-chevron');
+            if (panel) panel.classList.toggle('hidden', !remoteAutoDjPanelOpen);
+            if (chev) chev.style.transform = remoteAutoDjPanelOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            renderRemoteAutoDjPanelUI();
+        }
+
+        function markRemoteAutoDjEditing() {
+            remoteAutoDjEditing = true;
+            renderRemoteAutoDjSummary();
+        }
+
+        function toggleRemoteAutoDjGenre(genreKey) {
+            if (!Object.prototype.hasOwnProperty.call(AUTODJ_GENRE_LABELS, genreKey)) return;
+            remoteAutoDjEditing = true;
+            const idx = remoteAutoDjDraftGenres.indexOf(genreKey);
+            if (idx >= 0) remoteAutoDjDraftGenres.splice(idx, 1);
+            else remoteAutoDjDraftGenres.push(genreKey);
+            renderRemoteAutoDjPanelUI();
+        }
+
+        function renderRemoteAutoDjSummary() {
+            const sumEl = document.getElementById('remote-autodj-summary');
+            const cfEl = document.getElementById('remote-autodj-crossfade');
+            const hitsEl = document.getElementById('remote-autodj-only-hits');
+            if (!sumEl) return;
+            const gCount = remoteAutoDjDraftGenres.length;
+            const cf = cfEl ? cfEl.value : '8';
+            const hitsTxt = (hitsEl && !hitsEl.checked) ? 'Todos' : 'Hits';
+            sumEl.textContent = `${gCount} ${gCount === 1 ? 'género' : 'géneros'} • Crossfade ${cf}s • ${hitsTxt}`;
+        }
+
+        function renderRemoteAutoDjPanelUI() {
+            const grid = document.getElementById('remote-autodj-genre-grid');
+            if (grid) {
+                grid.querySelectorAll('[data-rgenre]').forEach(btn => {
+                    btn.classList.toggle('selected', remoteAutoDjDraftGenres.includes(btn.dataset.rgenre));
+                });
+            }
+            const countEl = document.getElementById('remote-autodj-selected-count');
+            if (countEl) {
+                const n = remoteAutoDjDraftGenres.length;
+                countEl.textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`;
+            }
+            renderRemoteAutoDjSummary();
+        }
+
+        function syncRemoteAutoDjFromState(st) {
+            if (remoteAutoDjEditing || !st) return;
+            const cfg = st.autoDjConfig || {
+                enabled: !!st.autoDjEnabled,
+                genres: Array.isArray(st.autoDjGenres) && st.autoDjGenres.length > 0 ? st.autoDjGenres : ['merengue'],
+                mixMode: 'alternate',
+                crossfadeSec: 8,
+                trimOutro: true,
+                onlyHits: true,
+                danceableOnly: true
+            };
+            remoteAutoDjDraftGenres = Array.isArray(cfg.genres) && cfg.genres.length > 0 ? [...cfg.genres] : ['merengue'];
+            const enEl = document.getElementById('remote-autodj-enabled');
+            const modeEl = document.getElementById('remote-autodj-mode');
+            const cfEl = document.getElementById('remote-autodj-crossfade');
+            const hitsEl = document.getElementById('remote-autodj-only-hits');
+            const danceEl = document.getElementById('remote-autodj-danceable-only');
+            const trimEl = document.getElementById('remote-autodj-trim-outro');
+            if (enEl) enEl.checked = !!cfg.enabled;
+            if (modeEl) modeEl.value = cfg.mixMode === 'blocks' ? 'blocks' : 'alternate';
+            if (cfEl) cfEl.value = String(cfg.crossfadeSec || 8);
+            if (hitsEl) hitsEl.checked = cfg.onlyHits !== false;
+            if (danceEl) danceEl.checked = cfg.danceableOnly !== false;
+            if (trimEl) trimEl.checked = cfg.trimOutro !== false;
+            renderRemoteAutoDjPanelUI();
+        }
+
+        function applyRemoteAutoDjConfig() {
+            if (remoteAutoDjDraftGenres.length === 0) {
+                showSingleToast('Selecciona al menos 1 género para Auto-DJ', 'warn');
+                return;
+            }
+            const enEl = document.getElementById('remote-autodj-enabled');
+            const modeEl = document.getElementById('remote-autodj-mode');
+            const cfEl = document.getElementById('remote-autodj-crossfade');
+            const hitsEl = document.getElementById('remote-autodj-only-hits');
+            const danceEl = document.getElementById('remote-autodj-danceable-only');
+            const trimEl = document.getElementById('remote-autodj-trim-outro');
+
+            const config = {
+                enabled: enEl ? !!enEl.checked : true,
+                genres: [...remoteAutoDjDraftGenres],
+                mixMode: modeEl && modeEl.value === 'blocks' ? 'blocks' : 'alternate',
+                crossfadeSec: cfEl ? (Number(cfEl.value) || 8) : 8,
+                onlyHits: hitsEl ? !!hitsEl.checked : true,
+                danceableOnly: danceEl ? !!danceEl.checked : true,
+                trimOutro: trimEl ? !!trimEl.checked : true
+            };
+            remoteAutoDjEditing = false;
+            sendRemoteCmd('setAutoDjConfig', { config });
+            showSingleToast(`🎧 Configuración Auto-DJ enviada a la TV (${config.genres.length} géneros)`, 'success');
         }
 
         function toggleRemoteSearchKaraoke() {
@@ -4512,7 +4976,6 @@
             const btnTv = document.getElementById('remote-btn-tv');
             const btnAutoDj = document.getElementById('remote-btn-autodj');
             const qualitySelect = document.getElementById('remote-quality-select');
-            const genreSelect = document.getElementById('remote-autodj-genre-select');
 
             if (st.track && st.track.id) {
                 if (thumb) thumb.src = `https://i.ytimg.com/vi/${st.track.id}/mqdefault.jpg`;
@@ -4552,39 +5015,18 @@
             if (qualitySelect && st.videoQuality && document.activeElement !== qualitySelect) {
                 qualitySelect.value = st.videoQuality;
             }
-            if (genreSelect && Array.isArray(st.autoDjGenres) && st.autoDjGenres[0] && document.activeElement !== genreSelect) {
-                genreSelect.value = st.autoDjGenres[0];
-            }
+            syncRemoteAutoDjFromState(st);
 
             const volSlider = document.getElementById('remote-vol-slider');
             const volLabel = document.getElementById('remote-vol-label');
             const volIcon = document.getElementById('remote-vol-icon');
-            if (typeof st.volume === 'number') {
+            if (!remoteVolumeDragging && Date.now() >= remoteVolumeLockUntil && typeof st.volume === 'number') {
                 if (volSlider && document.activeElement !== volSlider) volSlider.value = String(st.volume);
-                if (volLabel) volLabel.textContent = st.isMuted ? 'MUTE' : `${st.volume}%`;
-            }
-            if (volIcon) {
-                volIcon.className = st.isMuted || st.volume === 0
-                    ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
-                    : 'fa-solid fa-volume-high text-xs brand-text';
-            }
-
-            const tCur = document.getElementById('remote-time-current');
-            const tDur = document.getElementById('remote-time-duration');
-            const pSlider = document.getElementById('remote-progress-slider');
-            const baseCur = Number(st.currentTime) || 0;
-            const durSec = Number(st.duration) || 0;
-            const syncedAt = Number(st.syncedAt || st.updatedAt) || Date.now();
-            const elapsed = st.isPlaying ? Math.max(0, (Date.now() - syncedAt) / 1000) : 0;
-            const liveCur = durSec > 0 ? Math.min(durSec, baseCur + elapsed) : (baseCur + elapsed);
-
-            if (!remoteProgressDragging) {
-                if (tCur) tCur.textContent = formatRemoteTime(liveCur);
-                if (tDur) tDur.textContent = formatRemoteTime(durSec);
-                if (pSlider) {
-                    pSlider.max = String(durSec > 0 ? Math.floor(durSec) : 100);
-                    pSlider.value = String(durSec > 0 ? Math.floor(liveCur) : 0);
-                    pSlider.disabled = durSec <= 0;
+                if (volLabel) volLabel.textContent = st.isMuted || st.volume === 0 ? 'MUTE' : `${st.volume}%`;
+                if (volIcon) {
+                    volIcon.className = st.isMuted || st.volume === 0
+                        ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
+                        : 'fa-solid fa-volume-high text-xs brand-text';
                 }
             }
             if (appState.remoteRole === 'controller' && !remoteLocalClockTimer) {
@@ -4616,7 +5058,7 @@
         let liveStageBannerTimer = null;
         let logoPromoHideTimer = null;
         let logoPromoIntervalTimer = null;
-        let remoteLibraryTab = 'playlists';
+        let remoteLibraryTab = 'trending';
 
         function sendRemoteVisualizerStyle(val) {
             const idx = Number(val);
@@ -4827,24 +5269,161 @@
         }
 
         function switchRemoteLibraryTab(tab) {
-            remoteLibraryTab = tab === 'history' ? 'history' : 'playlists';
-            const btnPl = document.getElementById('remote-tab-playlists');
-            const btnHi = document.getElementById('remote-tab-history');
-            if (btnPl && btnHi) {
-                if (remoteLibraryTab === 'playlists') {
-                    btnPl.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition';
-                    btnHi.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition';
-                } else {
-                    btnHi.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold brand-bg text-zinc-950 transition';
-                    btnPl.className = 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-zinc-300 hover:bg-white/10 transition';
-                }
+            const validTabs = ['trending', 'varied', 'playlists', 'history'];
+            remoteLibraryTab = validTabs.includes(tab) ? tab : 'trending';
+            validTabs.forEach(t => {
+                const btn = document.getElementById(`remote-tab-${t}`);
+                if (!btn) return;
+                btn.className = t === remoteLibraryTab
+                    ? 'py-1.5 px-2 rounded-lg text-[10px] font-bold brand-bg text-zinc-950 transition'
+                    : 'py-1.5 px-2 rounded-lg text-[10px] font-semibold text-zinc-300 hover:bg-white/10 transition';
+            });
+            if (remoteLibraryTab === 'trending' && remoteTrendingTracks.length === 0) {
+                loadRemoteTrendingTracks(false);
+                return;
+            }
+            if (remoteLibraryTab === 'varied' && remoteVariedTracks.length === 0) {
+                loadRemoteVariedTracks(false);
+                return;
             }
             renderRemoteLibraryPanel(remoteLiveState || {});
+        }
+
+        async function refreshRemoteDiscoverTab() {
+            const icon = document.getElementById('remote-discover-refresh-icon');
+            if (icon) icon.classList.add('fa-spin');
+            try {
+                if (remoteLibraryTab === 'trending') {
+                    await loadRemoteTrendingTracks(true);
+                } else if (remoteLibraryTab === 'varied') {
+                    await loadRemoteVariedTracks(true);
+                } else {
+                    renderRemoteLibraryPanel(remoteLiveState || {});
+                    showSingleToast('Biblioteca actualizada', 'info');
+                }
+            } finally {
+                if (icon) icon.classList.remove('fa-spin');
+            }
+        }
+
+        async function loadRemoteTrendingTracks(forceFresh = false) {
+            const container = document.getElementById('remote-library-list');
+            if (container) {
+                container.innerHTML = `<div class="text-center py-4 text-[11px] text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin brand-text mr-1.5"></i>Cargando lo más escuchado...</div>`;
+            }
+            const y = new Date().getFullYear();
+            const queries = [
+                `musica mas escuchada ${y} video oficial`,
+                `top hits latinos ${y} official video`,
+                `reggaeton salsa merengue viral ${y} video oficial`,
+                `exitos mundiales mas vistos official video`
+            ];
+            const q = queries[remoteDiscoverRound % queries.length];
+            remoteDiscoverRound++;
+            if (remoteShownDiscoverIds.size > 120) remoteShownDiscoverIds.clear();
+
+            let fetched = await fetchYouTubeTracks(q, 14, { order: remoteDiscoverRound % 2 === 0 ? 'viewCount' : 'relevance', musicOnly: true });
+            const clean = [];
+            const fallback = [];
+            for (const item of fetched) {
+                if (!item || !item.id) continue;
+                const low = String(item.title || '').toLowerCase();
+                if (/\b[1-9]\s*horas?\b|megamix|full album|concierto completo/.test(low)) continue;
+                if (!remoteShownDiscoverIds.has(item.id)) clean.push(item);
+                else fallback.push(item);
+            }
+            let picked = [...clean, ...fallback].slice(0, 12);
+            if (picked.length === 0) {
+                picked = shuffleArrayShallow(appState.liveTrends.length > 0 ? appState.liveTrends : MUSIC_CATALOG.tendencias);
+            }
+            picked.forEach(t => { if (t && t.id) remoteShownDiscoverIds.add(t.id); });
+            remoteTrendingTracks = picked;
+            if (remoteLibraryTab === 'trending') renderRemoteLibraryPanel(remoteLiveState || {});
+            if (forceFresh) showSingleToast(`🔥 Más escuchado actualizado (${picked.length} temas)`, 'success');
+        }
+
+        async function loadRemoteVariedTracks(forceFresh = false) {
+            const container = document.getElementById('remote-library-list');
+            if (container) {
+                container.innerHTML = `<div class="text-center py-4 text-[11px] text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin brand-text mr-1.5"></i>Mezclando sugerencias variadas...</div>`;
+            }
+            const defs = shuffleArrayShallow(getTrendsGenreDefs()).slice(0, 3);
+            const rIdx = remoteDiscoverRound++;
+            if (remoteShownDiscoverIds.size > 120) remoteShownDiscoverIds.clear();
+
+            const batches = await Promise.all(defs.map(g => {
+                const q = g.queries[rIdx % g.queries.length];
+                return fetchYouTubeTracks(q, 6, { musicOnly: true }).catch(() => []);
+            }));
+
+            const mixed = [];
+            const seenLocal = new Set();
+            for (let i = 0; i < 6; i++) {
+                for (let b = 0; b < batches.length; b++) {
+                    const item = batches[b][i];
+                    if (!item || !item.id || seenLocal.has(item.id)) continue;
+                    const low = String(item.title || '').toLowerCase();
+                    if (/\b[1-9]\s*horas?\b|megamix|full album|concierto completo/.test(low)) continue;
+                    if (forceFresh && remoteShownDiscoverIds.has(item.id)) continue;
+                    seenLocal.add(item.id);
+                    mixed.push({ ...item, category: defs[b].label });
+                }
+            }
+            let picked = shuffleArrayShallow(mixed).slice(0, 12);
+            if (picked.length < 4) {
+                const allLocal = shuffleArrayShallow(Object.values(MUSIC_CATALOG).flat());
+                for (const t of allLocal) {
+                    if (picked.length >= 10) break;
+                    if (t && t.id && !seenLocal.has(t.id)) {
+                        seenLocal.add(t.id);
+                        picked.push(t);
+                    }
+                }
+            }
+            picked.forEach(t => { if (t && t.id) remoteShownDiscoverIds.add(t.id); });
+            remoteVariedTracks = picked;
+            if (remoteLibraryTab === 'varied') renderRemoteLibraryPanel(remoteLiveState || {});
+            if (forceFresh) showSingleToast(`✨ Sugerencias variadas renovadas (${picked.length} temas)`, 'success');
+        }
+
+        function renderRemoteTrackListCards(tracks) {
+            return tracks.map(t => {
+                const enc = encodeURIComponent(JSON.stringify({ id: t.id, title: t.title, channel: t.channel || 'YouTube', category: t.category || 'YouTube' }));
+                return `
+                    <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
+                        <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=YT'" class="w-12 h-7 rounded-md object-cover shrink-0 bg-black border border-white/10" alt="">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[11px] font-semibold text-white truncate">${t.title}</div>
+                            <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}${t.category ? ' • ' + t.category : ''}</div>
+                        </div>
+                        <button type="button" onclick="sendRemoteTrackEncoded('playTrack', '${enc}')" class="px-2 py-1 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">▶</button>
+                        <button type="button" onclick="sendRemoteTrackEncoded('enqueueTrack', '${enc}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] shrink-0">+Cola</button>
+                    </div>
+                `;
+            }).join('');
         }
 
         function renderRemoteLibraryPanel(st) {
             const container = document.getElementById('remote-library-list');
             if (!container) return;
+
+            if (remoteLibraryTab === 'trending') {
+                const list = remoteTrendingTracks.length > 0
+                    ? remoteTrendingTracks
+                    : (appState.liveTrends.length > 0 ? appState.liveTrends : MUSIC_CATALOG.tendencias);
+                container.innerHTML = list.length === 0
+                    ? `<div class="text-[11px] text-zinc-500 text-center py-3">Pulsa Actualizar para cargar lo más escuchado.</div>`
+                    : renderRemoteTrackListCards(list);
+                return;
+            }
+
+            if (remoteLibraryTab === 'varied') {
+                const list = remoteVariedTracks.length > 0
+                    ? remoteVariedTracks
+                    : shuffleArrayShallow(Object.values(MUSIC_CATALOG).flat()).slice(0, 10);
+                container.innerHTML = renderRemoteTrackListCards(list);
+                return;
+            }
 
             if (remoteLibraryTab === 'playlists') {
                 const lists = Array.isArray(st && st.savedPlaylists) && st.savedPlaylists.length > 0
@@ -4885,20 +5464,7 @@
                     container.innerHTML = `<div class="text-[11px] text-zinc-500 text-center py-3">Sin canciones recientes todavía.</div>`;
                     return;
                 }
-                container.innerHTML = recents.map(t => {
-                    const enc = encodeURIComponent(JSON.stringify({ id: t.id, title: t.title, channel: t.channel || 'YouTube' }));
-                    return `
-                        <div class="p-2 rounded-xl bg-[#121724] border border-white/10 flex items-center gap-2">
-                            <img loading="lazy" src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" onerror="this.src='https://placehold.co/160x90/0f131c/00f0ff?text=YT'" class="w-12 h-7 rounded-md object-cover shrink-0 bg-black border border-white/10" alt="">
-                            <div class="min-w-0 flex-1">
-                                <div class="text-[11px] font-semibold text-white truncate">${t.title}</div>
-                                <div class="text-[9px] text-zinc-400 truncate">${t.channel || 'YouTube'}</div>
-                            </div>
-                            <button type="button" onclick="sendRemoteTrackEncoded('playTrack', '${enc}')" class="px-2 py-1 rounded-lg brand-bg text-zinc-950 font-bold text-[10px] shrink-0">▶</button>
-                            <button type="button" onclick="sendRemoteTrackEncoded('enqueueTrack', '${enc}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[10px] shrink-0">+Cola</button>
-                        </div>
-                    `;
-                }).join('');
+                container.innerHTML = renderRemoteTrackListCards(recents);
             }
         }
 
@@ -4930,8 +5496,10 @@
         }
 
         async function handleRemoteSearchSubmit(e) {
-            e.preventDefault();
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
             hideVirtualKeyboard();
+            const rDropdown = document.getElementById('remote-autocomplete-dropdown');
+            if (rDropdown) rDropdown.classList.add('hidden');
             const input = document.getElementById('remote-search-input');
             const container = document.getElementById('remote-search-results');
             const q = input.value.trim();
@@ -5017,7 +5585,7 @@
                     onReady: (e) => {
                         playerReady = true;
                         configureIframeAttributes(e.target.getIframe());
-                        try { e.target.unMute(); e.target.setVolume(100); } catch (err) {}
+                        applyCurrentVolumeToPlayer(false);
                         applySmartVideoQuality(false);
                         updateNowPlayingUI();
                     },
@@ -5043,7 +5611,7 @@
                 watchdogUserPaused = false;
                 resetPlaybackWatchdog();
                 iconPlay.className = 'fa-solid fa-pause text-xs';
-                try { player.unMute(); player.setVolume(100); } catch (err) {}
+                applyCurrentVolumeToPlayer(false);
                 try {
                     if (typeof player.getVideoData === 'function') {
                         const vd = player.getVideoData();
@@ -5168,13 +5736,14 @@
                 setNativePlayerCollapsed(false);
                 if (window.AndroidBridge && typeof window.AndroidBridge.loadVideo === 'function') {
                     window.AndroidBridge.loadVideo(track.id, track.title || '');
+                    applyCurrentVolumeToPlayer(true);
                 }
             } else if (usingDirectFallback) {
                 const iframe = document.getElementById('yt-player-frame');
                 if (iframe) iframe.src = buildEmbedUrl(track.id, false);
             } else if (playerReady && player && player.loadVideoById) {
                 player.loadVideoById(track.id);
-                try { player.unMute(); player.setVolume(100); } catch (e) {}
+                applyCurrentVolumeToPlayer(true);
                 configureIframeAttributes(player.getIframe());
             } else {
                 const iframe = document.getElementById('yt-player-frame');
@@ -5263,7 +5832,7 @@
                 watchdogShouldBePlaying = true;
                 watchdogUserPaused = false;
                 resetPlaybackWatchdog();
-                try { player.unMute(); player.setVolume(100); } catch (e) {}
+                applyCurrentVolumeToPlayer(false);
                 player.playVideo();
             }
         }
